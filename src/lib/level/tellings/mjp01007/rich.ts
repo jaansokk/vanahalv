@@ -74,12 +74,13 @@ const COMES_OUT = { x: D.x + 0.05, z: D.z + 0.1, y: D.floor } as const;
 const OUT_TO_US = { x: D.x + 2.6, z: D.z + 6 } as const;
 /** He stands at the rail, with it down before him. */
 const AT_THE_RAIL: AwayDef = { location: "poor-yard", at: { ...BY_THE_RAIL, y: 1 }, distance: 0.6 };
-/** The porch, and the snow before its steps: she reaches his latch from here. */
-const BY_HIS_STEPS = { x: [D.x - 1.4, D.x + 1.2], z: [D.z, D.z + 3.4] } as const;
-/** The whole porch and its steps are his as he comes and goes. */
-const THE_PORCH = { x: [D.x - 1.2, D.x + 1.2], z: [D.z, D.z + 2.5] } as const;
+/** The porch, and the snow before and beside its steps: she reaches his latch from here. */
+const BY_HIS_STEPS = { x: [D.x - 2.2, D.x + 2.2], z: [D.z, D.z + 4.2] } as const;
+/** The whole porch and its steps are his as he comes and goes, with the snow on either side of it, so that she goes down to before the steps, where his latch is hers to lift. */
+const THE_PORCH = { x: [D.x - 2.4, D.x + 2.4], z: [D.z, D.z + 2.5] } as const;
 /** A knock that nobody answers: snow comes off the lintel, seen from before the house, since the porch hides it from above. */
 const KNOCKS = { shaken: "nobody-opens", "shaken-again": "nobody-opens-again" } as const;
+/** The picture goes to him at the rail, and is back at the porch before play goes on: so far off it cuts, and never flies over the lane. */
 const HE_IS_THERE = { shaken: "he-stands-at-the-rail", "shaken-again": "he-stands-there-still" } as const;
 const moments: MomentDef[] = [
   {
@@ -105,7 +106,7 @@ const moments: MomentDef[] = [
   },
   ...(["shaken", "shaken-again"] as const).flatMap((state): MomentDef[] => [
     { id: KNOCKS[state], beats: [{ seconds: 2.4, objects: doorIs(state), elli: { face: AT_THE_DOOR }, away: HIS_PORCH }] },
-    { id: HE_IS_THERE[state], beats: [{ seconds: 1.6, objects: doorIs(state), elli: { face: AT_THE_DOOR }, away: HIS_PORCH }, { seconds: 2.6, elli: { face: AT_THE_DOOR }, away: AT_THE_RAIL }] },
+    { id: HE_IS_THERE[state], beats: [{ seconds: 1.6, objects: doorIs(state), elli: { face: AT_THE_DOOR }, away: HIS_PORCH }, { seconds: 2.6, elli: { face: AT_THE_DOOR }, away: AT_THE_RAIL }, { seconds: 0.7, elli: { face: AT_THE_DOOR }, away: HIS_PORCH }] },
   ]),
   {
     id: "elbow",
@@ -134,7 +135,7 @@ const moments: MomentDef[] = [
         // As the last of it flies he comes out to his door, and then all of it is in the picture as it was at first.
         const he: Pick<BeatDef, "does" | "face" | "walk"> = i < 2 ? { does: { rich: "tip-out" }, face: { rich: FALLS_AT } } : { walk: { rich: COMES_OUT } };
         return [
-          { seconds: FIRE_FLIES, ...he, objects: { "fire-back": { state: i < 2 ? "near" : "far", at: OUT_AT_THE_DOOR } }, glides: { "fire-back": { to: TO_WINDOWS[i]! } }, elli: { face: TO_WINDOWS[1]! } },
+          { seconds: FIRE_FLIES, ...he, objects: { "fire-back": { state: i < 2 ? "near" : "far", at: OUT_AT_THE_DOOR }, "his-shirt": { state: "spilt" } }, glides: { "fire-back": { to: TO_WINDOWS[i]! } }, elli: { face: TO_WINDOWS[1]! } },
           { seconds: 0.35, ...he, ...(i === 2 && { waits: 1.6 }), objects: { "fire-back": { state: "gone" }, ...windowsAre(state) } },
         ];
       }),
@@ -157,7 +158,7 @@ const arrivals: ArrivalDef[] = [
     id: "he-tries-the-latch",
     area: BY_HIS_STEPS,
     active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.5),
-    act: () => ({ stage: "elbow" }),
+    act: () => ({ stage: "elbow", checkpoint: "by-his-steps" }),
   },
 ];
 
@@ -252,17 +253,21 @@ export const richScene: Scene = {
       target: { place: { location: PLACE, x: LATCH.x, z: LATCH.z, y: LATCH.y } },
       prompt: "latch",
       // From the foot of the steps, where he leaves her as he steps back, and from anywhere on the porch: she goes past him to it by herself.
-      reach: 3.8,
+      reach: 4.9,
       stands: HER_HAND,
       gesture: "latch",
       from: BY_HIS_STEPS,
       consequential: true,
       offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
-      act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire" }),
+      act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire", checkpoint: "by-his-steps" }),
     },
   ],
   arrivals,
   moments,
-  checkpoints: [{ id: "in-the-rich-yard", location: PLACE, at: { x: D.x + 1, z: D.z + 4 }, yaw: 60 }],
+  // Whoever leaves within a moment comes back to where it began: so it is saved as she comes to each place where one can.
+  checkpoints: [
+    { id: "in-the-rich-yard", location: PLACE, at: { x: D.x + 1, z: D.z + 4 }, yaw: 60, reach: { x: [EDGE.west, EDGE.east], z: [D.z + 4.5, GARDEN.front] } },
+    { id: "by-his-steps", location: PLACE, at: { x: D.x - 0.35, z: D.z + 3.05 }, yaw: 180, reach: { x: [D.x - 2.4, D.x + 2.4], z: [D.z, D.z + 4.4] } },
+  ],
   endings: [{ id: "own-fire", text: "ending-own-fire" }],
 };

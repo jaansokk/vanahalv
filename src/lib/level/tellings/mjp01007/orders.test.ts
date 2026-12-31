@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { comes, does, offered, resumed } from "../../playTesting";
-import type { Stands } from "../../state";
+import { checkpointsAt } from "../../place";
+import { reach, type Stands } from "../../state";
 import { FLOOR, ROOM } from "./room";
 import { STANDS, through } from "./through";
 import { FENCE, FIRE, HE_WAITS } from "./way";
@@ -55,7 +56,19 @@ const others = (state: LevelState, her: Place): Stands => Object.fromEntries(Obj
 
 const worldKey = ({ solved, facts, objects, companions, arrived: happened }: LevelState["world"]) =>
   JSON.stringify([[...solved].sort(), facts, objects.rail!.state === "high", objects["poor-door"]!.state, BROTHERS.map((who) => [companions?.[who]?.doing, companions?.[who]?.place?.x]), [...(happened ?? [])].sort()]);
-const keyOf = (n: Node) => `${worldKey(n.state.world)}|${n.state.checkpoint}|${worldKey(n.state.saved)}|${n.at}|${BROTHERS.map((who) => n.stands[who]?.x.toFixed(1)).join()}`;
+const keyOf = (n: Node) => `${worldKey(n.state.world)}|${n.at}|${BROTHERS.map((who) => n.stands[who]?.x.toFixed(1)).join()}`;
+
+/** What is saved there is saved as she comes to it, before anything happens. */
+const saves = (state: LevelState, to: Place): LevelState => checkpointsAt(level, to).reduce((s, id) => reach(level, s, id).state, state);
+
+/** Where she comes back to: they are put where they were told to be. */
+function back(from: LevelState, spots: readonly string[]): Node {
+  const state = resumed(level, from);
+  const checkpoint = level.checkpoints.find((c) => c.id === state.checkpoint)!;
+  const place = { location: checkpoint.location, ...checkpoint.at };
+  const near = spots.reduce((a, b) => (Math.hypot(SPOTS[b]!.x - place.x, SPOTS[b]!.z - place.z) < Math.hypot(SPOTS[a]!.x - place.x, SPOTS[a]!.z - place.z) ? b : a));
+  return { at: near, state, stands: Object.fromEntries(BROTHERS.flatMap((who) => { const p = told(state, who, place); return p ? [[who, p]] : []; })) };
+}
 
 /** Everything she can do next, and the time passing. */
 function next(n: Node, spots: readonly string[]): Node[] {
@@ -67,16 +80,11 @@ function next(n: Node, spots: readonly string[]): Node[] {
   const there = arrived(state, her, n.stands);
   out.push({ ...n, stands: there });
   out.push({ ...n, state: comes(level, state, her, { stays: 9 }, all(n.stands)).state });
-  for (const to of spots) if (to !== n.at) out.push({ at: to, stands: n.stands, state: comes(level, state, SPOTS[to]!, "standing", all(n.stands, SPOTS[to]!)).state });
+  for (const to of spots) if (to !== n.at) out.push({ at: to, stands: n.stands, state: comes(level, saves(state, SPOTS[to]!), SPOTS[to]!, "standing", all(n.stands, SPOTS[to]!)).state });
   const act = offered(level, state, her, undefined, all(n.stands));
   if (act) out.push({ ...n, state: does(level, state, act, her, undefined, all(n.stands)) });
-  // Gone, and back: they are put where they were told to be.
-  const back = resumed(level, state);
-  const checkpoint = level.checkpoints.find((c) => c.id === back.checkpoint)!;
-  const place = { location: checkpoint.location, ...checkpoint.at };
-  const near = spots.reduce((a, b) => (Math.hypot(SPOTS[b]!.x - place.x, SPOTS[b]!.z - place.z) < Math.hypot(SPOTS[a]!.x - place.x, SPOTS[a]!.z - place.z) ? b : a));
-  out.push({ at: near, state: back, stands: Object.fromEntries(BROTHERS.flatMap((who) => { const p = told(back, who, place); return p ? [[who, p]] : []; })) });
-  return out;
+  // Gone right after something is saved, and back: later she comes back to the same.
+  return out.flatMap((m) => (m.state.saved === state.saved ? [m] : [m, back(m.state, spots)]));
 }
 
 /** Those of all that can come about from `starts` from which nothing leads to what is `done`, and what is done, one of each kind. */

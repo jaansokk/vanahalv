@@ -3,10 +3,10 @@
 // house go dark across the snow as his shirt lights up, and all of it is in one steady picture, from before
 // he asks until he turns for home.
 
-import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
+import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type LevelContext, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, THE_FIRE, waitsAt } from "./cast";
 import { FIRE_FLIES } from "../../../made/things/fire";
-import { BEFORE_THEM, byTheFire, FENCE, FIELD, FIRE, HIS_WINDOWS, near, OVER_THE_FIELD, RICH as RICH_AT, SEAM } from "./way";
+import { BEFORE_THEM, byTheFire, fromTheFire, FENCE, FIELD, FIRE, HIS_WINDOWS, near, OVER_THE_FIELD, RICH as RICH_AT, SEAM } from "./way";
 import { BEFORE_THE_RAIL, EDGE as POOR_YARD } from "./yard";
 import { GO_OUT, windowsAre } from "./houses";
 import { BEFORE_HIS_DOOR } from "./rich";
@@ -21,12 +21,21 @@ const BEFORE_HER = { ...byTheFire(-0.85, 2.35), y: 0.6 } as const;
 const HER_HEM = byTheFire(-1.5, 1.5);
 /** Round the fire: from here on every side she is with them. */
 const BY_THEM = { x: [FIRE.x - 4, FIRE.x + 3.6], z: [FIRE.z - 1.8, FIRE.z + 5.4] } as const;
+const ROUND_THE_FIRE = { x: [FIRE.x - 5, FENCE], z: [BY_THEM.z[0], FIRE.z + 5.4] } as const;
 /** Between the three of them, and before them as they are looked at. */
 const THEIR_MIDST = { x: [FIRE.x - 0.9, FIRE.x + 1.5], z: [FIRE.z - 1.3, FIRE.z + 1.6] } as const;
-/** Where the front of his shirt is as he holds it up there. */
-const HIS_SHIRT = byTheFire(-0.45, 0.75);
-/** Near enough to tell a hand from a sleeve: the three of them, and with Elli beside them. */
-const THE_THREE: AwayDef = { location: PLACE, at: { ...byTheFire(0, 0.2), y: 0.8 }, distance: 0.27 };
+/** Whether she is hidden behind the two by the fire as they are looked at. Nothing begins there: she comes out on either side of them first. */
+const behindThem = ({ right, nearer }: { right: number; nearer: number }) => nearer < 0.2 && right > -1.1 && right < 1.9;
+const isSeen = ({ at }: LevelContext) => at !== null && !behindThem(fromTheFire(at));
+/** So near that she is in the picture with them, and not cut off by its edge. */
+const isWithThem = (ctx: LevelContext) => {
+  if (!isSeen(ctx)) return false;
+  const { right, nearer } = fromTheFire(ctx.at!);
+  return right > -3.1 && right < 2.2 && nearer > -1.2 && nearer < 3.2;
+};
+/** Before the front of his shirt as he holds it up there: what flies into it comes to here, and not through him. */
+const HIS_SHIRT = byTheFire(-0.45, 1.1);
+/** Near enough to tell a hand from a sleeve: the three of them, with Elli beside them. */
 const AND_ELLI: AwayDef = { location: PLACE, at: { ...byTheFire(-0.5, 0.5), y: 0.8 }, distance: 0.3 };
 
 /** The coals in a brother's shirt. Elli never carries them. */
@@ -49,7 +58,7 @@ const moments: MomentDef[] = [
     // He comes up to them and asks for one ember. The tall one lifts a whole shovelful, and he snatches his shirt away.
     id: "asks",
     beats: [
-      { seconds: 1, waits: 3, walk: { poor: ASKS }, ...KEEPING, elli: { face: THE_FIRE, leaves: THEIR_MIDST }, away: THE_THREE },
+      { seconds: 1, waits: 3, walk: { poor: ASKS }, ...KEEPING, elli: { face: THE_FIRE, leaves: THEIR_MIDST }, away: AND_ELLI },
       { seconds: 5.8, quote: "angels", does: KEEPING.does, face: { ...KEEPING.face, poor: TALL, tall: ASKS } },
       { seconds: 3.4, quote: "one-ember", does: { poor: "one-finger", tall: "scoop" }, face: { poor: TALL, tall: THE_FIRE, bent: ASKS } },
       // The shovel sinks to the fire again, so that the other one is seen as he shows how to hold the hem.
@@ -72,7 +81,7 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // The same once more. The camera is there before he steps up, and doesn't move again. As they fall into his
+    // The same once more. The camera is there before he steps up, and doesn't move until he turns for his door. As they fall into his
     // shirt his windows go out, one after the other. All but he look over to them: he has eyes only for his coals.
     id: "his-turn",
     beats: [
@@ -81,7 +90,7 @@ const moments: MomentDef[] = [
       { seconds: 2.2, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "empty" } }, face: { rich: TALL, tall: ASKS, bent: HIS_WINDOWS }, elli: { face: HIS_WINDOWS } },
       ...GO_OUT.flatMap((state, i) => flies(i, state)),
       { seconds: 2.6, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "travellers-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
-      { seconds: 1.2, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: BEFORE_HIS_DOOR.z }, tall: THE_FIRE } },
+      { seconds: 1.2, away: null, does: { tall: "bank-fire" }, face: { rich: { x: BEFORE_HIS_DOOR.x, z: BEFORE_HIS_DOOR.z }, tall: THE_FIRE } },
     ],
   },
 ];
@@ -90,14 +99,14 @@ const arrivals: ArrivalDef[] = [
   {
     id: "he-asks-them",
     area: BY_THEM,
-    active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", ctx.at!, 3.5),
+    active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && isWithThem(ctx) && near(ctx, "poor", ctx.at!, 3.5),
     act: () => ({ stage: "asks", companions: { poor: waitsAt(ASKS, { does: "spare-shirt" }), bent: waitsAt(BENT, { does: "hold-corners" }), tall: waitsAt(TALL, { does: "hold-shovel" }) }, solve: "asked", checkpoint: "by-the-fire" }),
   },
   {
     id: "he-steps-up",
     // The camera goes to them, so she may stand further off.
-    area: { x: [FIRE.x - 5, FENCE], z: [BY_THEM.z[0], FIRE.z + 4.8] },
-    active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", BEFORE_THEM, 1.6),
+    area: ROUND_THE_FIRE,
+    active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && isSeen(ctx) && near(ctx, "rich", BEFORE_THEM, 1.6),
     act: () => ({
       stage: "his-turn",
       // There he stands his ground, or he would make room for her right before the latch.
@@ -154,7 +163,7 @@ export const fieldScene: Scene = {
       stands: HOLDS_IT_OUT,
       prompt: "hold-out-hem",
       // From wherever they leave her once he has asked.
-      reach: 4.2,
+      reach: 5.2,
       gesture: "hem",
       offered: (ctx) => ctx.solved("asked") && !ctx.solved("gift"),
       act: () => ({ stage: "the-gift", companions: { poor: waitsAt(BEFORE_THE_RAIL), bent: waitsAt(BENT, KEEPS_THE_FIRE.bent), tall: waitsAt(TALL, KEEPS_THE_FIRE.tall) }, objects: { shirt: { state: "full" } }, solve: "gift", checkpoint: "by-the-fire" }),
@@ -164,6 +173,7 @@ export const fieldScene: Scene = {
   moments,
   checkpoints: [
     { id: "by-the-fire", location: PLACE, at: byTheFire(-1.2, 2.9), yaw: 200 },
-    { id: "by-the-fire-again", location: PLACE, at: byTheFire(-2.6, 3), yaw: 250 },
+    // As she comes to them with either brother, clear of where the rich one waits to step up.
+    { id: "by-the-fire-again", location: PLACE, at: byTheFire(-2.6, 3), yaw: 215, reach: ROUND_THE_FIRE },
   ],
 };

@@ -11,7 +11,7 @@ import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type Interaction
 import { FOLLOWS, waitsAt, type Who } from "./cast";
 import { BY_RAIL } from "../../../figures/houseMoves";
 import { LOWERS as LOWERING, RAISES } from "../../../made/railWay";
-import { BEFORE_THEM, FENCE, FIELD, GAP, HE_WAITS, near, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
+import { BEFORE_THEM, FENCE, FIELD, GAP, HE_WAITS, near, POOR_DOOR, PUDDLE, RAIL, SEAM, STEP, STUMP } from "./way";
 
 const PLACE = "poor-yard";
 export const EDGE = { west: SEAM.poorYard, east: 8, north: -14, south: 9 } as const;
@@ -298,10 +298,11 @@ export const yardScene: Scene = {
   arrivals,
   moments,
   checkpoints: [
-    { id: "at-the-rail", location: PLACE, at: { x: FENCE + 1.9, z: 1.6 }, yaw: 270 },
-    { id: "beyond-the-rail", location: PLACE, at: { x: FENCE - 1.6, z: 0.6 }, yaw: 270 },
+    // Whoever leaves within a moment comes back to where it began: so it is saved as she comes to either side of the rail, into the yard and before the house.
+    { id: "at-the-rail", location: PLACE, at: { x: FENCE + 1.9, z: 1.6 }, yaw: 270, reach: { x: [FENCE + 0.3, FENCE + 4.2], z: [-4, 4.5] } },
+    { id: "beyond-the-rail", location: PLACE, at: { x: FENCE - 1.6, z: 0.6 }, yaw: 270, reach: { x: [EDGE.west, FENCE - 0.3], z: [-3, 3] } },
     { id: "by-the-stump", location: PLACE, at: { x: FENCE + 1.5, z: 2 }, yaw: 270 },
-    { id: "in-the-yard", location: PLACE, at: { x: FENCE + 3.4, z: 0.8 }, yaw: 90 },
-    { id: "on-the-step", location: PLACE, at: { x: STEP.x + 0.4, z: STEP.z + 1.4 }, yaw: 270 },
+    { id: "in-the-yard", location: PLACE, at: { x: FENCE + 3.4, z: 0.8 }, yaw: 90, reach: { x: [FENCE + 4.5, STEP.x - 3.2], z: [EDGE.north, EDGE.south] } },
+    { id: "on-the-step", location: PLACE, at: { x: STEP.x + 0.4, z: STEP.z + 1.4 }, yaw: 270, reach: { x: [STEP.x - 3, EDGE.east], z: [POOR_DOOR.z + 0.4, EDGE.south] } },
   ],
 };

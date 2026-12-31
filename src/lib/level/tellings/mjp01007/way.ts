@@ -53,6 +53,8 @@ export const SPRUCE = { x: -20.5, z: -17.8 } as const;
 export const FIRE = { x: -17.6, z: -20.9 } as const;
 /** A spot by the fire as it is seen from above: so far to the right of it, and so much nearer to whoever looks on. */
 export const byTheFire = (right: number, nearer: number) => ({ x: FIRE.x + 0.774 * right + 0.633 * nearer, z: FIRE.z - 0.633 * right + 0.774 * nearer });
+/** The other way about: how far to the right of the fire a spot is seen, and how much nearer. */
+export const fromTheFire = ({ x, z }: { x: number; z: number }) => ({ right: 0.774 * (x - FIRE.x) - 0.633 * (z - FIRE.z), nearer: 0.633 * (x - FIRE.x) + 0.774 * (z - FIRE.z) });
 /** Where the rich brother stops before he steps up to them. */
 export const BEFORE_THEM = byTheFire(-1.6, 3);
 /** The fire from far off, with the spruce it is by. */

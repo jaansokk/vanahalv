@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
+import { gather } from "../../companions";
+import { actOut } from "../../companionsTesting";
 import { comes, does, offered, resumed, stopsOn } from "../../playTesting";
 import type { Stands } from "../../state";
 import { bandOf, bandVelocity, movementView, shotAt } from "../../turns";
@@ -61,6 +63,16 @@ describe("the rich brother's door", () => {
     expect(second.after.world.solved).toEqual(alone.world.solved);
   });
 
+  it("has the picture back at the porch before play goes on, once it has shown him at the rail", () => {
+    for (const id of ["he-stands-at-the-rail", "he-stands-there-still"]) {
+      const beats = level.moments!.find((m) => m.id === id)!.beats;
+      const [first, last] = [beats[0]!, beats.at(-1)!];
+      expect(beats.map((b) => b.away!.location)).toEqual([first.away!.location, "poor-yard", first.away!.location]);
+      expect(last.away).toEqual(first.away);
+      expect(beats.reduce((n, b) => n + b.seconds + (b.waits ?? 0), 0)).toBeLessThan(6);
+    }
+  });
+
   it("only lets go of some more snow after that, at every knock", () => {
     const refused = at("refused");
     expect(offered(level, refused, DOOR)).toBe("knock-at-the-rich-door");
@@ -75,9 +87,27 @@ describe("the rich brother's door", () => {
     const given = at("the-second-gift");
     for (const [z, y] of [[0.8, RICH_DOOR.floor], [1.4, RICH_DOOR.floor], [2.6, 0], [3, 0]] as const)
       for (const x of [-0.6, 0, 0.6]) expect(offered(level, given, { location: "rich-yard", x: RICH_DOOR.x + x, z: RICH_DOOR.z + z, y }), `${x}, ${z}`).toBe("lift-the-latch");
-    // Beside the steps, where the post stands before it, neither happens yet.
-    const beside = { location: "rich-yard", x: RICH_DOOR.x + 1.75, z: RICH_DOOR.z + 2.6 };
-    expect([offered(level, given, beside), comes(level, given, beside).happened]).toEqual([null, []]);
-    expect(comes(level, given, { ...beside, x: RICH_DOOR.x + 1.1 }).happened).toEqual(["he-tries-the-latch"]);
+    // From beside the steps too, and there he tries it first.
+    const beside = { location: "rich-yard", x: RICH_DOOR.x + 1.6, z: RICH_DOOR.z + 2.2 };
+    const tries = comes(level, given, beside);
+    expect([tries.happened, offered(level, tries.state, beside)]).toEqual([["he-tries-the-latch"], "lift-the-latch"]);
+    expect(comes(level, given, { ...beside, x: RICH_DOOR.x + 2.6 }).happened).toEqual([]);
+  });
+
+  it("leaves her where the latch is offered, wherever she is as he tries it", () => {
+    const given = at("the-second-gift");
+    for (const x of [-1.2, -0.6, 0, 0.6, 1.1])
+      for (const z of [0.9, 1.6, 2.4, 3.1]) {
+        const her = { location: "rich-yard", x: RICH_DOOR.x + x, z: RICH_DOOR.z + z, y: z < 1.5 ? RICH_DOOR.floor : z < 2.4 ? 0.2 : 0 };
+        const { feet } = actOut(level, given, gather(level, given, her, "by-his-steps"), "elbow", her, 1 / 30);
+        expect(offered(level, given, { location: "rich-yard", ...feet }), `from ${x}, ${z} to ${(feet.x - RICH_DOOR.x).toFixed(2)}, ${(feet.z - RICH_DOOR.z).toFixed(2)}`).toBe("lift-the-latch");
+      }
+  }, 60_000);
+
+  it("is where she comes back to after its ending, and after his try", () => {
+    const tried = comes(level, at("the-second-gift"), DOOR).state;
+    expect([tried.checkpoint, offered(level, resumed(level, tried), { location: "rich-yard", ...level.checkpoints.find((c) => c.id === tried.checkpoint)!.at })]).toEqual(["by-his-steps", "lift-the-latch"]);
+    const over = resumed(level, at("the-end"));
+    expect([over.checkpoint, over.world.ending]).toEqual(["by-his-steps", "own-fire"]);
   });
 });

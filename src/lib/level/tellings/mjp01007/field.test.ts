@@ -4,11 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { companyGround, freeAt, gather, stepCompany, type Company } from "../../companions";
-import { frame, outing, RUN, type Outing } from "../../companionsTesting";
+import { actOut, frame, outing, RUN, type Outing } from "../../companionsTesting";
+import { comes, offered } from "../../playTesting";
+import { walkable } from "../../walking";
 import { BY_THE_FIRE, FOLLOWS, waitsAt, type Who } from "./cast";
 import { BEFORE_HIS_DOOR } from "./rich";
 import { through } from "./through";
-import { BEFORE_THEM, FENCE, FIELD, FIRE, RICH } from "./way";
+import { BEFORE_THEM, FENCE, FIELD, FIRE, fromTheFire, RICH } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
 
 const steps = through(level);
@@ -73,6 +75,36 @@ describe("the field by the forest", () => {
   });
 });
 
+describe("the scenes at the fire", () => {
+  /** Every half metre round it that she can stand on, and how far to the right of it and how much nearer she is seen there. */
+  const round = (state: LevelState) => walkable(level, state.world, { x: FIRE.x - 2, z: FIRE.z + 3 }, { x: [FIRE.x - 4, FIRE.x + 3.6], z: [FIRE.z - 3, FIRE.z + 5.4] }).filter((_, i) => i % 23 === 0).map((p) => ({ location: FIELD.id, x: p.x, z: p.z, ...fromTheFire(p) }));
+  const hidden = ({ right, nearer }: { right: number; nearer: number }) => nearer < 0 && Math.abs(right - 0.3) < 0.8;
+
+  it.each([
+    ["poor", "refused", "asks", "he-asks-them"],
+    ["rich", "the-rail-for-him", "his-turn", "he-steps-up"],
+  ] as const)("begin with the %s one only where she is seen, and leave her where she is seen", (who, name, moment, arrival) => {
+    const state = at(name);
+    let begun = 0;
+    for (const spot of round(state)) {
+      const stands = { [who]: who === "rich" ? { location: FIELD.id, ...BEFORE_THEM } : { location: FIELD.id, x: spot.x - 1.5, z: spot.z + 0.5 } };
+      const { happened } = comes(level, state, spot, "standing", stands);
+      const where = `from ${spot.right.toFixed(1)} to the right and ${spot.nearer.toFixed(1)} nearer`;
+      if (hidden(spot)) expect(happened, where).toEqual([]);
+      if (!happened.includes(arrival)) continue;
+      begun++;
+      const company = gather(level, state, spot, "by-the-fire-again");
+      const him = stands[who]!;
+      const { feet } = actOut(level, state, { ...company, walkers: company.walkers.map((w) => (w.id === who ? { ...w, x: him.x, z: him.z, y: 0 } : w)) }, moment, spot, 1 / 30);
+      const seen = fromTheFire(feet);
+      expect(hidden(seen), `${where}, left at ${seen.right.toFixed(1)}, ${seen.nearer.toFixed(1)}`).toBe(false);
+      // The hem is hers to hold out from wherever she is left.
+      if (who === "poor") expect(offered(level, at("by-the-fire"), { location: FIELD.id, ...feet }), where).toBe("hold-out-the-hem");
+    }
+    expect(begun).toBeGreaterThan(8);
+  }, 90_000);
+});
+
 describe("the second gift, which is his own fire", () => {
   const beatsOf = (id: string) => level.moments!.find((m) => m.id === id)!.beats;
   const shown = (id: string, object: string) => beatsOf(id).flatMap((b) => b.objects?.[object]?.state ?? []);
@@ -89,9 +121,8 @@ describe("the second gift, which is his own fire", () => {
 
   it("shows the shirt and all three windows in one picture that keeps still, and Elli looking over to them", () => {
     const beats = beatsOf("his-turn");
-    const pictures = beats.filter((b) => b.away !== undefined);
-    expect(pictures).toHaveLength(1);
-    expect(beats.indexOf(pictures[0]!)).toBe(0);
+    // From the first beat to the last, which gives it back to her.
+    expect(beats.flatMap((b, i) => (b.away === undefined ? [] : [[i, b.away !== null]]))).toEqual([[0, true], [beats.length - 1, false]]);
     const dark = beats.findIndex((b) => b.objects?.windows);
     expect(beats.slice(0, dark).some((b) => b.elli?.face && b.elli.face.x < RICH.x + 11)).toBe(true);
     // He has eyes only for his coals.
