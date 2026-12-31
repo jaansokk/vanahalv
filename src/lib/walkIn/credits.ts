@@ -3,7 +3,7 @@
 
 import type { BuildingAbout, BuildingSource, WalkIn } from "./building";
 import type { Covering } from "./coverings";
-import { COVERING_ABOUT } from "./coverings/sources";
+import { COVERING_ABOUT, SNOW_ABOUT } from "./coverings/sources";
 
 export const CREDITS_BEGIN = "<!-- walk-in buildings: written from src/lib/walkIn/ by its test, don't edit by hand -->";
 export const CREDITS_END = "<!-- /walk-in buildings -->";
@@ -31,6 +31,8 @@ function coverings(): string[] {
     "Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverings/), and drawn on every building whose entry names it. The three older [farm buildings](#farm-buildings) have the thatch too.",
     "",
     ...(Object.keys(names) as Covering[]).flatMap((c) => [...list(`${names[c]}: shape references`, COVERING_ABOUT[c].references.map(reference)), ...list(`${names[c]}: guessed`, COVERING_ABOUT[c].guessed)]),
+    ...list("Snow on any of them: shape references", SNOW_ABOUT.references.map(reference)),
+    ...list("Snow on any of them: guessed", SNOW_ABOUT.guessed),
   ];
 }
 

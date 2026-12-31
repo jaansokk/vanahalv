@@ -16,7 +16,7 @@ import { walkId, walkLevel } from "../level/walkLevel";
 import { CELL, walkable } from "../level/walking";
 import { body } from "../traversal/body";
 import { WALK_INS, type BuildingSource, type Covering, type WalkIn } from ".";
-import { COVERING_ABOUT } from "./coverings/sources";
+import { COVERING_ABOUT, SNOW_ABOUT } from "./coverings/sources";
 import { CREDITS_BEGIN, CREDITS_END, creditsOf } from "./credits";
 
 /** What a building may cost, in all its parts and its doors, on a phone. */
@@ -88,7 +88,7 @@ describe("the catalogue of buildings", () => {
   });
 
   it("credits what each roof covering follows, and every source its code names by a link", () => {
-    for (const { references } of Object.values(COVERING_ABOUT)) {
+    for (const { references } of [...Object.values(COVERING_ABOUT), SNOW_ABOUT]) {
       expect(references.length).toBeGreaterThan(0);
       references.forEach(inFull);
     }

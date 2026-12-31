@@ -85,6 +85,15 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 
 - The two boards along each hip, where the boards of both slopes end.
 
+**Snow on any of them: shape references**
+
+- [File:Piiri kõrts talvel.JPG, an old inn at Vastseliina](https://commons.wikimedia.org/wiki/File:Piiri_k%C3%B5rts_talvel.JPG). Ivo Kruusamägi, 2008, Wikimedia Commons. CC BY-SA 3.0. Taken from it: how thin snow goes first along the ridge and high up, and holds in ragged patches lower down.
+- [File:Võõpsu alevik 1921.jpg](https://commons.wikimedia.org/wiki/File:V%C3%B5%C3%B5psu_alevik_1921.jpg). Maker not stated, 1921, Wikimedia Commons. Public domain. Taken from it: roofs evenly white to their edges over dark walls.
+
+**Snow on any of them: guessed**
+
+- How it lies on thatch, how deep it is and its edge at the eaves: no photo of a thatched roof under snow was found.
+
 ### House with two heated rooms
 
 `house_two_rooms`. A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.

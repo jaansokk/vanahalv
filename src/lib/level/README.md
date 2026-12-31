@@ -696,6 +696,7 @@ You get a location for each room you name, a camera turn over each doorway's sil
 
 - Leave a part out with `without(farmhouse.shapes, "parapet")`. It is then neither solid nor drawn.
 - Swap a part by leaving it out and adding shapes of your own, with `of: { building: "farmhouse" }` so the validator knows they belong to the building. The borrowed house swaps a back wall for one with a doorway.
+- Lay snow on its roofs with `snow: { lies: "thick" }`, an even quilt with a clean edge, or `"thin"`, which shows the covering in patches and most of it up by the ridge. It works on every building and every covering, keeps off the chimneys, and goes with the roof while that is hidden. `thawed: [{ x, z, radius }]`, in the building's own frame, keeps it off other places, as over a hearth without a chimney. It costs one more draw and 700 to 5,000 triangles ([../walkIn/roofSnow.ts](../walkIn/roofSnow.ts)).
 - Add furniture as any shape or object. `inBuilding(farmhouse.buildings[0]!, [x, y, z])` gives a place in the building's own frame as one in the level's.
 - Change a room's location, a turn or a light as you would your own: map over the list, or write another.
 
