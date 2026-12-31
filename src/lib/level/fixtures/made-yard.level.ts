@@ -216,6 +216,20 @@ const ROAD_THINGS: readonly Row[] = [
   ["woodpile-snow", "the snowy woodpile", "lumine puuriit", 197, 64],
   ["apple-tree-winter", "the bare apple tree", "raagus õunapuu", 192, 64],
   ["apple-tree-winter-bent", "the bent apple tree", "kõver õunapuu", 187, 64],
+  // West of it the two brothers' houses: what fits into them, and the light that falls out of them.
+  ["poor-room", "the poor man's room", "vaese mehe tuba", 149, 60, 0, { reach: 5 }],
+  ["low-shelf", "the low shelf", "madal riiul", 157, 60],
+  ["bed-low", "the low bed", "madal voodi", 160, 60],
+  ["long-bench", "the long bench", "pikk pink", 163.6, 60],
+  ["long-table", "the long table", "pikk laud", 168, 60, 0, { reach: 2 }],
+  ["loose-shutter", "the loose shutter", "lahtine aknaluuk", 173, 60, 0, { reach: 2 }],
+  ["latch-door", "the door with a latch", "riiviga uks", 176, 60, 0, { reach: 2 }],
+  ["window-light", "light from a window", "valgus aknast", 179, 60],
+  ["door-light", "light from a door", "valgus uksest", 181.4, 60],
+  ["door-light-snow", "light from a door on snow", "valgus uksest lumel", 183.8, 60],
+  ["floor-light", "light on a floor", "valgus põrandal", 186.2, 60],
+  ["farmhouse-panes", "the farmhouse's windows", "talumaja aknad", 172, 55, 0, { reach: 5 }],
+  ["rich-windows", "the rich house's windows", "rikka maja aknad", 152, 55, 0, { reach: 8 }],
   // A room's oven, by itself. Its mouth is towards the green.
   ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];

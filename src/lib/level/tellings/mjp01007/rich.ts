@@ -57,14 +57,6 @@ const moments: MomentDef[] = [
     ],
   },
   { id: "knock-again", beats: [{ seconds: 1.2, objects: doorStands("shaken"), elli: { face: AT_THE_DOOR } }] },
-  {
-    // The two of them wait before his own door, and he looks at her.
-    id: "nobody-in",
-    beats: [
-      { seconds: 1, objects: doorStands("shaken"), elli: { face: AT_THE_DOOR } },
-      { seconds: 1.8, elli: { face: { ...BEFORE_HIS_DOOR, y: D.floor + 1.5 } } },
-    ],
-  },
   { id: "elbow", beats: [{ seconds: 1, away: HIS_PORCH, elli: { face: LATCH } }, { seconds: 3.6, does: { rich: "elbow-latch" }, face: { rich: LATCH }, elli: { face: LATCH } }] },
   {
     // In he goes sideways, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
@@ -77,7 +69,7 @@ const moments: MomentDef[] = [
       { seconds: 1.4, waits: 2, walk: { rich: TIPS_IT } },
       { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT } },
       { seconds: 1.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped", at: FALLS_AT }, "hall-coals": { state: "rolling" } } },
-      { seconds: 2, objects: windowsAre("lit") },
+      { seconds: 2, objects: { ...windowsAre("lit"), "his-shirt": { state: "spilt" } } },
       { seconds: 4, does: { rich: "empty-palm" }, face: { rich: { x: D.x, z: D.z + 3 } } },
     ],
   },
@@ -163,9 +155,7 @@ export const richScene: Scene = {
       act: (ctx) =>
         !ctx.solved("refused") && near(ctx, "poor", D, 9)
           ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
-          : ctx.solved("second-gift")
-            ? { stage: "nobody-in" }
-            : { stage: "knock-again" },
+          : { stage: "knock-again" },
     },
     {
       id: "lift-the-latch",
@@ -176,7 +166,7 @@ export const richScene: Scene = {
       from: { x: [D.x - 1, D.x + 1.2], z: [D.z, D.z + 2] },
       consequential: true,
       offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.8),
-      act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" } }, end: "own-fire" }),
+      act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire" }),
     },
   ],
   arrivals,

@@ -146,7 +146,7 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 0.4, waits: 1.5, objects: { shutter: { state: "shut" } }, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
       { seconds: 0.9, objects: { shutter: { state: "swung" } } },
-      { seconds: 3.2, objects: { shutter: { state: "swung" } }, away: { location: "lane", at: { x: -26.5, z: 0, y: 1.8 }, distance: 1.25 } },
+      { seconds: 3.2, objects: { shutter: { state: "swung" } }, away: { location: "lane", at: { x: -26.5, z: 0, y: 1.8 }, distance: 1.25, wide: 7 } },
       { seconds: 1.1, away: null, objects: { shutter: { state: "ajar" } } },
     ],
   },
@@ -156,7 +156,7 @@ const moments: MomentDef[] = [
       { seconds: 0.8, waits: 4, walk: { poor: BY_THE_COALS }, elli: { face: COALS_AT, leaves: OVER_THE_COALS } },
       { seconds: 0.9, does: { poor: "tip-out" }, face: { poor: COALS_AT } },
       { seconds: 1.9, does: { poor: "tip-out" }, face: { poor: COALS_AT }, objects: { shirt: { state: "tipped", at: COALS_AT }, coals: { state: "rolling-in" } } },
-      { seconds: 2, objects: { coals: { state: "cold" } }, face: { poor: COALS_AT } },
+      { seconds: 2, objects: { coals: { state: "cold" }, shirt: { state: "spilt" } }, face: { poor: COALS_AT } },
       { seconds: 4.2, quote: "what-trick", does: { poor: "palm-down" }, face: { poor: COALS_AT } },
     ],
   },
@@ -180,6 +180,7 @@ const moments: MomentDef[] = [
       { seconds: MENDING[1]!.seconds, objects: MENDED, glides: { book: { to: BOOK_AFTER } }, camera: by(0.8, -0.6) },
       { seconds: 1.4, waits: 2, walk: { poor: AT_THE_END }, objects: SET_OUT, camera: by(0.8, -0.6) },
       { seconds: 2, does: { poor: "offer-bowl" }, face: { poor: COALS_AT }, objects: { bowl: { state: "none" } } },
+      { seconds: 0.4, objects: { bowl: { state: "empty" } } },
     ],
   },
   {

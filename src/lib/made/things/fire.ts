@@ -647,7 +647,7 @@ const things: MadeThing[] = [
       rolled: { label: "Rolled to one side", seconds: 0.4, parts: { hot: { at: [0.045, 0.012, 0.012], turn: [0, 0, 0.3], about: [0, 0.03, 0] }, loose: { at: [0.095, 0.05, 0.02], turn: [0.4, 0, -0.9], about: [0, 0.1, 0] } } },
       tipped: { label: "Tipped out", seconds: 0.45, parts: { hot: { hidden: true, at: [0, -0.5, 0.14] }, loose: { hidden: true, at: [0.05, -0.5, 0.2] } } },
     },
-    body: [{ at: [0, 0.1, 0], size: [0.32, 0.18, 0.22] }],
+    body: [{ at: [0, 0.1, 0], size: [0.34, 0.24, 0.26] }],
     references: [EMBERS],
     changed: "A small heap, with large coals for its size, so that they show.",
     guessed: "How they lie in the front of a shirt held up by the hem, and how they roll: a design, as no source shows it. The shirt is its wearer's own.",

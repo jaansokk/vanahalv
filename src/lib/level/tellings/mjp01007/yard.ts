@@ -70,7 +70,7 @@ const moments: MomentDef[] = [
   {
     // He begins to stoop under it, the coals roll, and he straightens.
     id: "coals-roll",
-    beats: [{ seconds: 3.2, does: { poor: "coals-roll" }, face: { poor: { x: FENCE + 1, z: 0.1 } }, objects: { shirt: { state: "rolled" } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }],
+    beats: [{ seconds: 3.2, does: { poor: "coals-roll" }, face: { poor: { x: FENCE + 1, z: 0.1 } }, objects: { shirt: { state: "rolled" } }, elli: { face: { ...BEFORE_THE_RAIL, y: 1 } } }, { seconds: 0.6, objects: { shirt: { state: "full" } } }],
   },
 ];
 
@@ -140,7 +140,8 @@ export const yardScene: Scene = {
   shapes: [
     flat("poor-yard-ground", [EDGE.west, EDGE.east], [EDGE.north, EDGE.south]),
     { ...flat("puddle", PUDDLE.x, PUDDLE.z, 0.015, 0.03), ice: true },
-    bound("poor-yard-north", [EDGE.west, EDGE.east], [EDGE.north - 0.2, EDGE.north]),
+    // Along the back of the house: behind it the roof would hide her.
+    bound("poor-yard-north", [EDGE.west, EDGE.east], [-8.9, -8.7]),
     bound("poor-yard-south", [EDGE.west, EDGE.east], [EDGE.south, EDGE.south + 0.2]),
     bound("poor-yard-east", [EDGE.east, EDGE.east + 0.2], [EDGE.north, EDGE.south]),
     // Beyond the fence she keeps to the lane, but for a few steps.

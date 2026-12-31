@@ -714,7 +714,8 @@ describe("a shirt that coals are carried in", () => {
   it.each(men.map((m) => [m.id, m] as const))("%s has it in both hands, and the coals lie in it on the cloth", (_, man) => {
     const it = standing(man);
     const coals = findThing("coals-in-shirt")!;
-    const lie = layersOf(coals).flatMap((l) => Array.from({ length: l.geometry.getAttribute("position").count }, (_, i) => new Vector3().fromBufferAttribute(l.geometry.getAttribute("position"), i)));
+    // The coals alone, without the light that shines through the cloth below them.
+    const lie = layersOf(coals).filter((l) => l.surface !== "clothGlow").flatMap((l) => Array.from({ length: l.geometry.getAttribute("position").count }, (_, i) => new Vector3().fromBufferAttribute(l.geometry.getAttribute("position"), i)));
     for (const at of [0, 0.3, 0.55, 0.8]) {
       const { points, l, r } = cloth(it, "bear-shirt", at);
       for (const palm of [l, r]) expect(Math.min(...points.map((p) => p.distanceTo(palm)))).toBeLessThan(0.03);

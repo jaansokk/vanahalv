@@ -494,6 +494,8 @@ const longBench: MadeThing = {
 
 /** The two that look on the yard, by their middles, and the wall they are in. */
 export const YARD_WINDOWS = house.windows.filter((w) => w.axis === "x").map((w) => ({ x: (w.from + w.to) / 2, z: w.at }));
+/** The panes' foot over the house's floor, where their origin is. */
+export const HOME_PANES = house.windows.find((w) => w.axis === "x")!.bottom - 0.05;
 const farmhousePanes: MadeThing = {
   id: "farmhouse-panes",
   name: "Light in the two windows of the farmhouse",
@@ -502,13 +504,13 @@ const farmhousePanes: MadeThing = {
   draw: () =>
     house.windows.filter((w) => w.axis === "x").map((w, i): Drawn => {
       const [wide, tall] = [w.to - w.from, w.top - w.bottom];
-      return { surface: "paneGlow", part: "lit", geometry: toned(flatTone(sheet(10, 10, (u, v) => [w.from + u * wide, w.bottom + v * tall, w.at + 0.03], { flip: true })), (x, y) => 0.6 + 0.28 * (1 - (y - w.bottom) / tall) + 0.16 * (smooth(x * 3, y * 3, 6 + i) - 0.5)) };
+      return { surface: "paneGlow", part: "lit", geometry: toned(flatTone(sheet(10, 10, (u, v) => [w.from + u * wide, w.bottom - HOME_PANES + v * tall, w.at + 0.03], { flip: true })), (x, y) => 0.6 + 0.28 * (1 - (y - w.bottom + HOME_PANES) / tall) + 0.16 * (smooth(x * 3, y * 3, 6 + i) - 0.5)) };
     }),
   states: {
     dark: { label: "Dark", seconds: 1, parts: { lit: { light: 0 } } },
     lit: { label: "Lit", seconds: 1 },
   },
-  body: house.windows.filter((w) => w.axis === "x").map((w) => ({ at: [(w.from + w.to) / 2, (w.bottom + w.top) / 2, w.at + 0.03], size: [w.to - w.from, w.top - w.bottom, 0.02] })),
+  body: house.windows.filter((w) => w.axis === "x").map((w) => ({ at: [(w.from + w.to) / 2, (w.bottom + w.top) / 2 - HOME_PANES, w.at + 0.03], size: [w.to - w.from, w.top - w.bottom, 0.02] })),
   references: [],
   changed: "They fit the sashes of the catalogue's farmhouse.",
   guessed: "How bright they are.",

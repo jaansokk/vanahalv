@@ -8,7 +8,7 @@
 import { placeBuilding, placeMade, without, type BeatDef, type Id, type LightSourceDef, type LocationDef, type Placing, type ShapeDef, type Spot } from "@vanahalv/level";
 import { BUILDINGS, wallTop } from "../../../buildings";
 import { LIT, PANES } from "../../../made/things/richHouse";
-import { BED, BENCH, OPENING, ROOM, SILL, TABLE, TABLE_LONG, YARD_WINDOWS } from "../../../made/things/poorHouse";
+import { BED, BENCH, HOME_PANES, OPENING, ROOM, SILL, TABLE, TABLE_LONG, YARD_WINDOWS } from "../../../made/things/poorHouse";
 
 const house = BUILDINGS.heritage_farmhouse;
 const TOP = wallTop(house.walls[0]!, house.log);
@@ -107,7 +107,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       put("plain-stool", "host", POOR.host, { state: "below" }),
       put("low-shelf", "shelf", POOR.shelf, { state: "below" }),
       // From the yard, once the house is new, the fire shows in its windows too.
-      { ...placeMade("farmhouse-panes", { id: HOME_WINDOWS, name: names.light, location: outside, at: { x: at.x, z: at.z, y: base }, solidIn: [] }).object, hiddenFrom: [room] },
+      { ...placeMade("farmhouse-panes", { id: HOME_WINDOWS, name: names.light, location: outside, at: { x: at.x, z: at.z, y: base + HOME_PANES }, solidIn: [] }).object, hiddenFrom: [room] },
       ...YARD_WINDOWS.map((w, i) => ({ ...placeMade("window-light", { id: `home-light-${i + 1}`, name: names.light, location: outside, at: { x: at.x + w.x, z: at.z + w.z, y: base + 0.03 }, glowsWith: "home-light", solidIn: [] }).object, hiddenFrom: [room] })),
     ],
   };
