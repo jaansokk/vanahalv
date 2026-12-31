@@ -10,11 +10,15 @@ Use a desktop browser and Node.js 24, 22.12+, or 20.19+.
 npm install && npm run dev
 ```
 
-Open the [local demo](http://localhost:5173/?fixtures&time=daytime) to play three invented scenes. To play with Seto tales, run the [search service](backend/README.md) with your own corpus and open the game without `?fixtures`. We plan to release a reviewed dataset.
+Open [the game](http://localhost:5173/) and pick a path at the camp. It needs no service.
+
+The search walk is the playable search we began with. Open its [local demo](http://localhost:5173/?fixtures&time=daytime) to play three invented scenes. To walk through Seto tales, run the [search service](backend/README.md) with your own corpus and open the game with `?walk`. We plan to release a reviewed dataset.
 
 ## How it plays
 
-Pick a goal in Elli’s dream. In each scene, interact with characters or objects, then follow a lit path to the next tale. Your actions and the path you take shape which episode comes next, and the game shows why it matched.
+At the camp, pick what you hope to find. Elli falls asleep and dreams through whole tales, one after another, up to the one your path promised.
+
+In the search walk, pick a goal in Elli’s dream. In each scene, interact with characters or objects, then follow a lit path to the next tale. Your actions and the path you take shape which episode comes next, and the game shows why it matched.
 
 - **Move with WASD** or **arrow keys**, run with **Shift**, and jump with **Space**. Press **E** to open dialogue and choose with the number keys or a click. **Esc** or **P** opens the pause menu and controls.
 
