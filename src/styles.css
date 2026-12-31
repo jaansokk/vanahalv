@@ -1392,7 +1392,8 @@ kbd {
 /* The menu, over the game, which stands still under it: the frozen scene dimmed and slightly
    blurred, and a short list in the game's own serif, like the dream's choices. Over the panels
    and the gallery's place, under the veil of a move. */
-.menu {
+.menu,
+.turn-phone {
   position: fixed;
   inset: 0;
   z-index: 46;
@@ -1407,6 +1408,36 @@ kbd {
     0 1px 2px rgba(0, 0, 0, 0.7),
     0 0 24px rgba(4, 7, 15, 0.9);
   animation: menu-in 0.2s ease-out both;
+}
+
+/* What a phone held upright shows in its place: the phone and the arrow in the middle, and the words
+   under them. */
+.turn-phone {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.turn-phone svg {
+  width: 144px;
+  height: 144px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turn-phone p {
+  max-width: 300px;
+  margin: 22px auto 0;
+  font: 26px/1.25 var(--serif);
+}
+
+.turn-phone .turn-phone-locked {
+  max-width: 260px;
+  margin-top: 12px;
+  font: 14px/1.45 var(--sans);
+  color: var(--ink-dim);
 }
 
 .menu h2 {
@@ -1581,6 +1612,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .menu,
+  .turn-phone,
   .hints {
     animation: none;
   }
@@ -1757,8 +1789,9 @@ kbd {
   }
 }
 
-/* The level runtime's touch controls: a stick wherever the thumb comes down on the left, and Jump
-   and Interact on the right, clear of the prompt and the line at the foot of the screen. */
+/* The level runtime's touch controls: a stick wherever the thumb comes down on the left, and on the
+   right Jump in the corner with Interact over it, clear of the prompt and the line at the foot of the
+   screen. */
 .touch {
   position: fixed;
   inset: 0;
@@ -1824,15 +1857,15 @@ kbd {
 }
 
 .touch-jump {
-  right: 28px;
-  bottom: 96px;
+  right: 24px;
+  bottom: 24px;
   width: 84px;
   height: 84px;
 }
 
 .touch-interact {
-  right: 124px;
-  bottom: 150px;
+  right: 33px;
+  bottom: 122px;
   width: 66px;
   height: 66px;
   opacity: 0.45;
@@ -2292,7 +2325,14 @@ kbd {
   }
 }
 
-/* On one held upright, over them, where the dark has to come sooner. */
+/* On a tablet, between them too. */
+@media (min-width: 641px) and (min-height: 481px) {
+  [data-touch="true"] .level-quote-words {
+    max-width: min(780px, calc(100% - 260px));
+  }
+}
+
+/* In a narrow window, as half a tablet's screen, over them, where the dark has to come sooner. */
 @media (max-width: 640px) and (min-height: 481px) {
   .level-quote {
     padding-bottom: 222px;
@@ -2484,15 +2524,25 @@ kbd {
   bottom: 60px;
 }
 
+/* Each to the left of its button, level with its middle. */
+.first-controls[data-input="touch"] :is([data-part="jump"], [data-part="act"]) {
+  right: 120px;
+  max-width: 170px;
+  transform: translateY(50%);
+  text-align: right;
+  text-wrap: balance;
+}
+
 .first-controls[data-input="touch"] [data-part="jump"] {
-  right: 15px;
-  top: calc(100% - 88px);
-  width: 110px;
-  text-align: center;
+  bottom: 66px;
+}
+
+.first-controls[data-input="touch"] [data-part="act"] {
+  bottom: 155px;
 }
 
 /* A quote, or what Act would do, has the foot of the screen between the stick and the buttons. */
-.hud:has(.level-quote, .level-prompt) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"]) {
+.hud:has(.level-quote, .level-prompt) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"], [data-part="jump"]) {
   opacity: 0;
 }
 
@@ -2507,14 +2557,6 @@ kbd {
   opacity: 1;
   border-color: var(--ember);
   animation: act-glows 1.8s ease-in-out infinite;
-}
-
-.first-controls[data-input="touch"] [data-part="act"] {
-  right: 104px;
-  bottom: 224px;
-  width: 150px;
-  text-align: center;
-  text-wrap: balance;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2730,13 +2772,11 @@ kbd {
   pointer-events: none;
 }
 
-/* Act goes into the corner meanwhile, clear of the words and of her below them. */
-.touch-interact {
-  transition: transform 0.4s ease-out;
-}
-
+/* Act goes down into Jump's place meanwhile, clear of the words and of her below them. It is back at
+   once when she has read, as Jump is, or a tap meant for Jump would open the book again. */
 .touch[data-reading="true"] .touch-interact {
-  transform: translate(96px, 126px);
+  transition: transform 0.4s ease-out;
+  transform: translateY(89px);
 }
 
 /* The key that turns the page, by itself and quiet, once there is nothing more to wait for. */

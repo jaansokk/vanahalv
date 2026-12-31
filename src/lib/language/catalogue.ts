@@ -72,6 +72,9 @@ const EN: Copy = {
     "@slipped": "Elli lets go of {name} to swim. It is back where she picked it up.",
     "@resumed": "Back where you left off.",
     "@save-failed": "This device isn't keeping your progress just now. Play goes on.",
+    // Over a level on a phone held upright, and for one whose picture doesn't turn with it.
+    "@turn-phone": "Turn your phone sideways.",
+    "@turn-phone-locked": "If the picture doesn't turn, switch off your phone's rotation lock.",
     // The menu.
     "menu.button": "Menu (Esc)",
     "menu.title": "Paused",
@@ -200,6 +203,8 @@ const ET: Copy = {
     "@slipped": "Elli laseb lahti, et ujuda: {name} on tagasi seal, kust ta selle võttis.",
     "@resumed": "Tagasi sealt, kus pooleli jäi.",
     "@save-failed": "See seade ei hoia praegu sinu edenemist. Mäng jätkub.",
+    "@turn-phone": "Pööra telefoni.",
+    "@turn-phone-locked": "Kui pilt ei pöördu, lülita telefoni pöördelukk välja.",
     "menu.button": "Menüü (Esc)",
     "menu.title": "Paus",
     "menu.resume": "Jätka",
