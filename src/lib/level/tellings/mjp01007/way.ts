@@ -28,8 +28,6 @@ export const beforeIt = ({ from }: { from: { x: number; z: number } }) => by(fro
 /** The rich house's door, in the front wall, and the block that the light from it just reaches. */
 export const RICH_DOOR = { x: -33.2, z: -12, floor: 0.47 } as const;
 export const BLOCK = { x: -33, z: -8.2 } as const;
-/** The two windows of the one warm room, along the rich house's front. */
-export const WINDOWS = { x: [-28.6, -26.1], z: -11.85, y: 1.87 } as const;
 
 /** The fence across the lane, and its rail: the pin at one end, the two forks at the other, which is nearer the camera. */
 export const FENCE = -12;
@@ -40,9 +38,9 @@ export const STUMP = { x: -11.42, z: 0.92, high: 0.45 } as const;
 
 /** The ash behind the lane, and the travellers' fire by its trunk, far enough back for people to pass between it and Elli on her line. */
 export const ASH = { x: -21.2, z: 0 } as const;
-export const FIRE = { x: -23.2, z: -2 } as const;
+export const FIRE = { x: -24.5, z: -2 } as const;
 /** Where the rich brother stops before he steps up to them. */
-export const BEFORE_THEM = { x: -19.4, z: -0.85 } as const;
+export const BEFORE_THEM = { x: -21.8, z: -0.85 } as const;
 
 /** The ice: a small puddle by the apple trees, and a long one right across the lane. */
 export const PUDDLE = { x: [-7.5, -4.5], z: [3.4, 5.6] } as const;

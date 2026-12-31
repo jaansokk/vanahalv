@@ -27,7 +27,7 @@ export const STANDS = {
   laneSide: [FENCE - 0.6, 0.75],
   gap: [FENCE, 1.48],
   atTheDoor: [RICH_DOOR.x + 0.1, RICH_DOOR.z + 0.7],
-  atTheLatch: [RICH_DOOR.x + 0.45, RICH_DOOR.z + 0.7],
+  atTheLatch: [RICH_DOOR.x - 0.4, RICH_DOOR.z + 0.65],
 } as const satisfies Record<string, Spot>;
 const S = STANDS;
 

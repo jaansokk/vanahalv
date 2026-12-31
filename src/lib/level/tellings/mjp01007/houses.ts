@@ -61,7 +61,7 @@ export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", be
 
 /** Everything in the poor house, for a house put at `at`, unturned. `names` are the keys of the names the player reads. */
 export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; at: Spot; room: Id; outside: Id; door: Id; names: Record<keyof typeof POOR_IDS, string> }) {
-  const placed = placeBuilding("heritage_farmhouse", { id, at, outside, rooms: { room: { id: room, name: names.room, view: "iso", distance: 0.8 } }, doors: { entrance: { id: door, name: door } } });
+  const placed = placeBuilding("heritage_farmhouse", { id, at, outside, snow: { lies: "thin", thawed: [{ x: POOR.hearth.x, z: -0.9, radius: 1.3 }] }, rooms: { room: { id: room, name: names.room, view: "iso", distance: 0.8 } }, doors: { entrance: { id: door, name: door } } });
   const base = at.y ?? 0;
   const spot = (p: { x: number; z: number }, over = 0): Spot => ({ x: at.x + p.x, z: at.z + p.z, y: base + ROOM.floor + over });
   const put = (made: string, key: keyof typeof POOR_IDS, p: { x: number; z: number }, more: Partial<Placing> = {}, over = 0) => placeMade(made, { id: POOR_IDS[key], name: names[key], location: room, at: spot(p, over), ...more }).object;
