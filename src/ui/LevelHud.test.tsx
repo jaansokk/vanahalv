@@ -29,3 +29,13 @@ describe("the prompt over a level", () => {
     expect(prompt(over({}))).not.toMatch(/data-moment/);
   });
 });
+
+describe("a level's ending", () => {
+  it("offers to play again, or in a dream the way back to the camp instead", () => {
+    const alone = over({ ending: says("Home again.") });
+    expect(alone).toMatch(/Home again\..*Play again/);
+    const dreamt = over({ ending: says("Home again."), onCamp: nothing });
+    expect(dreamt).toMatch(/Home again\..*Back to the camp/);
+    expect(dreamt).not.toContain("Play again");
+  });
+});

@@ -2671,7 +2671,8 @@ kbd {
 
 /* The menu stops the words where they are, whichever rule set them going. */
 .book-page[data-paused="true"],
-.book-page[data-paused="true"] * {
+.book-page[data-paused="true"] *,
+.camp-page[data-paused="true"] * {
   animation-play-state: paused !important;
 }
 
@@ -2844,4 +2845,161 @@ kbd {
   left: 6px;
   bottom: 6px;
   z-index: 1;
+}
+
+/* The camp (./CampApp.tsx): the dream's place on the sky, with what a path promises, the dream's stars
+   and the way into its next level. It scrolls if it must, as on a phone held sideways. */
+.camp {
+  top: 40%;
+  max-height: 60%;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.camp:focus {
+  outline: none;
+}
+
+.camp[data-show="over"] {
+  top: 26%;
+  max-height: 74%;
+}
+
+/* Down to the credit at the foot. */
+.camp[data-show="promise"] {
+  top: 20%;
+  width: calc(100% - 44px);
+  max-height: calc(80% - 52px);
+  overflow: hidden auto;
+}
+
+.camp .dream-line {
+  margin-bottom: 14px;
+}
+
+/* The promised passage, in a book's lines (./ui/CampPage.tsx). The room they are set in is worked out in
+   ./lib/journey/page.ts from what stands here over and under them. */
+.camp-page {
+  margin-bottom: 14px;
+}
+
+/* Who told it and who wrote it down, at the foot of the screen. */
+.camp-credit {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font: 12px/1.4 var(--sans);
+  color: var(--ink-dim);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  animation: book-in 1.8s ease-out both;
+}
+
+.dream-stars {
+  width: min(420px, 100%);
+  margin: 0 auto 8px;
+}
+
+.dream-stars text {
+  font-size: 13px;
+}
+
+.dream-choices .camp-sleep {
+  font-size: 19px;
+  color: var(--ink);
+}
+
+/* The finished dream's tales, each under its star. */
+.camp-again {
+  display: grid;
+  align-items: start;
+  gap: 0;
+  width: min(420px, 100%);
+  margin: 0 auto 12px;
+}
+
+.camp-again button {
+  padding: 6px 2px;
+}
+
+.camp-again button::before {
+  content: none;
+}
+
+/* The name of the tale she falls asleep into, on the dark until its level has opened. */
+.dream-title {
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  font: clamp(24px, 3vw, 34px) / 1.3 var(--serif);
+  color: var(--ink-dim);
+  pointer-events: none;
+  transition: opacity 0.8s ease-out;
+}
+
+.level-world[data-open="true"] ~ .dream-title {
+  opacity: 0;
+}
+
+/* Nor through the menu, which opens over a level still loading when the player looks away from the page. */
+.menu ~ .dream-title {
+  display: none;
+}
+
+/* Where a level can't be played, its page says why. */
+.level-page ~ .dream-title {
+  display: none;
+}
+
+@media (max-height: 480px) {
+  .camp,
+  .camp[data-show="over"] {
+    top: 44px;
+    max-height: calc(100% - 44px);
+  }
+
+  /* Between the title and the menu's button, with the stars beside the way to sleep. */
+  .camp[data-show="promise"] {
+    top: 10px;
+    width: calc(100% - 140px);
+    max-height: calc(100% - 52px);
+    padding-bottom: 0;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 24px;
+  }
+
+  .camp[data-show="promise"] > .dream-line,
+  .camp[data-show="promise"] > .camp-page {
+    grid-column: 1 / -1;
+  }
+
+  .camp[data-show="promise"] > .dream-stars {
+    width: 340px;
+    margin: -8px 0 0;
+  }
+
+  .camp-page {
+    margin-bottom: 6px;
+  }
+
+  .camp .dream-line {
+    margin-bottom: 8px;
+    font-size: 18px;
+  }
+
+  .camp-credit {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    font-size: 11px;
+  }
 }

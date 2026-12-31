@@ -47,12 +47,14 @@ interface LevelHudProps {
   passage: PassageView | null;
   onClosePassage: () => void;
   onAgain: () => void;
+  /** The way back to the camp from the ending, in place of playing again, for a level played in a dream. */
+  onCamp?: () => void;
   onMenu: () => void;
   /** A test level's fog switch, or null in a level without one. */
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null }: LevelHudProps) {
+export function LevelHud({ language, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onCamp, onMenu, fog = null }: LevelHudProps) {
   // The ending itself takes the focus, not its button, or a jump still being pressed as it comes would start the level over.
   // Once, as it comes: its words are new at every render, and taking it again would take it from the button.
   const end = useRef<HTMLDivElement>(null);
@@ -114,8 +116,8 @@ export function LevelHud({ language, prompt, moment = null, reading = null, inpu
           <p>
             <Words words={ending} mode={language} />
           </p>
-          <button type="button" onClick={onAgain}>
-            <Ui k="@again" mode={language} />
+          <button type="button" onClick={onCamp ?? onAgain}>
+            <Ui k={onCamp ? "@camp" : "@again"} mode={language} />
           </button>
         </div>
       )}

@@ -226,6 +226,8 @@ function Group({ words, n, up, at = 0, apart = 0, smoky }: GroupProps) {
 }
 
 interface LinesProps {
+  /** Whether the lines turn once by themselves, to show that they can. */
+  shows?: boolean;
   leaf: BookLeaf;
   views: readonly PassageView[];
   plan: PagePlan;
@@ -275,7 +277,7 @@ function placed(leaf: BookLeaf, views: readonly PassageView[]): Placed[] {
 }
 
 /** A page's lines: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one unit at a time. */
-function Lines({ leaf, views, plan, words, hurried, full, paused, onTurned }: LinesProps) {
+export function Lines({ shows: showsHow = true, leaf, views, plan, words, hurried, full, paused, onTurned }: LinesProps) {
   const up = useSyncExternalStore(words.subscribe, words.get, words.get);
   const page = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState<number | null>(null);
@@ -287,11 +289,13 @@ function Lines({ leaf, views, plan, words, hurried, full, paused, onTurned }: Li
   }, [hurried]);
   const units = useMemo(() => placed(leaf, views), [leaf, views]);
   const off = (i: number) => setOn((was) => (was === i ? null : was));
+  // Set anew, as when a phone is turned round, the same number is another unit.
+  useEffect(() => setOn(null), [units]);
   // Turned by themselves, once down the page, until the player turns one: to show how, and so that nobody misses what the page says.
   const shows = useRef(false);
   const showing = useRef(0);
   useEffect(() => {
-    if (!full || paused || knows.how) return;
+    if (!showsHow || !full || paused || knows.how) return;
     let timer = 0;
     const show = () => {
       const i = units.findIndex(({ unit }, n) => n >= showing.current && unit.reading !== null);
@@ -309,7 +313,7 @@ function Lines({ leaf, views, plan, words, hurried, full, paused, onTurned }: Li
     };
     timer = window.setTimeout(show, SHOWS_HOW.after);
     return () => window.clearTimeout(timer);
-  }, [full, paused, units]);
+  }, [showsHow, full, paused, units]);
   /** The player's own turn: of unit `i`, or of one back again by a second tap. */
   const turns = (i: number, tap = false) => {
     const own = !shows.current;
