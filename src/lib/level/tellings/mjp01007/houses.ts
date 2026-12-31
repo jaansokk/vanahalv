@@ -64,6 +64,8 @@ export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", be
 
 /** How many rows of slopes the bank before the gallery is walked on as. */
 const BANK_ROWS = 4;
+/** How far before the gallery the camera begins to turn in, in metres. */
+const COMES_IN = 0.55;
 /** What goes with the house's door as it opens: as long as it is shut, that shows from inside too, where the front wall is out of the way. */
 const LOW_DOOR = "door-low";
 /** What of the evening then falls in through it. */
@@ -102,8 +104,11 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       ...(low > 0.01 ? [slope(`bank-left-${i + 1}`, ramp("x", [from, to], { at: left, y: 0 }, { at: left + run, y: low })), slope(`bank-right-${i + 1}`, ramp("x", [from, to], { at: right, y: 0 }, { at: right - run, y: low }))] : []),
     ];
   }).flat();
+  /** The camera comes in from the trodden bank, a little before the gallery: on top of that she would be behind the corner of the wall until it goes. */
+  const turns = placed.turns.map((t) => ({ ...t, area: { ...t.area, z: [t.area.z[0], t.area.z[1] + COMES_IN] as const }, begins: { ...t.begins, z: t.begins.z + COMES_IN } }));
   return {
     ...placed,
+    turns,
     // The house's own lights are a bare room's.
     sources: [
       // The evening through the gaps and the shutter, from the open side, so that faces show. It goes as they close.

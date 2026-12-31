@@ -13,7 +13,7 @@ import { does, offered } from "../../playTesting";
 import { shotAt, shotPose } from "../../turns";
 import { COALS, SHELF, TABLE } from "./room";
 import { through } from "./through";
-import { by, POOR } from "./way";
+import { by, POOR, POOR_DOOR } from "./way";
 
 const at = (name: string): LevelState => through(level).find((s) => s.name === name)!.state;
 const inRoom = (x: number, z: number): Place => ({ location: "poor-room", ...by(x, z), y: 0.45 });
@@ -54,6 +54,9 @@ describe("the stick in the cold ash", () => {
     expect(held(at("the-coals-are-cold")).world.solved).toContain("fire-lit");
   });
 });
+
+/** From the board on the left of the gap in the gallery's side to its other end. */
+const GALLERY = { x: [by(-1.5, 0).x, by(-1.0, 0).x] } as const;
 
 describe("Elli in the room", () => {
   /** Her head, shoulders, hands, hips, knees and feet, as a grown body's, so far aside and so high, turned to the camera. */
@@ -113,6 +116,16 @@ describe("Elli in the room", () => {
       const [dx, dz] = [feet.x - seen.x, feet.z - seen.z];
       const [aside, before] = [Math.abs(dx * cz - dz * cx), dx * cx + dz * cz];
       expect(aside > 0.4 || before < 0 || (before * ISO_OFFSET.y) / flat > ELLI.height, `${feet.x - POOR.x}, ${feet.z - POOR.z}`).toBe(true);
+    }
+  });
+
+  it("is seen all over the gallery and on the bank before it, as she comes in and as she goes out", () => {
+    const state = at("the-choice");
+    for (let x = GALLERY.x[0]; x <= GALLERY.x[1]; x += 0.1) {
+      for (let z = POOR_DOOR.z + 0.3; z <= POOR_DOOR.z + 2.4; z += 0.1) {
+        const { hidden, concealed } = seenAt(state, { location: "poor-yard", x, y: 0.45, z });
+        expect(concealed || hidden > 9, `${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(false);
+      }
     }
   });
 });
