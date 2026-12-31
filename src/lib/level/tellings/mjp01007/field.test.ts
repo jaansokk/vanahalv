@@ -1,5 +1,6 @@
 // The field between the two houses as those cross it who go with Elli: from everywhere in it to the fire,
 // to the rail and to the rich brother's door, and after her as she runs.
+import { FIRE_FLIES } from "../../../made/things/fire";
 import { describe, expect, it } from "vitest";
 import type { LevelState, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
@@ -172,14 +173,18 @@ describe("the second gift, which is his own fire", () => {
   const beatsOf = (id: string) => level.moments!.find((m) => m.id === id)!.beats;
   const shown = (id: string, object: string) => beatsOf(id).flatMap((b) => b.objects?.[object]?.state ?? []);
 
-  it("puts his windows out one after the other as his shirt fills, and lights them again in that order as he empties it", () => {
+  it("puts his windows out one after the other, has their fire fly into his shirt at once, and lights them again in that order as it flies back", () => {
     expect([...new Set(shown("his-turn", "windows"))]).toEqual(["one-out", "two-out", "dark"]);
     expect(shown("his-own-fire", "windows")).toEqual(["one-back", "two-back", "lit"]);
     // None goes out before the coals fall, and none comes back before they are on his floor.
     const first = (id: string, object: string, state: string) => beatsOf(id).findIndex((b) => b.objects?.[object]?.state === state);
     expect(first("his-turn", "his-shirt", "empty")).toBeLessThan(first("his-turn", "windows", "one-out"));
-    expect(first("his-turn", "his-shirt", "full")).toBeLessThan(first("his-turn", "windows", "two-out"));
+    expect(first("his-turn", "windows", "dark")).toBeLessThan(first("his-turn", "his-shirt", "full"));
     expect(first("his-own-fire", "his-shirt", "tipped")).toBeLessThan(first("his-own-fire", "windows", "one-back"));
+    // One burst each way, there as the last window goes dark, and back before the first lights up.
+    for (const [moment, fire] of [["his-turn", "his-fire"], ["his-own-fire", "fire-back"]] as const) expect(beatsOf(moment).filter((b) => b.glides?.[fire]).map((b) => b.seconds)).toEqual([FIRE_FLIES]);
+    expect(beatsOf("his-turn").find((b) => b.glides?.["his-fire"])!.objects!.windows!.state).toBe("dark");
+    expect(beatsOf("his-own-fire").findIndex((b) => b.glides?.["fire-back"])).toBeLessThan(first("his-own-fire", "windows", "one-back"));
   });
 
   it("shows the shirt and all three windows in one picture that keeps still, and Elli looking over to them", () => {
@@ -189,7 +194,7 @@ describe("the second gift, which is his own fire", () => {
     const dark = beats.findIndex((b) => b.objects?.windows);
     expect(beats.slice(0, dark).some((b) => b.elli?.face && b.elli.face.x < RICH.x + 11)).toBe(true);
     // He has eyes only for his coals.
-    expect(beats.slice(dark, dark + 6).every((b) => b.face!.rich!.x > FIRE.x)).toBe(true);
+    expect(beats.slice(dark, dark + 4).every((b) => b.face!.rich!.x > FIRE.x)).toBe(true);
   });
 
   it("has him go home on the near side of the spruce, where his glow is seen all the way", () => {

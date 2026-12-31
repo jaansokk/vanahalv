@@ -2,7 +2,7 @@
 // again. In the end he stands before it himself with his arms full, and only Elli can lift the latch.
 // The light from the door comes just as far as the chopping block both times.
 
-import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef, type Spot } from "@vanahalv/level";
+import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { COME_BACK, doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
@@ -68,9 +68,9 @@ const HIS_FRONT: AwayDef = { location: BEHIND, at: { x: EDGE.east + 1.6, z: -15.
 const HE_AND_HIS_WINDOWS: AwayDef = { location: BEHIND, at: { x: D.x + 3.25, z: -15.2, y: 1.18 }, distance: 1.05 };
 const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -15.2, y: 1.73 }, distance: 0.87 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
-/** Where the fire flies out at his door, and where to from there: the window by the porch, the next one, and round the corner to the gable's. */
+/** Where the fire flies out at his door, and where to from there: in by the window next to the porch, the first that lights up again. */
 const OUT_AT_THE_DOOR = { x: D.x + 0.1, z: D.z - 0.1, y: 1 } as const;
-const TO_WINDOWS: readonly Spot[] = [{ x: RICH.x + LIT.front[0]!, z: D.z + 0.2, y: 1.6 }, { x: RICH.x + LIT.front[1]!, z: D.z + 0.2, y: 1.6 }, { x: RICH.x + LIT.gable[0]!.x + 0.7, z: D.z - 1.4, y: 1.4 }];
+const TO_HIS_WINDOWS = { x: RICH.x + LIT.front[0]!, z: D.z + 0.2, y: 1.6 } as const;
 /** Where he comes out to at last, over the sill with the light on him and clear of the porch's posts, and which way whoever looks on is from there. */
 const COMES_OUT = { x: D.x + 0.15, z: D.z + 1.4, y: D.floor } as const;
 const OUT_TO_US = { x: COMES_OUT.x, z: D.z + 7 } as const;
@@ -127,8 +127,8 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // In he goes, and tips it out in the cold hall. It flies back to where it came from: one window after the
-    // other lights up as it was, in the order they went out in, and his palm stays empty.
+    // In he goes, and tips it out in the cold hall. Its fire flies back to where it came from, all at once:
+    // one window after the other lights up as it was, in the order they went out in, and his palm stays empty.
     id: "his-own-fire",
     beats: [
       // Her hand is under the latch already. She lifts it, and pushes the door from her.
@@ -141,14 +141,9 @@ const moments: MomentDef[] = [
       { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT } },
       { seconds: 0.35, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped", at: FALLS_AT } } },
       { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "hall-coals": { state: "rolling" } }, away: HIS_FRONT },
-      ...COME_BACK.flatMap((state, i): BeatDef[] => {
-        // As the last of it flies he comes out to his door, and then all of it is in the picture as it was at first.
-        const he: Pick<BeatDef, "does" | "face" | "walk"> = i < 2 ? { does: { rich: "tip-out" }, face: { rich: FALLS_AT } } : { walk: { rich: COMES_OUT } };
-        return [
-          { seconds: FIRE_FLIES, ...he, objects: { "fire-back": { state: i < 2 ? "near" : "far", at: OUT_AT_THE_DOOR }, "his-shirt": { state: "spilt" } }, glides: { "fire-back": { to: TO_WINDOWS[i]! } }, elli: { face: TO_WINDOWS[1]! } },
-          { seconds: 0.35, ...he, ...(i === 2 && { waits: 1.6 }), objects: { "fire-back": { state: "gone" }, ...windowsAre(state) } },
-        ];
-      }),
+      { seconds: FIRE_FLIES, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "fire-back": { state: "near", at: OUT_AT_THE_DOOR }, "his-shirt": { state: "spilt" } }, glides: { "fire-back": { to: TO_HIS_WINDOWS } }, elli: { face: TO_HIS_WINDOWS } },
+      // As they light up he comes out to his door, and then all of it is in the picture as it was at first.
+      ...COME_BACK.map((state, i): BeatDef => ({ seconds: 0.35, ...(i === COME_BACK.length - 1 && { waits: 1.6 }), walk: { rich: COMES_OUT }, objects: { "fire-back": { state: "gone" }, ...windowsAre(state) }, elli: { face: TO_HIS_WINDOWS } })),
       { seconds: 4.8, does: { rich: "empty-palm" }, face: { rich: OUT_TO_US }, away: HE_AND_HIS_WINDOWS },
     ],
   },

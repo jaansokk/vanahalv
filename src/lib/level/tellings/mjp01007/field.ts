@@ -48,11 +48,13 @@ const coalsOf = (id: string): ObjectDef => {
 };
 const shirtLight = (object: string, more: Partial<LightSourceDef> = {}): LightSourceDef => ({ ...more, id: `${object}-light`, object, colour: "#ff7a30", strength: 6, reach: 4.8, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
 
-/** Out of the window that goes dark, round the corner of the house and into his shirt. */
-const FROM_WINDOWS = [{ x: RICH_AT.x + 4.6, z: RICH_AT.z + 3.3 }, { x: RICH_AT.x + 7.1, z: RICH_AT.z + 3.3 }, { x: RICH_AT.x + 10.2, z: RICH_AT.z + 0.9 }] as const;
+/** Out of the window in the gable, the last that goes dark, round the corner of the house and into his shirt. */
+const FROM_HIS_HOUSE = { x: RICH_AT.x + 10.2, z: RICH_AT.z + 0.9, y: 1.5 } as const;
 const looksOver: Pick<BeatDef, "does" | "face"> = { does: { rich: "bear-shirt", tall: "tip-shovel", bent: "warm-hands" }, face: { rich: TALL, tall: ASKS, bent: HIS_WINDOWS } };
-const flies = (i: number, state: (typeof GO_OUT)[number]): BeatDef[] => [
-  { seconds: FIRE_FLIES, ...looksOver, objects: { ...windowsAre(state), "his-fire": { state: i === 2 ? "far" : "very-far", at: { ...FROM_WINDOWS[i]!, y: 1.5 } } }, glides: { "his-fire": { to: { ...HIS_SHIRT, y: 0.95 } } } },
+/** The dark runs through his house from window to window, and out of the last one the fire of them all flies over at once. */
+const ITS_FIRE_FLIES: readonly BeatDef[] = [
+  ...GO_OUT.slice(0, -1).map((state): BeatDef => ({ seconds: 0.35, ...looksOver, objects: windowsAre(state) })),
+  { seconds: FIRE_FLIES, ...looksOver, objects: { ...windowsAre("dark"), "his-fire": { state: "far", at: FROM_HIS_HOUSE } }, glides: { "his-fire": { to: { ...HIS_SHIRT, y: 0.95 } } } },
   { seconds: 0.45, ...looksOver, objects: { "his-fire": { state: "gone" }, "his-shirt": { state: "full" } } },
 ];
 
@@ -84,14 +86,14 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // The same once more. The camera is there before he steps up, and doesn't move until he turns for his door. As they fall into his
-    // shirt his windows go out, one after the other. All but he look over to them: he has eyes only for his coals.
+    // The same once more. The camera is there before he steps up, and doesn't move until he turns for his door. As they fall, his
+    // windows go out one after the other, and their fire flies into his shirt. All but he look over to them: he has eyes only for his coals.
     id: "his-turn",
     beats: [
       { seconds: 2.2, waits: 2.6, quote: "me-too", walk: { rich: ASKS }, elli: { leaves: THEIR_MIDST }, away: OVER_THE_FIELD, does: { tall: "scoop" }, face: { tall: THE_FIRE, rich: TALL } },
       { seconds: 2.4, does: { rich: "gather-shirt", tall: "scoop" }, face: { rich: TALL, tall: ASKS } },
       { seconds: 2.2, does: { tall: "tip-shovel" }, objects: { "his-shirt": { state: "empty" } }, face: { rich: TALL, tall: ASKS, bent: HIS_WINDOWS }, elli: { face: HIS_WINDOWS } },
-      ...GO_OUT.flatMap((state, i) => flies(i, state)),
+      ...ITS_FIRE_FLIES,
       { seconds: 2.6, does: { rich: "arms-length", tall: "bank-fire" }, objects: { "travellers-fire": { state: "banked" } }, face: { rich: TALL, tall: THE_FIRE } },
       // Off he goes, and first round to the near side of the spruce: behind it nobody would see what he carries.
       { seconds: 1.2, waits: 0.8, away: null, does: { tall: "bank-fire" }, walk: { rich: BEFORE_THEM }, face: { tall: THE_FIRE } },

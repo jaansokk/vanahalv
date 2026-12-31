@@ -528,7 +528,7 @@ function shovel(): Drawn[] {
 }
 
 /** How long fire is on its way from one place to another, in seconds. */
-export const FIRE_FLIES = 1.15;
+export const FIRE_FLIES = 2;
 const FLYING = 80;
 /** Its ways: how long each is, how far to the side it bows out, and how high over the straight line it goes, in metres. What flies further is seen from further off, so its sparks are larger. */
 const FLIES: Readonly<Record<string, { far: number; out: number; up: number; size: number }>> = { near: { far: 6, out: 1, up: 0.5, size: 0.55 }, far: { far: 9, out: 2.6, up: 0.9, size: 0.8 }, "very-far": { far: 13, out: 5, up: 1.1, size: 1 } };
