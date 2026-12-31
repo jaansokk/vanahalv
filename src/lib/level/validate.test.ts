@@ -1,7 +1,7 @@
 // The level check on a valid level, broken ones and older ones. Every example is invented.
 import { describe, expect, it } from "vitest";
 import { placeMade } from "../made/place";
-import type { LevelModule } from "./contract";
+import type { LevelModule, ObjectDef } from "./contract";
 import yard from "./fixtures/practice-yard.level";
 import { validateLevel, type LevelValidation, type ProblemCode } from "./validate";
 
@@ -690,6 +690,18 @@ describe("encounters, movers and kinds of failure", () => {
       "malformed sources[6].states",
       "malformed sources[7].rises",
     ]);
+  });
+
+  it("lets the light an asset lays down shine with a light source, and refuses one that names no source", () => {
+    const patch = (glowsWith: string) =>
+      validateLevel(
+        level((m) => {
+          m.sources = [{ id: "fire", at: { x: 6, z: 3 }, colour: "#ff9a4a", strength: 6, reach: 5 }];
+          m.objects = [...(m.objects as ObjectDef[]), { ...placeMade("window-light", { id: "patch", name: "pail", location: "shed", at: { x: 1, z: 1 }, solidIn: [], glowsWith }).object }];
+        }),
+      ).problems.map((p) => `${p.code} ${p.path.replace(/\d+/, "n")}`);
+    expect(patch("fire")).toEqual([]);
+    expect(patch("candle")).toEqual(["unknown-reference objects[n].glowsWith"]);
   });
 
   it("lets a box glow with a light source, and refuses one that names no source or has no glow", () => {
