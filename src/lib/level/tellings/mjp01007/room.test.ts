@@ -14,6 +14,7 @@ import { comes, does, offered } from "../../playTesting";
 import { arrivalAt, arrive } from "../../state";
 import { shotAt, shotPose } from "../../turns";
 import { COALS, HEARTH as ASH, SHELF, TABLE } from "./room";
+import { plays } from "./plays";
 import { through } from "./through";
 import { by, FENCE, POOR, POOR_DOOR } from "./way";
 
@@ -159,6 +160,34 @@ describe("the coals he brings home", () => {
     const { place } = at("the-coals-are-cold").world.companions!.poor!;
     expect(Math.hypot(ends.x - place!.x, ends.z - place!.z)).toBeLessThan(0.1);
     expect(over.seconds).toBeLessThan(20);
+  });
+
+  const D = POOR_DOOR;
+  const before = by(COALS.x + 0.52, COALS.z - 0.35);
+  it.each([
+    ["just inside the doorway", { location: "poor-room", x: D.x, z: D.z - 0.6, y: 0.45 }, true],
+    ["on the threshold", { location: "poor-room", x: D.x + 0.35, z: D.z, y: 0.45 }, true],
+    ["on the porch", { location: "poor-yard", x: D.x + 0.3, z: D.z + 0.6, y: 0.45 }, true],
+    ["where he is to tip them out", { location: "poor-room", ...before, y: 0.45 }, true],
+    ["further along, out of his way", { location: "poor-room", ...before, z: before.z - 0.5, y: 0.45 }, false],
+  ] as const)("get in and are tipped out with her %s, who steps aside only if she has to", { timeout: 60_000 }, (_, her, aside) => {
+    const { world, ...rest } = at("he-is-through");
+    const home: LevelState = { ...rest, world: { ...world, arrived: world.arrived?.filter((id) => !id.startsWith("he-hurries")), companions: { ...world.companions, poor: { doing: "following" } } } };
+    const play = plays(home, her);
+    play.o.company = { ...play.o.company, walkers: play.o.company.walkers.map((w) => (w.id === "poor" ? { ...w, x: FENCE + 1, y: 0, z: 0 } : w)) };
+    play.runs(25, () => play.o.state.world.solved.includes("coals-down"));
+    expect(play.o.state.world.solved).toContain("coals-down");
+    expect(play.happened.filter((h) => h.id === "she-lets-him-in")).toHaveLength(aside ? 1 : 0);
+  });
+
+  it("don't have her step aside while she is out in the yard, and he goes in by himself", { timeout: 60_000 }, () => {
+    const { world, ...rest } = at("he-is-through");
+    const home: LevelState = { ...rest, world: { ...world, arrived: world.arrived?.filter((id) => !id.startsWith("he-hurries")), companions: { ...world.companions, poor: { doing: "following" } } } };
+    const play = plays(home, { location: "poor-yard", x: 2, z: 2, y: 0 });
+    play.o.company = { ...play.o.company, walkers: play.o.company.walkers.map((w) => (w.id === "poor" ? { ...w, x: FENCE + 1, y: 0, z: 0 } : w)) };
+    play.runs(20);
+    expect(play.happened.map((h) => h.id)).toEqual(["he-hurries-home", "he-hurries-in"]);
+    expect(locationAt(level.locations, walker(play.o, "poor"))).toBe("poor-room");
   });
 
   it("go in ahead of her, and are tipped out once she is in too", () => {
