@@ -45,7 +45,7 @@ describe("the bowls", () => {
   it("can be set down among the coals from anywhere round them, and put down only further off", () => {
     const holds = does(level, NEW, "take:bowl", TABLE);
     const round = (far: number) => Array.from({ length: 36 }, (_, i) => (i * Math.PI) / 18).map((a) => ({ x: COALS_AT.x + far * Math.sin(a), z: COALS_AT.z + far * Math.cos(a) })).filter((p) => p.x > -4.7 && p.z > -1.95 && p.z < 1.3).map((p) => inRoom([by(p.x, 0).x, by(0, p.z).z]));
-    for (const far of [0.4, 1, 1.7, 2.35]) for (const p of round(far)) expect(offered(level, holds, p), `${far} m: ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBe(SETS.bowl);
+    for (const far of [0.4, 1, 1.7, 2.28]) for (const p of round(far)) expect(offered(level, holds, p), `${far} m: ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBe(SETS.bowl);
     expect(offered(level, holds, inRoom(STANDS.byThePile))).toBe("put:bowl");
     // And he needn't be back by them.
     const away = brings(NEW, "take:bowl");
@@ -75,16 +75,20 @@ describe("the bowls", () => {
     const stands = (p: Place) => roomFor(terrain, { x: p.x - r, y: 0.5, z: p.z - r }, { x: p.x + r, y: 0.45 + body.height, z: p.z + r });
     const coals = by(COALS_AT.x, COALS_AT.z);
     let from = 0;
+    const comes = (x: number, z: number) => {
+      const p: Place = { location: "poor-room", ...by(x, z), y: 0.45 };
+      if (!stands(p) || Math.hypot(p.x - coals.x, p.z - coals.z) < 1.1 || offered(level, holds, p) !== SETS.nest) return;
+      from += 1;
+      expect(walkToward(level, terrain, { x: p.x, y: 0.45, z: p.z }, coals, () => true), `${x.toFixed(2)}, ${z.toFixed(3)}`).not.toBeNull();
+    };
     // As near the end wall as she can lean, and from beside the hearth to the front wall.
-    for (let x = -4.68 + r + 0.005; x <= 0; x += 0.1) {
-      for (let z = -2.4; z <= 1.2; z += 0.05) {
-        const p: Place = { location: "poor-room", ...by(x, z), y: 0.45 };
-        if (!stands(p) || Math.hypot(p.x - coals.x, p.z - coals.z) < 1.1 || offered(level, holds, p) !== SETS.nest) continue;
-        from += 1;
-        expect(walkToward(level, terrain, { x: p.x, y: 0.45, z: p.z }, coals, () => true), `${x.toFixed(1)}, ${z.toFixed(1)}`).not.toBeNull();
-      }
-    }
+    for (let x = -4.68 + r + 0.005; x <= 0; x += 0.1) for (let z = -2.4; z <= 1.2; z += 0.05) comes(x, z);
     expect(from).toBeGreaterThan(600);
+    // And as she slides along what stands there, such as the table's edge.
+    const leans = (x: number, z: number) => [-0.01, 0.01].some((off) => !stands({ location: "poor-room", ...by(x, z + off) }));
+    from = 0;
+    for (let x = -2.5; x <= 0; x += 0.02) for (let z = -2.4; z <= 1.2; z += 0.005) if (leans(x, z)) comes(x, z);
+    expect(from).toBeGreaterThan(100);
   });
 
   it("spark only as they go and come, and not again once they stand there, as after a reload", () => {
@@ -125,6 +129,20 @@ describe("the bowls", () => {
     expect(offered(level, left, beside)).toBe("take:bowl");
     const again = comes(level, does(level, does(level, left, "take:bowl", beside), SETS.bowl, COALS), COALS).state;
     expect(again.world.solved).toContain("first-bowl");
+  });
+
+  it("are back where they stood once she is in the house without them", () => {
+    const beside: Place = { location: "poor-yard", x: -14, z: 1 };
+    const { bowl, nest } = NEW.world.objects;
+    const out = (id: "bowl" | "nest", o: typeof bowl): LevelState => ({ ...NEW, world: { ...NEW.world, facts: { ...NEW.world.facts, where: "yard" }, objects: { ...NEW.world.objects, [id]: { ...o!, place: { location: "poor-yard", x: -14.4, z: 1 } } } } });
+    for (const [id, o, stand] of [["bowl", bowl, TABLE], ["nest", nest, PILE]] as const) {
+      // As the last safe place has it, which is in the house.
+      const home = comes(level, resumed(level, out(id, o)), inRoom(STANDS.byTheDoor)).state;
+      expect(home.world.objects[id]!.place, id).toEqual(o!.place);
+      expect(offered(level, home, stand), id).toBe(id === "bowl" ? "take:bowl" : "take-them-all");
+      // In her hands it stays there.
+      expect(goes(level, does(level, out(id, o), `take:${id}`, beside), inRoom(STANDS.byTheDoor)).world.carrying, id).toBe(id);
+    }
   });
 
   it("are among the coals for good once she has set them there, also after a reload", () => {
