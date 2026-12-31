@@ -8,6 +8,7 @@ import { photoMaps } from "../surface";
 // (../surface.ts), greened, dusted or darkened, and pebbles, ruts and ripples are drawn in the shader.
 // A road is two ruts worn down to pale sand and fine gravel, with grass between them where the land
 // says it grows (`Way.grown`), a fringe of dirt and dropped needles, and the verge coming in over it.
+// Over snow it is the snow itself, packed in two shallow ruts with a softer ridge between.
 
 /** Each kind's own colour, and the colour of its patches. */
 const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
@@ -23,6 +24,8 @@ const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
   moss: ["#5b672b", "#38441f"],
   /** Brown sand, and the black soil that shows through it. Both have little blue: under the moon's light a neutral brown turns violet. */
   peat: ["#463c24", "#1c1810"],
+  /** As it fell, and as it is packed underfoot: as the made snow is (../../lib/made/surfaces.ts), a little bluer in the ruts. */
+  snow: ["#d2dae2", "#9aabbd"],
 };
 
 const VERTEX_COMMON = /* glsl */ `
@@ -38,6 +41,10 @@ varying vec3 vLandNormal;
   attribute vec2 peat;
   varying vec2 vPeat;
 #endif
+#ifdef LAND_SNOW
+  attribute vec2 snow;
+  varying vec2 vSnow;
+#endif
 `;
 
 const VERTEX = /* glsl */ `
@@ -49,6 +56,9 @@ vLandNormal = objectNormal;
 #ifdef LAND_PEAT
   vPeat = peat;
 #endif
+#ifdef LAND_SNOW
+  vSnow = snow;
+#endif
 `;
 
 const FRAGMENT_COMMON = /* glsl */ `
@@ -59,6 +69,9 @@ varying vec3 vLand;
 varying vec3 vLandNormal;
 #ifdef LAND_PEAT
   varying vec2 vPeat;
+#endif
+#ifdef LAND_SNOW
+  varying vec2 vSnow;
 #endif
 uniform sampler2D uLandMap;
 uniform sampler2D uLandNormal;
@@ -129,12 +142,17 @@ float lLow = 0.0;
   lP = vPeat.x;
   lLow = vPeat.y;
 #endif
-float lC = smoothstep( 0.03, 0.97, 1.0 - dot( vKindsA, vec4( 1.0 ) ) - dot( vKindsB.xyz, vec3( 1.0 ) ) - lP );
+float lW = 0.0;
+#ifdef LAND_SNOW
+  lW = vSnow.x;
+#endif
+float lC = smoothstep( 0.03, 0.97, 1.0 - dot( vKindsA, vec4( 1.0 ) ) - dot( vKindsB.xyz, vec3( 1.0 ) ) - lP - lW );
 float lEdge = lMid * 0.55 + lFine * 0.45;
 lA = pow( max( vec4( 0.0 ), lA * ( 0.45 + vec4( lEdge, 1.0 - lMid, 1.0 - lEdge, lMid ) * 1.1 ) ), vec4( 3.0 ) );
 lB = pow( max( vec3( 0.0 ), lB * ( 0.45 + vec3( 1.0 - lEdge, lEdge, 1.0 - lFine ) * 1.1 ) ), vec3( 3.0 ) );
 lC = pow( max( 0.0, lC * ( 0.45 + lMid * 1.1 ) ), 3.0 );
 lP = pow( max( 0.0, lP * ( 0.45 + ( 1.0 - lEdge ) * 1.1 ) ), 3.0 );
+lW = pow( max( 0.0, lW * ( 0.45 + ( 0.3 * lMid + 0.7 * lFine ) * 1.1 ) ), 3.0 );
 
 // The road's two ruts, wandering a little and never as wide for long, and the grass that stands
 // between them, as wide as it has been left. A footpath is one rut.
@@ -150,11 +168,12 @@ float lFeet = smoothstep( 0.22, -0.12, abs( vWay.x ) - vWay.y * 0.6 + 0.3 * lRag
 float lRut = mix( lFeet, lWheels * ( 0.62 + 0.5 * lNoise( lp * 0.27 + ( vWay.x < 0.0 ? 5.0 : 37.0 ) ) ), vWay.z );
 lA.x += lStrip * lA.z * 1.7;
 lA.z *= 1.0 - 0.85 * lStrip;
-float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + lC + lP + 1e-5;
+float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + lC + lP + lW + 1e-5;
 lA /= lAll;
 lB /= lAll;
 lC /= lAll;
 lP /= lAll;
+lW /= lAll;
 
 // The photo at two sizes, turned, so that it is never seen to repeat, and down the side of a bank.
 vec3 lUp = normalize( vLandNormal );
@@ -229,8 +248,28 @@ if ( lP > 0.004 ) {
   land += lP * lBank * ( 1.0 - 0.45 * smoothstep( 0.6, 1.0, lLow ) );
 }
 #endif
-// Bare earth and roots where a bank is too steep for grass.
-land = mix( land, uKindToo[ 2 ] * mix( 1.0, lGrain, 0.8 ) * 0.8, lSteep * ( 1.0 - lB.x ) * 0.85 );
+// Snow: how far it is packed, and how high it lies. Its swells are wide and low, so that it is never flat
+// and never grainy. A lane in it is two ruts, or a footpath's one, trodden lightly between and beside them.
+float lPacked = 0.0;
+float lLies = 0.0;
+#ifdef LAND_SNOW
+if ( lW > 0.004 ) {
+  // Its side is exact along one road, and runs through nothing where the nearer of two changes: how far out it is says which.
+  float lOut = max( abs( vWay.x ) - vWay.y, vSnow.y - 0.25 );
+  float lTwo = smoothstep( 0.2, -0.04, abs( lSide - lRutAt ) - 0.13 + 0.16 * lRagged );
+  float lTrod = smoothstep( 0.16, -0.2, lOut + 0.4 * lRagged );
+  lPacked = lTrod * max( mix( smoothstep( 0.22, -0.08, lOut + vWay.y * 0.3 + 0.25 * lRagged ), lTwo, vWay.z ), 0.34 );
+  float lSwell = lNoise( lp * 0.47 + 60.0 );
+  float lDrift = lNoise( vec2( lp.x * 0.86 + lp.y * 0.5, ( lp.y * 0.86 - lp.x * 0.5 ) * 1.9 ) * 1.25 + 14.0 );
+  lLies = ( 0.13 * lSwell + 0.045 * lDrift ) * ( 1.0 - 0.8 * lPacked ) + 0.012 * lFine * lNear - 0.05 * lPacked;
+  // Pushed up a little along its edge.
+  lLies += 0.016 * exp( - lOut * lOut * 60.0 );
+  vec3 lFell = uKind[ 9 ] * ( 0.9 + 0.1 * lSwell + 0.06 * ( lDrift - 0.5 ) );
+  land += lW * mix( lFell, uKindToo[ 9 ] * ( 0.9 + 0.16 * lFine ), 0.85 * lPacked );
+}
+#endif
+// Bare earth and roots where a bank is too steep for grass. Snow lies on steeper ones.
+land = mix( land, uKindToo[ 2 ] * mix( 1.0, lGrain, 0.8 ) * 0.8, lSteep * ( 1.0 - lB.x ) * 0.85 * ( 1.0 - lW * smoothstep( 0.35, 0.6, lUp.y + 0.3 * ( lFine - 0.5 ) ) ) );
 land *= 1.0 - 0.45 * vKindsB.w;
 #ifdef LAND_PEAT
   // And what grows down to it is darker at its foot.
@@ -257,6 +296,10 @@ const NO_SHINE = /* glsl */ `
   material.specularF90 *= shines;
 }
 #endif
+#ifdef LAND_SNOW
+material.specularColor *= 1.0 - 0.85 * lW;
+material.specularF90 *= 1.0 - 0.85 * lW;
+#endif
 `;
 
 const NORMAL = /* glsl */ `
@@ -269,15 +312,16 @@ const NORMAL = /* glsl */ `
   float h = lB.x * max( lPeb.x * 0.02, lCob * lBig.x * 0.055 );
   h += lB.y * 0.006 * sin( lp.x * 21.0 + 5.0 * lMid + lp.y * 6.0 );
   h += lA.z * ( 0.012 * lFine - 0.055 * lRut + 0.009 * lGrit ) + lA.w * 0.014 * lMid + lB.z * 0.02 * lFine + lP * 0.02 * lFine;
-  normal = lBump( - vViewPosition, normal, h * lNear, faceDirection );
+  normal = lBump( - vViewPosition, normal, h * lNear + lW * lLies, faceDirection );
 }
 `;
 
-/** The land's material. Its photos are the game's own, loaded once and shared. Only land with `peat` in it pays for drawing that. */
-export function groundMaterial(peat = false): MeshStandardMaterial {
+/** The land's material. Its photos are the game's own, loaded once and shared. Only land with `peat` or `snow` in it pays for drawing that. */
+export function groundMaterial(peat = false, snow = false): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1 });
   m.name = "land";
   if (peat) m.defines = { ...m.defines, LAND_PEAT: "" };
+  if (snow) m.defines = { ...m.defines, LAND_SNOW: "" };
   const uniforms = {
     uLandMap: { value: photoMaps("forrest_ground_03").map },
     uLandNormal: { value: photoMaps("forrest_ground_03").normal },
@@ -295,6 +339,6 @@ export function groundMaterial(peat = false): MeshStandardMaterial {
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`)
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${NO_SHINE}`);
   };
-  m.customProgramCacheKey = () => "land-4";
+  m.customProgramCacheKey = () => "land-5";
   return m;
 }

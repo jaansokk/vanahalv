@@ -38,7 +38,7 @@ const PLAYS = {
   /** How far off something that happens where she comes may be. */
   far: 20,
   /** How many things she does beside the way, one after another, to bring on what nothing on it does, and from how many different states she tries each. */
-  aside: 3,
+  aside: 4,
   tries: 6,
   /** And in how many moments of a sweep's swinging, 0.7 s apart. */
   swings: 24,
@@ -188,7 +188,13 @@ class Cues {
         const far = Math.max(1e-6, groundDistance(p, to));
         return far <= o.reach && offerAt(level, state, p, { sweeps, stands: together(state, p), facing: { x: (to.x - p.x) / far, z: (to.z - p.z) / far } })?.id === o.id;
       };
-      yield* cue(o.id, act(stop.at, here), () => this.spots(state, stop.at, to, offered), act);
+      // What she does from one place only, she walks to first.
+      const stands = level.interactions?.find((i) => i.id === o.id)?.stands;
+      const starts = () => {
+        const all = this.spots(state, stop.at, to, offered);
+        return stands && all.length > 0 ? [{ ...all[0]!, ...stands }] : all;
+      };
+      yield* cue(o.id, act(stop.at, here), starts, act);
     }
     for (const { object, passages } of level.books ?? []) {
       const lies = state.world.objects[object]?.place;
@@ -246,7 +252,7 @@ class Cues {
     return null;
   }
 
-  /** What she can do at `stop` that stages nothing, and what it leaves: with a sweep, at whatever moment she does it. */
+  /** What she can do or pick up at `stop` that stages nothing, and what it leaves: with a sweep, at whatever moment she does it. */
   *beside({ state, at }: Stop, tried: Map<Id, number>): Generator<Stop> {
     const { level } = this;
     if (state.world.ending !== null) return;
@@ -256,7 +262,7 @@ class Cues {
     for (let i = 0; i < (sweeps ? PLAYS.swings : 1); i++) {
       for (const o of offers(level, state, sweeps, here)) {
         const def = o.kind === "level" ? level.interactions?.find((x) => x.id === o.id) : undefined;
-        if (!def || !o.place || (i > 0 && !("sweep" in def.target)) || (tried.get(o.id) ?? 0) >= PLAYS.tries * (i > 0 ? 3 : 1)) continue;
+        if ((!def && o.kind !== "take") || !o.place || (i > 0 && !(def && "sweep" in def.target)) || (tried.get(o.id) ?? 0) >= PLAYS.tries * (i > 0 ? 3 : 1)) continue;
         const to = about.find((p) => groundDistance(p, o.place!) <= o.reach);
         const step = to && interact(level, state, o.id, to, undefined, here, sweeps);
         if (step && step.state !== state && !step.events.some((e) => ["staged", "failed", "ignored", "error"].includes(e.kind))) {
@@ -664,19 +670,19 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
   const missing = () => (level.moments ?? []).map((m) => m.id).filter((id) => !played.has(id));
   lookOn();
   // Then a step or two beside the way, for what is still missing.
-  let beside: Stop[] = queue.filter(({ state }, i) => queue.findIndex((q) => JSON.stringify(q.state.world) === JSON.stringify(state.world)) === i);
+  const apart = (stops: Stop[]) => stops.filter(({ state }, i) => stops.findIndex((q) => JSON.stringify(q.state.world) === JSON.stringify(state.world)) === i);
+  let beside = apart(queue);
   for (let n = 0; n < PLAYS.aside && missing().length > 0; n++) {
-    const next: Stop[] = [];
+    const from = queue.length;
     const tried = new Map<Id, number>();
     for (const stop of beside) {
       for (const aside of cues.beside(stop, tried)) {
         const i = queue.length;
-        if (!lookFrom(aside)) continue;
-        next.push(aside);
-        lookOn(i);
+        if (lookFrom(aside)) lookOn(i);
       }
     }
-    beside = next;
+    // From there, and from what the moments that this brought on leave.
+    beside = apart(queue.slice(from));
   }
   return { faults: [...faults.values()].map(({ places: _, ...f }) => f), unplayed: missing(), played };
 }

@@ -4,8 +4,8 @@
 // it can be tested; the drawing is in ../../../world/landscape/.
 
 import type { Area } from "../contract";
-import { LAND_KINDS } from "./contract";
-import { outside, type Break, type Land } from "./land";
+import { LAND_KINDS, type LandKind } from "./contract";
+import { outside, type Break, type Land, type Way } from "./land";
 import { ease } from "./lines";
 
 /** The mesh's trial values, in metres. */
@@ -24,15 +24,21 @@ export const MESH = Object.freeze({
 /** A road's side is this far where no road runs near. */
 const NO_ROAD = 60;
 
+/** How far out from a road's edge a place is, no further than its verge reaches. Two roads that meet have the same there, whichever is the nearer. */
+export const outOf = (road: Way | null): number => (road ? Math.min(VERGE, Math.abs(road.side) - road.half) : VERGE);
+const VERGE = 2.5;
+
 /** One piece of the surface. */
 export interface LandPiece {
   positions: Float32Array;
   normals: Float32Array;
-  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the next three with how wet it is. Moss is what they and the peat leave, since all add up to one. */
+  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the next three with how wet it is. Moss is what they, the peat and the snow leave, since all add up to one. */
   kindsA: Uint8Array;
   kindsB: Uint8Array;
   /** The share of peat at each point, and how low it lies by water with a shore of it, from 0 to 1. Null in a level that has none. */
   peat: Float32Array | null;
+  /** The share of snow at each point, and how far it is out from the edge of the nearest road, below 0 on it, which is where the snow is trodden. Null in a level that has none. */
+  snow: Float32Array | null;
   /** The road at each point: how far from its middle, half its width, how deep its ruts are, and how much grows between them. */
   way: Float32Array;
   indices: Uint32Array;
@@ -68,10 +74,16 @@ function pointsAlong(from: number, to: number, breaks: readonly number[], step: 
 
 const within = (breaks: readonly Break[], lo: number, hi: number) => breaks.filter((b) => b.to >= lo && b.from <= hi).map((b) => b.at);
 
+/** Whether the land has peat and snow anywhere, which its material draws only where they are. */
+export function drawsIn({ def }: Pick<Land, "def">): { peaty: boolean; snowy: boolean } {
+  const has = (kind: LandKind) => def.around === kind || [...def.ground, ...(def.patches ?? []), ...(def.roads ?? [])].some((d) => d.of === kind) || (def.water ?? []).some((w) => w.shore === kind);
+  return { peaty: has("peat"), snowy: has("snow") };
+}
+
 /** The land's pieces. */
 export function landPieces(land: Land): LandPiece[] {
-  const { extent, def } = land;
-  const peaty = land.waters.some((v) => v.peaty) || def.around === "peat" || [...def.ground, ...(def.patches ?? []), ...(def.roads ?? [])].some((d) => d.of === "peat");
+  const { extent } = land;
+  const { peaty, snowy } = drawsIn(land);
   const pieces: LandPiece[] = [];
   const spacing = (away: number) => Math.min(MESH.far, MESH.near + Math.max(0, away - 3) * MESH.grow);
   const toFirm = (at: number, axis: "x" | "z", among: readonly Area[]) => among.reduce((d, a) => Math.min(d, Math.max(0, a[axis][0] - at, at - a[axis][1])), 200);
@@ -82,12 +94,12 @@ export function landPieces(land: Land): LandPiece[] {
     const here = land.firm.filter((a) => a.x[1] > x0 - 6 && a.x[0] < x1 + 6);
     const xs = pointsAlong(x0, x1, within(land.breaks.x, -Infinity, Infinity), (x) => spacing(toFirm(x, "x", land.firm)));
     const zs = pointsAlong(extent.z[0], extent.z[1], within(land.breaks.z, x0, x1), (z) => spacing(here.length > 0 ? toFirm(z, "z", here) : 10 + toFirm(z, "z", land.firm)));
-    pieces.push(piece(land, xs, zs, peaty));
+    pieces.push(piece(land, xs, zs, peaty, snowy));
   }
   return pieces;
 }
 
-function piece(land: Land, xs: readonly number[], zs: readonly number[], peaty: boolean): LandPiece {
+function piece(land: Land, xs: readonly number[], zs: readonly number[], peaty: boolean, snowy: boolean): LandPiece {
   const [w, h] = [xs.length, zs.length];
   // Each point once, and once more down the skirt along both ends.
   const total = w * h + 2 * h;
@@ -96,6 +108,7 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[], peaty: 
   const kindsA = new Uint8Array(total * 4);
   const kindsB = new Uint8Array(total * 4);
   const peat = peaty ? new Float32Array(total * 2) : null;
+  const snow = snowy ? new Float32Array(total * 2) : null;
   const way = new Float32Array(total * 4);
   const heights = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) heights[i + w * j] = land.height(xs[i]!, zs[j]!);
@@ -125,6 +138,7 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[], peaty: 
       kindsB[at * 4 + 3] = Math.round(damp(land, x, z, heights[at]!) * 255);
       peat?.set([k[PEAT]!, low(land, x, z, heights[at]!)], at * 2);
       const road = land.way(x, z);
+      snow?.set([k[SNOW]!, outOf(road)], at * 2);
       way.set(road ? [road.side, road.half, road.ruts, road.grown] : [NO_ROAD, 1, 0, 0], at * 4);
     }
   }
@@ -149,16 +163,18 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[], peaty: 
       kindsA.copyWithin(at * 4, from * 4, from * 4 + 4);
       kindsB.copyWithin(at * 4, from * 4, from * 4 + 4);
       peat?.copyWithin(at * 2, from * 2, from * 2 + 2);
+      snow?.copyWithin(at * 2, from * 2, from * 2 + 2);
       way.copyWithin(at * 4, from * 4, from * 4 + 4);
       if (j + 1 === h || !open(Math.min(i, w - 2), j)) continue;
       if (end === 0) indices.push(from, at, at + 1, from, at + 1, from + w);
       else indices.push(from, at + 1, at, from, from + w, at + 1);
     }
   }
-  return { positions, normals, kindsA, kindsB, peat, way, indices: new Uint32Array(indices) };
+  return { positions, normals, kindsA, kindsB, peat, snow, way, indices: new Uint32Array(indices) };
 }
 
 const PEAT = LAND_KINDS.indexOf("peat");
+const SNOW = LAND_KINDS.indexOf("snow");
 
 /** How wet the ground is there, from 0 to 1: under water and just above it. By a shore of peat it is `low` instead, which darkens it and never makes it shine. */
 function damp(land: Land, x: number, z: number, y: number): number {

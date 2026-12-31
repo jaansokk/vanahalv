@@ -9,6 +9,8 @@
 import type { Quaternion } from "three";
 import { SPEED } from "../locomotion";
 import { body, paced, type Flat, type Vec3 } from "../traversal/body";
+import { iceAt } from "../traversal/ice";
+import { terrainOf } from "../traversal/terrain";
 import { facing, go, shareOf, stand, turnsOf, type Turns } from "../turning";
 import { BODY, elliParts, heldUp, nearest, type Part, type Post } from "./bodies";
 import type { CompanionDef, CompanionState, Id, LeapDef, LevelModule, LevelState, Place, SeatDef, Spot } from "./contract";
@@ -192,6 +194,9 @@ const heightOf = (def: CompanionDef | undefined): number => def?.height ?? COMPA
 
 /** How tall the companion `id` is. */
 export const heightIn = (module: LevelModule, id: Id): number => heightOf(module.companions?.find((c) => c.id === id));
+
+/** Whether whoever has their feet at `at` stands or walks on ice. */
+export const onIce = (module: LevelModule, at: Vec3): boolean => iceAt(terrainOf(module).ice, at) !== null;
 
 /** Whether companion `id` only walks, however far behind it is (./contract.ts `CompanionDef.walks`). */
 export const onlyWalks = (module: LevelModule, id: Id): boolean => module.companions?.find((c) => c.id === id)?.walks === true;
@@ -668,7 +673,8 @@ class Stepping {
   /** Walks `w` straight towards `goal`, going round what is just before it. Whether it moved. */
   toward(w: Walker, goal: Spot, speed: number, dt: number, crosses: boolean): boolean {
     const d = groundDistance(w, goal);
-    const len = Math.min(speed * dt, d);
+    // Over ice nobody goes faster than at a walk, and only Elli glides.
+    const len = Math.min((onIce(this.module, w) ? Math.min(speed, paced(SPEED.walk)) : speed) * dt, d);
     if (len < 1e-5) return false;
     const yaw = Math.atan2(goal.x - w.x, goal.z - w.z);
     const turns = companionTurns(this.module, w.id);

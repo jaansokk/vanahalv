@@ -85,21 +85,21 @@ describe("a dream", () => {
   });
 
   it("starts a level afresh once, and goes on with it after a reload", () => {
-    const first = enterLevel(begun("wit"), "shirtful-placeholder");
+    const first = enterLevel(begun("wit"), "mjp01007");
     expect(first.afresh).toBe(true);
-    expect(enterLevel(first.kept, "shirtful-placeholder")).toEqual({ kept: first.kept, told: [], afresh: false });
+    expect(enterLevel(first.kept, "mjp01007")).toEqual({ kept: first.kept, told: [], afresh: false });
   });
 
   it("starts a level afresh in the next dream too, though the last one finished it", () => {
     const over = played(begun("wit"), 1);
-    expect(enterLevel(beginDream(over, path("wit"), "d2").kept, "shirtful-placeholder").afresh).toBe(true);
+    expect(enterLevel(beginDream(over, path("wit"), "d2").kept, "mjp01007").afresh).toBe(true);
   });
 
   it("leaves a level it isn't at as it is, opened or ended", () => {
     const one = played(begun("wit"), 1);
     // The one before, by the browser's Back, one still ahead, and one that was never opened.
-    for (const level of ["shirtful-placeholder", "mjp01100"]) expect(enterLevel(one, level)).toEqual({ kept: one, told: [], afresh: false });
-    for (const level of ["shirtful-placeholder", "mjp01100", "mjp01006"]) expect(endLevel(one, level).kept).toBe(one);
+    for (const level of ["mjp01007", "mjp01100"]) expect(enterLevel(one, level)).toEqual({ kept: one, told: [], afresh: false });
+    for (const level of ["mjp01007", "mjp01100", "mjp01006"]) expect(endLevel(one, level).kept).toBe(one);
     expect(enterLevel(NOTHING, "mjp01006").afresh).toBe(false);
   });
 
@@ -141,9 +141,9 @@ describe("a release with a fourth telling", () => {
     expect(camp.show === "over" && [camp.played.length, camp.paths.map((p) => p.id)]).toEqual([3, ["wit", "new"]]);
   });
 
-  it("offers a placeholder's paths again once its level has taken its place", () => {
-    const built = { ...COLLECTION, tellings: TELLINGS.map((t) => (t.id === "mjp01007" ? { ...t, level: "mjp01007" } : t)) };
-    expect(offeredPaths(played(begun("wit"), 3), built).map((p) => p.id)).toEqual(["kindness", "wit", "courage"]);
+  it("offers the paths again once another level has taken the place of one, as of a placeholder", () => {
+    const rebuilt = { ...COLLECTION, tellings: TELLINGS.map((t) => (t.id === "mjp01007" ? { ...t, level: "another" } : t)) };
+    expect(offeredPaths(played(begun("wit"), 3), rebuilt).map((p) => p.id)).toEqual(["kindness", "wit", "courage"]);
   });
 
   it("passes over a telling that has been taken out, and lets a dream with none left go", () => {
@@ -203,9 +203,9 @@ describe("what the device keeps", () => {
     const told: unknown[] = [];
     window.addEventListener(DREAM_EVENT, (e) => told.push((e as CustomEvent<{ kind: string }>).detail.kind));
     commit(store, beginDream(NOTHING, path("wit"), dreamId()));
-    expect([levelOpens(store, "shirtful-placeholder"), levelOpens(store, "shirtful-placeholder")]).toEqual([true, false]);
-    levelEnds(store, "shirtful-placeholder");
-    levelEnds(store, "shirtful-placeholder");
+    expect([levelOpens(store, "mjp01007"), levelOpens(store, "mjp01007")]).toEqual([true, false]);
+    levelEnds(store, "mjp01007");
+    levelEnds(store, "mjp01007");
     expect(readKept(store).dream!.done).toEqual(["mjp01007"]);
     expect(told).toEqual(["dream-began", "level-began", "level-ended"]);
   });

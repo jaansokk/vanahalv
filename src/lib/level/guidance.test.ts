@@ -282,6 +282,17 @@ describe("discoveries", () => {
     expect(h.starts().filter((x) => x.kind === "guide").map((x) => [x.guide, x.clock])).toEqual([["hare-burrow", 6.25]]);
   });
 
+  it("stirs again where a guide would have come, in a step that has none", () => {
+    const { guides, steps } = meadow.guidance!;
+    const [first, ...rest] = steps;
+    const alone: GuidanceStepDef = { ...first!, guides: [], discoveries: [] };
+    const h = playGuided({ ...meadow, guidance: { guides, steps: [alone, ...rest] } });
+    h.begin();
+    h.play(200);
+    const { stir, guide, repeat } = GUIDANCE_TRIAL;
+    expect(h.starts().map((x) => [x.kind, x.stage, Math.round(x.clock)])).toEqual([["stir", 1, stir], ["stir", 2, guide], ["stir", 3, repeat]]);
+  });
+
   it("keeps a revealed guide waiting until its way can be seen, and gives it again after a return cuts it short", () => {
     const h = playGuided(meadow);
     h.begin();
@@ -430,6 +441,15 @@ describe("where a cue can start", () => {
     expect(routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), () => false)).toBeNull();
   });
 
+  it("has one that enters come from the point before it, out of sight", () => {
+    const s = (startLevel(meadow) as { state: LevelState }).state;
+    const hare = { ...meadow.guidance!.guides[0]!, enters: true as const };
+    const from = (sees: (p: { x: number }) => boolean) => routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), sees);
+    expect(from((p) => p.x > -2)!.points[0]).toEqual(hare.path[0]);
+    expect(from(() => true)!.points[0]).toEqual(hare.path[0]);
+    expect(from(() => false)).toBeNull();
+  });
+
   it("sees through a roof faded out over the room Elli is in, never through one that shows", () => {
     const roofed = { ...meadow, shapes: [...meadow.shapes!, { id: "shed-roof", at: [7, 2.6, 5] as const, size: [4.4, 0.2, 4.4] as const, hiddenFrom: ["shed"] }] };
     const s = (startLevel(roofed) as { state: LevelState }).state;
@@ -454,6 +474,16 @@ describe("where a cue can start", () => {
     const spot = { x: 7, y: 0.6, z: 5 };
     expect(cameraSees(walled, s, { location: "shed", x: 6.5, z: 4.5 }, camera)(spot)).toBe(true);
     expect(cameraSees(walled, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
+  });
+
+  it("sees past a bound of the country, which isn't drawn", () => {
+    const bound = { id: "before-the-camera", at: [0, 2, 9] as const, size: [20, 4, 0.2] as const };
+    const held = { ...meadow, shapes: [...meadow.shapes!, bound] };
+    const s = (startLevel(held) as { state: LevelState }).state;
+    const camera = { position: { x: 0, y: 1.5, z: 14 }, target: { x: 0, y: 0.6, z: 0 }, fov: 40, aspect: 1.6 };
+    const sees = (m: LevelModule) => cameraSees(m, s, { location: "meadow", x: 0, z: 2 }, camera)({ x: 0, y: 0.6, z: 2 });
+    expect(sees(held)).toBe(false);
+    expect(sees({ ...held, landscape: { seed: 1, ground: [], bounds: [bound.id] } })).toBe(true);
   });
 
   it("asks the camera what is in the frame, clear of its edges", () => {

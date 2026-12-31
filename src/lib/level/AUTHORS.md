@@ -44,6 +44,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 | A building she walks into | [For a level's designer](README.md#for-a-levels-designer) |
 | Climbing, hanging, swimming | [How each action works, and the ground it suits](README.md#how-each-action-works-and-the-ground-it-suits) |
 | Ground, roads, water, trees | [Landscape](README.md#landscape), above all *How to lay out a landscape* |
+| Snow, a frozen puddle, footprints | [Landscape](README.md#landscape), step 9 of *How to lay out a landscape*, [Ice](README.md#ice), [Tracks](README.md#tracks), and `?level=frozen-lane` to try them |
 | Hints that move | [Guidance](README.md#guidance), above all *Designing for it* |
 | A new thing, person or place | [Made assets](../made/README.md) |
 | What a problem code means | [Validation](README.md#validation) |
@@ -56,6 +57,8 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 - **Nothing taller than Elli between her and the camera.** From above the camera looks from +x and +z, so a wall across her way hides her as she comes up to it. A building takes its own walls away. A fence doesn't.
 - **What can be climbed will be.** She catches edges up to 2.56 m from the ground. Something that has to hold her is higher, or a `bound` stands with it.
 - **A jump carries her 2.7 m**, and 3.2 m downhill. A strip that has to catch her is deeper, and a ditch that has to stop her is wider.
+- **A frozen puddle is no obstacle.** She glides only from a run-up on firm ground, and Interact still answers in the middle of a glide, so nothing should hang on her standing still on ice. Its streaks of light show only where lamp, ice and camera line up: look from the game's own camera, by evening and night.
+- **Snow remembers.** Whoever comes along leaves prints wherever they walk in the picture. If a trail is a clue, or its absence is, plan where the companions go, or turn `tracks` off.
 - **`consequential` needs her to face the thing.** On a lane she faces along it, so the prompt goes as she draws level. Keep it for a wider area, or for where another prompt or something she carries is in the way.
 - **In reach by the rules can still be out of reach in play.** Add your level to [fitted.test.ts](fitted.test.ts), which tries every prompt with room to spare.
 - **A wide `reach` for what she runs past.** The default, 1.2 m, shows a prompt for less than a second.

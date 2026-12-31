@@ -1,5 +1,6 @@
 // What Elli does with her whole body when Interact asks for more than a reach: she strikes, heaves,
-// bores, eats, scoops or picks (./contract.ts `InteractionDef.gesture`). Each movement is written here as
+// bores, eats, scoops, picks, knocks, shows her hem, beckons, hoists or lifts a latch (./contract.ts
+// `InteractionDef.gesture`). Each movement is written here as
 // where her hips, her back and her two hands are at every moment of it, and where what she strikes
 // with is, sized to her; ../workPose.ts lays it on her bones. A stand-in posed by code over the clips,
 // like the reach and the squat, until clips replace it. With a basket on her left arm (./onArm.ts) that arm
@@ -82,10 +83,23 @@ export const WORK: Readonly<Record<GestureKind, { s: number; contact: number; ou
   eat: { s: 2.1, contact: 0.64, out: 1.74, free: 1.4 },
   scoop: { s: 2.6, contact: 0.95, out: 2.15, free: 1.35 },
   pick: { s: 2.5, contact: 1.6, out: 1.95, free: 1.72 },
+  knock: { s: 1.45, contact: 0.92, out: 1.05 },
+  hem: { s: 2.35, contact: 1.2, out: 1.85 },
+  beckon: { s: 1.7, contact: 1.2, out: 1.3 },
+  hoist: { s: 2.1, contact: 1.45, out: 1.6, free: 1.52 },
+  latch: { s: 2.6, contact: 0.6, out: 2.15, free: 2.1 },
 };
+/** How long she takes with a rail that is still too high for her as she has it over her head: she lets it down again first, and nothing hurries her. */
+const SINKS = { s: 2.95, contact: WORK.hoist.contact, out: 2.55, free: 2.55 } as const;
+/** How long the work `how` takes, and when it does what, a rail coming down again if it `sinks`. */
+export const spanOf = ({ how, sinks }: { how: GestureKind; sinks?: true }): (typeof WORK)[GestureKind] => (how === "hoist" && sinks ? SINKS : WORK[how]);
+/** From when until when the piece she eats is in her hand, in seconds: from as she breaks it off until it is in her mouth. */
+export const BITES = [WORK.eat.contact, 1.16] as const;
+/** How far into showing her hem she is while a staged moment has her go on holding it. */
+export const HELD_UP = 1.5;
 
 /** How near she steps to what she works at: nearer than she reaches for a thing, as her weight does it, or both her hands. The grown Elli's, `sized`. */
-export const WORK_ARM: Partial<Record<GestureKind, number>> = { heave: 0.5, bore: 0.42, eat: 0.6, scoop: 0.58, pick: 0.74 };
+export const WORK_ARM: Partial<Record<GestureKind, number>> = { heave: 0.5, bore: 0.42, eat: 0.6, scoop: 0.58, pick: 0.74, knock: 0.56, hem: 1.2, hoist: 0.36, latch: 0.6 };
 
 /**
  * What she works at, from where she stands: how far ahead of her it is, how high above her feet, and
@@ -98,6 +112,8 @@ export interface Task {
   tool: Tool | null;
   /** The basket that hangs from her left elbow, if one does. */
   basket?: Hoop | null;
+  /** That what she hoists is too high for her, so that she lets it down again. */
+  sinks?: true;
 }
 
 /**
@@ -159,6 +175,10 @@ export interface WorkPose {
   hands: { l: WorkHand; r: WorkHand };
   /** That her left arm keeps the basket that hangs from it, and how: then its hand goes with that, and not where `hands` has it. */
   bears?: Bearing;
+  /** How far the front of her gown is gathered up into her two hands by its hem, from 0, as it hangs, to 1 (../drape.ts). */
+  hem?: number;
+  /** What she hoists: how far she has hold of it, from 0 to 1, and where between her palms it is. It goes with her hands as far (./hoisting.ts). */
+  hoists?: { by: number; at: Vec3 };
   /** Where what she strikes with is, and how it is turned from the way it stands before her as she carries it. */
   tool: { at: Vec3; turn: Quaternion } | null;
 }
@@ -684,11 +704,155 @@ export function atHandle(handle: Vec3, { hand, over, back, open }: { hand: numbe
   return { weight: hand, ...stance, roll: 0, heels: 0, shrug: 0, hands: { l, r: hanging(-1, shoulders) }, tool: null };
 }
 
-const HOW = { strike, heave, bore, eat, scoop, pick } as const;
+/**
+ * How she knocks: her right fist, `high` up at most and at least `low`, its knuckles on the boards, which
+ * are `boards` nearer than the middle of what she knocks at, a first time at `first` seconds and twice more,
+ * `every` so long. Between two it is `back` from them. The lengths are the grown Elli's, `sized`.
+ */
+const RAP = { low: 1.05, high: 1.36, near: 0.4, far: 0.54, boards: 0.04, back: 0.19, first: 0.42, every: 0.25, over: 0.115 } as const;
+function knock(t: number, { ahead, height, basket }: Task): Omit<WorkPose, "weight"> {
+  const [z, y] = [clamp(ahead - RAP.boards, sized(RAP.near), sized(RAP.far)), clamp(height, sized(RAP.low), sized(RAP.high))];
+  // Its knuckles lead, a fist's depth from her wrist.
+  const at = vec(-sized(0.05), y, z - sized(PALM.out + 0.035));
+  const stance = { ...stoopFor({ l: vec(-at.x, at.y, at.z), r: at }, 0.08), roll: 0 };
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  const raps = [0, 1, 2].reduce((most, i) => Math.max(most, once(t, RAP.first + i * RAP.every - RAP.over, RAP.first + i * RAP.every + RAP.over)), 0);
+  const off = sized(RAP.back) * (1 - raps);
+  const r: WorkHand = {
+    wrist: inArmsReach(vec(at.x - off * 0.15, at.y + off * 0.25, at.z - off), shoulders, -1),
+    along: tidy(three(vec(0.1, mix(0.45, 0.05, raps), 1)).normalize()),
+    across: vec(-0.8, -0.6, 0),
+    elbow: vec(-0.75, -0.8, -0.25),
+  };
+  // Up at the door, and still, to hear.
+  return { ...stance, heels: 0, shrug: 0, look: vec(0, sized(1.45), z + sized(0.2)), hands: { l: hanging(1, shoulders), r }, ...(basket && { bears: {} }), tool: null };
+}
+
+/**
+ * How she lifts a latch: her right hand comes up under it, palm up, and lies there from when it takes effect, so that a
+ * moment staged by it shows her hand on it. Then she lifts it, `up` so far as a latch goes and not `sized`, from
+ * `lifts` on for `takes` long, pushes the door from her with the back of her fingers, and lets go. The rest is the grown Elli's, `sized`.
+ */
+export const LATCH = { lifts: 1.4, takes: 0.25, up: 0.06 } as const;
+const UNDER = { low: 0.8, high: 1.6, near: 0.36, far: 0.62, from: 0.16, pushes: 0.2 } as const;
+function latch(t: number, { ahead, height, basket }: Task): Omit<WorkPose, "weight"> {
+  const [z, y] = [clamp(ahead, sized(UNDER.near), sized(UNDER.far)), clamp(height, sized(UNDER.low), sized(UNDER.high))];
+  const comes = ease(t, 0.2, WORK.latch.contact);
+  const lifted = LATCH.up * ease(t, LATCH.lifts, LATCH.lifts + LATCH.takes);
+  const pushes = ease(t, LATCH.lifts + LATCH.takes, WORK.latch.out);
+  const at = vec(-sized(0.03), y - sized(0.035) - sized(UNDER.from) * (1 - comes) + lifted, z - sized(PALM.out) - sized(0.08) * (1 - comes) + sized(UNDER.pushes) * pushes);
+  const stance = { ...stoopFor({ l: vec(-at.x, at.y, at.z), r: at }, 0.05), roll: 0 };
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  const r: WorkHand = {
+    wrist: inArmsReach(at, shoulders, -1),
+    along: tidy(three(vec(0, mix(0.3, 0.75, pushes), 1)).normalize()),
+    across: vec(1, 0, 0),
+    curl: mix(0.3, 0.15, pushes),
+    elbow: vec(-0.75, -0.9, -0.2),
+  };
+  return { ...stance, heels: 0, shrug: 0, look: vec(0, y, z), hands: { l: hanging(1, shoulders), r }, ...(basket && { bears: {} }), tool: null };
+}
+
+/**
+ * How she shows her hem: she bends to the front of her gown, `low` up, takes it in both hands, `apart`
+ * from her middle, and lifts it before her to `high`, `out` from her middle, so that it hangs between her and
+ * them as a shallow lap. She looks up over it, and lets it fall. The grown Elli's, `sized`.
+ */
+const LAP = { low: 0.58, high: 0.68, near: 0.2, out: 0.3, narrow: 0.1, apart: 0.17, lean: 0.34, up: 1.95 } as const;
+function hem(t: number): Omit<WorkPose, "weight"> {
+  const { contact, out } = WORK.hem;
+  const goes = ease(t, 0, 0.42);
+  const lifts = ease(t, 0.5, contact - 0.12);
+  const falls = ease(t, out, out + 0.22);
+  const stance = between(between(UPRIGHT, { down: sized(0.05), back: sized(0.03), lean: LAP.lean }, goes), { down: 0, back: 0, lean: -0.05 }, lifts);
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  const wrist = vec(sized(mix(LAP.narrow, LAP.apart, lifts)), sized(mix(LAP.low, LAP.high, lifts)), sized(mix(LAP.near, LAP.out, lifts)) - sized(PALM.out));
+  const hand = (s: 1 | -1): WorkHand => ({
+    wrist: inArmsReach(vec(s * wrist.x, wrist.y, wrist.z), shoulders, s),
+    along: tidy(three(vec(-s * 0.35 * lifts, mix(-0.75, 0.05, lifts), mix(0.65, 1, lifts))).normalize()),
+    // Her thumbs up on the edge of it.
+    across: vec(s * mix(0.9, 0.35, lifts), -0.8, 0),
+    curl: mix(mix(0.25, 1, ease(t, 0.36, 0.52)), 0.25, falls),
+    elbow: vec(s, -0.55, -0.7),
+  });
+  // Down at it as she takes it, and up at whom she shows it to.
+  const up = ease(t, 0.72, contact - 0.05);
+  const look = vec(0, mix(sized(0.5), sized(LAP.up), up), mix(sized(0.5), sized(1.7), up));
+  return { ...stance, roll: 0, heels: 0, shrug: sized(0.02) * lifts * (1 - falls), look, hem: ease(t, 0.42, 0.66) * (1 - falls), hands: { l: hand(1), r: hand(-1) }, tool: null };
+}
+
+/**
+ * How she beckons: her right arm out before her and up, and her hand in to her shoulder, twice, bent at the
+ * elbow, her palm to herself. `far` and `near` are where her wrist is from her right shoulder. The grown Elli's, `sized`.
+ */
+const WAVE = { far: [0.13, 0.3, 0.3], near: [0.1, 0.16, 0.12], ins: [0.42, 0.95], takes: 0.25, back: 0.28 } as const;
+function beckon(t: number, { basket }: Task): Omit<WorkPose, "weight"> {
+  // How far in it is: in for the first time, out again, and in for the second.
+  const [one, two] = WAVE.ins;
+  const near = ease(t, one, one + WAVE.takes) * (1 - ease(t, one + WAVE.takes, one + WAVE.takes + WAVE.back)) + ease(t, two, two + WAVE.takes);
+  const stance = { down: 0, back: 0, lean: 0.1 - 0.12 * near };
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  const at = (i: 0 | 1 | 2) => sized(mix(WAVE.far[i], WAVE.near[i], near));
+  // Over the top on its way in, so that it is seen to wave.
+  const wrist = vec(-sized(FRAME.half) - at(0), shoulders[1] + at(1) + sized(0.07) * Math.sin(Math.PI * near), shoulders[0] + at(2));
+  const r: WorkHand = {
+    wrist: inArmsReach(wrist, shoulders, -1),
+    along: tidy(three(vec(0.1, mix(0.75, 0.75, near), mix(0.7, -0.65, near))).normalize()),
+    across: vec(1, 0, 0),
+    curl: mix(0.08, 0.42, near),
+    elbow: vec(-0.7, -1, 0.1),
+  };
+  return { ...stance, roll: 0.05 * near, heels: 0, shrug: 0, nod: -0.1 * near, look: vec(0, sized(1.7), sized(2.4)), hands: { l: hanging(1, shoulders), r }, ...(basket && { bears: {} }), tool: null };
+}
+
+/**
+ * How she hoists one end of a rail: she takes hold of it in both hands, `apart` from its middle and no nearer
+ * than `near`, wherever between `low` and `high` it is, and lifts it past her face, `clear` of it, to over her
+ * head, on her toes, her arms straight. There she lets go of it, or, if it is still too high for where it is to
+ * go, strains a little and lets it down to where it was. To one that is low from where she stands, as from up on
+ * a stump, she `bends` over from her hips. The grown Elli's, `sized`.
+ */
+const RAIL = { low: 0.2, high: 1.3, near: 0.32, far: 0.5, apart: 0.12, clear: 0.33, over: 0.12, heels: 0.09, shrug: 0.05, under: 0.03, bends: 1.05 } as const;
+/** How high she lifts it at most, from her feet, if her arms were straight up: they aren't quite. */
+const HOISTED = FRAME.hips[1] + FRAME.back[1] + FRAME.shoulders[1] + FRAME.arm * STRAIGHT + RAIL.heels + RAIL.shrug + PALM.out * 0.6;
+function hoist(t: number, { ahead, height, sinks }: Task): Omit<WorkPose, "weight"> {
+  const { contact, out } = spanOf({ how: "hoist", sinks });
+  const [z, y] = [clamp(ahead, sized(RAIL.near), sized(RAIL.far)), clamp(height, sized(RAIL.low), sized(RAIL.high))];
+  const goes = ease(t, 0, 0.4);
+  const up = ease(t, 0.5, contact - 0.05);
+  const down = sinks ? ease(t, contact + 0.35, out - 0.05) : 0;
+  const by = up * (1 - down);
+  const top = sized(HOISTED);
+  // Straight up before her, out past her face, and in over her head at the last.
+  const palms = vec(0, mix(y, top, by), mix(mix(z, sized(RAIL.clear), ease(by, 0, 0.55)), sized(RAIL.over), ease(by, 0.62, 1)));
+  const over = ease(by, 0.35, 0.8);
+  // Under it from below: her palms up, and at the top turned up and ahead.
+  const along = tidy(three(vec(0, mix(0.15, 0.75, over), mix(1, 0.55, over))).normalize());
+  const grip = (s: 1 | -1, open: number) => add(add(vec(s * sized(RAIL.apart), palms.y - sized(RAIL.under + 0.05 * open), palms.z), along, -sized(PALM.out)), vec(0, 0, -sized(0.03) * open));
+  const low = stoopFor({ l: add(vec(sized(RAIL.apart), y, z), vec(0, 0, 1), -sized(PALM.out)), r: add(vec(-sized(RAIL.apart), y, z), vec(0, 0, 1), -sized(PALM.out)) }, mix(RAIL.bends, 0.1, ease(y, sized(0.4), sized(0.85))));
+  // It is heavy: her knees give a little as it comes off, and at the top she strains.
+  const strains = sinks ? once(t, contact - 0.1, contact + 0.4) : 0;
+  const stance = between(between(UPRIGHT, low, goes), { down: 0, back: 0, lean: -0.06 }, ease(by, 0.1, 0.8));
+  const tall = ease(by, 0.6, 1);
+  const shrug = sized(RAIL.shrug) * tall;
+  const heels = sized(RAIL.heels) * tall * (1 + 0.08 * strains);
+  const shoulders = shouldersAt(stance.down, stance.back, stance.lean);
+  // Her heels take her whole body up, and her hands with it.
+  const reaches = [shoulders[0], shoulders[1] + shrug + heels] as const;
+  const lets = sinks ? ease(t, out - 0.05, out + 0.1) : ease(t, contact + 0.02, contact + 0.16);
+  const hand = (s: 1 | -1): WorkHand => ({ wrist: inArmsReach(grip(s, lets), reaches, s), along, across: vec(s, 0, 0), curl: mix(mix(0.3, 0.95, ease(t, 0.3, 0.46)), 0.25, lets), elbow: vec(s, mix(-0.7, 0.1, over), mix(-0.5, 0.8, over)) });
+  // Her face up after it.
+  const nod = -0.3 * by;
+  const held = inArmsReach(grip(1, 0), reaches, 1);
+  const at = add(vec(0, held.y + sized(RAIL.under), held.z), vec(0, along.y, along.z), sized(PALM.out));
+  return { ...stance, roll: 0, heels, shrug, nod, look: vec(0, palms.y + sized(0.1), Math.max(palms.z, sized(0.3)) + sized(0.25)), hoists: { by: ease(t, 0.38, 0.46) * (1 - lets), at }, hands: { l: hand(1), r: hand(-1) }, tool: null };
+}
+
+const HOW = { strike, heave, bore, eat, scoop, pick, knock, hem, beckon, hoist, latch } as const;
 
 /** How she stands `t` seconds into `task`, or, asked to go on when she was `kept` seconds into it, as she then stood on her way back from there. */
 export function workAt(task: Task, t: number, kept?: number): WorkPose {
-  const { s, out } = WORK[task.how];
+  const { s, out } = spanOf(task);
   const weight = ease(t, 0, task.how === "strike" ? 0.26 : 0.34) * (1 - ease(t, out, s));
   return { weight, ...HOW[task.how](kept ?? t, task) };
 }

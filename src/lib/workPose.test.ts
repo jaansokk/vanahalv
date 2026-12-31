@@ -11,7 +11,7 @@ import type { SeatDef } from "./level/contract";
 import { hurried, stepGesture, workFor, type Gesture, type Work } from "./level/gesture";
 import { besideHand, inHand } from "./level/oneHand";
 import { beforeSeat, EATS, seatedAt, stepEating, type Eating } from "./level/sitting";
-import { WORK, shouldersAt, toolOf, workAt, type Task, type WorkPose } from "./level/work";
+import { WORK, shouldersAt, spanOf, toolOf, workAt, type Task, type WorkPose } from "./level/work";
 import { CLIPS } from "./locomotion";
 import { placeMade } from "./made/place";
 import { reshape, shapeOf } from "./reshape";
@@ -47,6 +47,13 @@ const TASKS: Readonly<Record<string, Task>> = {
   "a mouthful from as high as her shoulders": { how: "eat", ahead: 0.36, height: 0.9, tool: null },
   "berries from a low shrub": { how: "pick", ahead: 0.51, height: 0.33, tool: null },
   "berries from a shrub she stands in": { how: "pick", ahead: 0.3, height: 0.28, tool: null },
+  "a knock at a door": { how: "knock", ahead: 0.39, height: 1, tool: null },
+  "a latch as high as her head": { how: "latch", ahead: 0.38, height: 1.05, tool: null },
+  "a wave": { how: "beckon", ahead: 2, height: 1, tool: null },
+  "her hem in both hands": { how: "hem", ahead: 0.8, height: 1, tool: null },
+  "a rail that goes up": { how: "hoist", ahead: 0.25, height: 0.7, tool: null },
+  "a rail that is too high for her": { how: "hoist", ahead: 0.25, height: 0.7, tool: null, sinks: true },
+  "a rail that goes up from a stump": { how: "hoist", ahead: 0.25, height: 0.25, tool: null },
   "a scoop from a low heap": { how: "scoop", ahead: 0.36, height: 0.3, tool: null },
   "a scoop from a high heap": { how: "scoop", ahead: 0.42, height: 0.6, tool: null },
 };
@@ -81,7 +88,7 @@ function pose(task: Task, t: number, kept?: number): WorkPose {
 }
 /** Every frame of `task` while she is all the way in it. */
 function* frames(task: Task): Generator<{ t: number; p: WorkPose }> {
-  for (let t = 0; t < WORK[task.how].s; t += STEP) {
+  for (let t = 0; t < spanOf(task).s; t += STEP) {
     const p = pose(task, t);
     if (p.weight === 1) yield { t, p };
   }
@@ -117,7 +124,7 @@ describe.each(Object.entries(TASKS))("%s", (_, task) => {
   it("keeps her toes where she stands, and her feet above the ground", () => {
     pose(task, 0);
     const stood = SIDES.map((s) => at(`ball_${s}`));
-    for (let t = 0; t < WORK[task.how].s; t += STEP) {
+    for (let t = 0; t < spanOf(task).s; t += STEP) {
       pose(task, t);
       SIDES.forEach((s, i) => {
         const ball = at(`ball_${s}`);
@@ -142,7 +149,7 @@ describe.each(Object.entries(TASKS))("%s", (_, task) => {
   it("never jumps: no joint of her arms or back goes further than a blow does in one frame", () => {
     const joints = ["pelvis", "neck_01", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r"];
     let was: Vector3[] | null = null;
-    for (let t = 0; t <= WORK[task.how].s; t += STEP) {
+    for (let t = 0; t <= spanOf(task).s; t += STEP) {
       pose(task, t);
       const now = joints.map(at);
       if (was) now.forEach((p, i) => expect(p.distanceTo(was![i]!), `${joints[i]} at ${t.toFixed(2)}`).toBeLessThan(0.155));
@@ -155,7 +162,7 @@ describe.each(Object.entries(TASKS))("%s", (_, task) => {
     stand(0);
     parent.updateMatrixWorld(true);
     const stood = ["pelvis", "Head", "hand_l", "hand_r"].map(at);
-    for (const t of [0, WORK[task.how].s]) {
+    for (const t of [0, spanOf(task).s]) {
       pose(task, t);
       ["pelvis", "Head", "hand_l", "hand_r"].map(at).forEach((p, i) => expect(p.distanceTo(stood[i]!)).toBeLessThan(1e-3));
     }

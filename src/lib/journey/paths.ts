@@ -29,8 +29,7 @@ export interface Path {
 export const TELLINGS: readonly Telling[] = [
   { id: "mjp01006", level: "mjp01006", title: ["Room for six", "Ruumi kuuele"], promise: THE_HOLE },
   { id: "mjp01100", level: "mjp01100", title: ["The keyhole", "Lukuauk"], promise: THE_OVEN },
-  // Its level is still being built. Once it is here, give its own id as `level`.
-  { id: "mjp01007", level: "shirtful-placeholder", title: ["A shirtful of fire", "Särgitäis tuld"], promise: THE_FEAST },
+  { id: "mjp01007", level: "mjp01007", title: ["A shirtful of fire", "Särgitäis tuld"], promise: THE_FEAST },
 ];
 
 export const PATHS: readonly Path[] = [

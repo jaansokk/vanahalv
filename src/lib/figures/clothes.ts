@@ -337,6 +337,24 @@ export function hanging(t: Tailor, { of, out = 0, to = 1, folds = 11, deep = 0.0
   weave.sheet(of, [...Array.from({ length: rows + 1 }, (_, r) => row(r / rows)), row(1 - 0.012 / (top - hem), 1)], { round: !open && !front });
 }
 
+/** A patch sewn on what hangs, over a hole: a square of another cloth, `size` metres across, its middle `y` metres above the ground and `way` round to the left from the front, in radians. */
+export function patch(t: Tailor, { of, y, way, size, folds = 8, deep = 0.016, at = 0.01 }: { of: SurfaceId; y: number; way: number; size: number } & Omit<Hanging, "of">): void {
+  const { hang } = t;
+  if (!hang) return;
+  const wide = size / t.trunk(t.y.hip).side;
+  const n = 5;
+  const over = (off: number, k: number) => (h: number, a: number): Knot => {
+    const [v, u] = [y + (0.5 - h / n) * size * k, way + (a / n - 0.5) * wide * k];
+    return hangsAt(hang, { at: at + off, folds, deep }, v, (t.y.belt - v) / (t.y.belt - hang.hem), u);
+  };
+  const [cloth, seam] = [over(0.011, 1), over(-0.001, 1.06)];
+  // It is a little askew, and its edge goes down to the cloth under it.
+  weaveSquare(t, of, n, (h, a) => (h < 0 || a < 0 || h > n || a > n ? seam(Math.min(n, Math.max(0, h)), Math.min(n, Math.max(0, a))) : cloth(h, a)));
+}
+/** A square of `n` by `n` with one more point beyond it on every side. */
+const weaveSquare = (t: Tailor, of: SurfaceId, n: number, at: (row: number, across: number) => Knot): void =>
+  t.weave.sheet(of, Array.from({ length: n + 3 }, (_, r) => Array.from({ length: n + 3 }, (_, i) => at(r - 1, i - 1))));
+
 /** A small bundle carried on the back: a sack tied at its neck, on a cord that goes over the left shoulder and under the right arm. It lies `off` metres outside the body. */
 export function bundle(t: Tailor, { of = "sacking", cord = "rope", size = 0.15, off = 0.03 }: { of?: SurfaceId; cord?: SurfaceId; size?: number; off?: number }): void {
   const { weave, trunk, y } = t;

@@ -17,6 +17,7 @@ import {
   type Json,
   type KeptState,
   type LevelContext,
+  type Area,
   type LevelModule,
   type LevelSave,
   type LevelState,
@@ -115,6 +116,10 @@ export interface Offer extends Placed {
   sweep?: Id;
   /** Whether it gives away or spends what Elli carries, or leaves: see `InteractionDef.consequential`. */
   consequential?: boolean;
+  /** Ground she must stand on for it: see `InteractionDef.from`. */
+  from?: Area;
+  /** Where a press has her walk to first: see `InteractionDef.stands`. */
+  stands?: Spot;
 }
 
 /**
@@ -163,7 +168,7 @@ export function initialWorld(module: LevelModule): WorldState {
   const world: WorldState = { carrying: null, objects, solved: [], facts: structuredClone(module.facts ?? {}), ending: null };
   if (module.companions?.length) {
     world.companions = Object.fromEntries(
-      module.companions.map((c): [Id, CompanionState] => [c.id, c.starts === "waiting" && c.waits ? { doing: "waiting", place: { ...c.waits } } : { doing: c.starts ?? "following" }]),
+      module.companions.map((c): [Id, CompanionState] => [c.id, c.starts === "waiting" && c.waits ? { doing: "waiting", place: { ...c.waits }, ...(c.stays && { stays: { ...c.stays } }) } : { doing: c.starts ?? "following" }]),
     );
   }
   return world;
@@ -304,6 +309,8 @@ function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = sti
     if ("object" in i.target) offer.object = i.target.object;
     if ("sweep" in i.target) offer.sweep = i.target.sweep;
     if (i.consequential === true) offer.consequential = true;
+    if (i.from) offer.from = i.from;
+    if (i.stands) offer.stands = i.stands;
     list.push(offer);
   }
   const carrying = state.world.carrying;
@@ -394,13 +401,17 @@ export function inReachAt(module: LevelModule, state: LevelState, at: Place, sta
   return list.filter(
     (o): o is Offer & { place: Place } =>
       o.place !== null &&
+      (!o.from || inArea(o.from, at)) &&
       !stance.withheld?.(o) &&
       !(stance.swimming === true && o.kind === "take") &&
       !(o.kind === "read" && (stance.swimming === true || !standing)) &&
       !tooWide(o) &&
-      within(terrain, feet, o.place, o.reach, standing, o.kind === "put" ? undefined : o.object),
+      within(terrain, standsUp(feet, o.stands), o.place, o.reach, standing, o.kind === "put" ? undefined : o.object),
   );
 }
+
+/** From below where she is to stand for it, as at the foot of some steps, how high she reaches is asked from up there: she walks up first. */
+const standsUp = (feet: { x: number; y: number; z: number }, stands: Spot | undefined): typeof feet => (stands?.y !== undefined && stands.y > feet.y ? { ...feet, y: stands.y } : feet);
 
 const within = (terrain: ReturnType<typeof worldTerrain>, feet: { x: number; y: number; z: number }, place: Place, reach: number, standing: boolean, object?: Id) =>
   groundDistance(place, feet) <= reachOf(reach) && clearReach(terrain, feet, reachPoint(place), new Set(object ? [object] : []), standing);
@@ -487,7 +498,7 @@ function changeObjects(module: LevelModule, world: WorldState, changes: Readonly
 const DOINGS = ["following", "waiting", "away"];
 
 /** Whether `v` says how one that waits stays, as a save can hold it. */
-const isStays = (v: unknown): v is StaysDef =>
+export const isStays = (v: unknown): v is StaysDef =>
   isRecord(v) &&
   (v.sit === undefined || (isRecord(v.sit) && [v.sit.x, v.sit.y, v.sit.z, v.sit.yaw].every(Number.isFinite))) &&
   (v.does === undefined || typeof v.does === "string") &&
@@ -643,6 +654,9 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
 /** The state once the arrival `id` has happened. */
 const withArrival = (state: LevelState, id: Id): LevelState => ({ ...state, world: { ...state.world, arrived: [...(state.world.arrived ?? []), id] } });
 
+/** The same, but for one that happens every time. */
+const noted = (module: LevelModule, state: LevelState, id: Id): LevelState => (module.arrivals?.find((a) => a.id === id)?.again ? state : withArrival(state, id));
+
 /** What Elli hangs from: the shape, for how many seconds, and whether she keeps to one place on it. */
 export interface HangsFrom {
   shape: Id;
@@ -684,7 +698,7 @@ export function arrivalAt(module: LevelModule, state: LevelState, at: Place, sta
 
 /**
  * The arrival `id` happens, Elli's feet at `at`: its outcome applies and the world records it, so it
- * never happens again in this world. A restore from before it brings back the world without it. One
+ * never happens again in this world, unless it says `again`. A restore from before it brings back the world without it. One
  * that failed the attempt can happen again, since the checkpoint's world is from before it.
  */
 export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place, stands?: Stands): Step {
@@ -698,14 +712,14 @@ export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place
     // It counts as happened, or it would throw again at every frame she stands there.
     return { state: freeze(withArrival(state, id)), events: [{ kind: "error", message: `${id} failed: ${String(e)}` }] };
   }
-  const step = applyOutcome(module, withArrival(state, id), outcome, at, id, stands);
+  const step = applyOutcome(module, noted(module, state, id), outcome, at, id, stands);
   const staged = step.events.find((e) => e.kind === "staged");
   return staged ? { state, events: [{ kind: "staged", staged: { ...staged.staged, arrival: id } }] } : step;
 }
 
 /** What a staged moment's outcome does as the moment ends, all of it at once. */
 export function commitStaged(module: LevelModule, state: LevelState, staged: Staged, stands?: Stands): Step {
-  const arrived = staged.arrival === undefined ? state : withArrival(state, staged.arrival);
+  const arrived = staged.arrival === undefined ? state : noted(module, state, staged.arrival);
   return applyOutcome(module, staged.book === undefined ? arrived : withRead(arrived, staged.book), staged.outcome, staged.at, staged.by, stands);
 }
 

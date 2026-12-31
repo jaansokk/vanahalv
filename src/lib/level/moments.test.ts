@@ -113,6 +113,23 @@ describe("an arrival", () => {
     expect(happens(wait({}, 5), 12)).toBeNull();
   });
 
+  it("that happens every time happens as often as it can, and once each time", () => {
+    const [ahead, home] = [{ x: [10, 12], z: [-2, 2] }, { x: [-2, 2], z: [-2, 2] }] as const;
+    const m = level({
+      arrivals: [
+        { id: "comes-along", again: true, area: ahead, active: (ctx) => ctx.world.facts.alone !== true, act: () => ({ facts: { alone: true } }) },
+        { id: "goes-back", again: true, area: home, active: (ctx) => ctx.world.facts.alone === true, act: () => ({ facts: { alone: false } }) },
+      ],
+    });
+    let s = started(m);
+    for (let i = 0; i < 3; i++) for (const [x, id] of [[11, "comes-along"], [0, "goes-back"]] as const) {
+      expect(arrivalAt(m, s, on(x), true)?.id).toBe(id);
+      s = arrive(m, s, id, on(x)).state;
+      expect(arrivalAt(m, s, on(x), true)).toBeNull();
+    }
+    expect(s.world.arrived).toBeUndefined();
+  });
+
   it("leaves a level without any with the world it had, and an older save still loads", () => {
     const bare = walkLevel({ companions: undefined });
     const s = started(bare);

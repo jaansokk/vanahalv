@@ -7,10 +7,10 @@ import { BufferGeometry, Matrix4, type AnimationClip } from "three";
 import type { SurfaceId } from "../made/surfaces";
 import { dropFor, fullBeard, mouth } from "./beard";
 import { around, hands, head, legAt, measured, type Tailor } from "./body";
-import { belt, bodice, bundle, footCloths, hanging, shawl, shoes, sleeves, stockings, trouserLeg, trousers } from "./clothes";
+import { belt, bodice, bundle, footCloths, hanging, patch, shawl, shoes, sleeves, stockings, trouserLeg, trousers } from "./clothes";
 import { coatFront, collar, cuffs, forearms, furEdge, rolled } from "./coats";
 import { BONES, frameFor, type Build, type Source } from "./frame";
-import { HAT_FILLS, drawHeld, type Held, type Stick } from "./held";
+import { drawHeld, heldIn, isToned, type Held, type Stick } from "./held";
 import { netFor, type Net, type NetCut, type Rod } from "./hang";
 import { beard, bun, cap, feltCap, furHat, hair, hat, headscarf, moustache, plait } from "./headwear";
 import type { Move } from "./moves";
@@ -20,7 +20,7 @@ import { mix, smooth, type Knot } from "./weave";
 import { bole, boughs, rootLegs, stalk } from "./wood";
 
 /** Every piece a person can be made of. The head and the hands are pieces like the clothes, so a body that is no person's can have others in their place. */
-const PIECES = { head, hands, hair, plait, bun, beard, moustache, fullBeard, mouth, headscarf, hat, cap, feltCap, furHat, bodice, sleeves, shawl, hanging, belt, bundle, trousers, stockings, shoes, footCloths, furEdge, collar, coatFront, cuffs, forearms, rolled, bole, boughs, rootLegs, stalk };
+const PIECES = { head, hands, hair, plait, bun, beard, moustache, fullBeard, mouth, headscarf, hat, cap, feltCap, furHat, bodice, sleeves, shawl, hanging, patch, belt, bundle, trousers, stockings, shoes, footCloths, furEdge, collar, coatFront, cuffs, forearms, rolled, bole, boughs, rootLegs, stalk };
 type Pieces = typeof PIECES;
 /** One piece, by its name, with what it is made of and how it is cut. */
 export type Worn = { [P in keyof Pieces]: { piece: P } & NonNullable<Parameters<Pieces[P]>[1]> }[keyof Pieces];
@@ -34,6 +34,8 @@ export interface Hem {
   full?: number;
   /** It falls straight from the chest, as an unbelted coat does, instead of from the waist. */
   straight?: boolean;
+  /** It hangs by joints closer together, for a front that is gathered up into a hollow. */
+  fine?: boolean;
   /** A wide heavy cloak, this much thicker than common cloth, in metres: it falls flat when its wearer lies down. */
   heavy?: number;
 }
@@ -105,7 +107,7 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   const body = measured(frame);
   const cut = design.hangs ? netCut(body, design.hangs) : null;
   const first = cut && netFor(cut);
-  const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...(design.armed ? ["slung" as const] : []), ...Object.values(design.moves).flatMap((m): readonly Held[] => (m.tool === "hat" ? [m.tool, ...HAT_FILLS] : m.tool ? [m.tool] : []))])];
+  const held: Held[] = [...new Set<Held>([...(design.stick ? ["stick" as const] : []), ...(design.armed ? ["slung" as const] : []), ...Object.values(design.moves).flatMap(heldIn)])];
   const last = BONES.length + (first?.joints.length ?? 0);
   // A full beard hangs by joints of its own, unless it goes on into one that trails.
   const chin = design.trail ? undefined : design.wears.find((w) => w.piece === "fullBeard");
@@ -115,7 +117,7 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
   held.forEach((what, i) => {
     // A sack on the back is as large as its bearer.
     const large = what === "sack" ? build.height / 1.74 : 1;
-    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at.multiplyScalar(large), what === "berries");
+    for (const { surface, geometry } of drawHeld(what, design.stick)) tailor.weave.stiff(surface, geometry, last + i, (at) => at.multiplyScalar(large), isToned(what));
   });
   const trailing = design.trail ? weaveTrail(tailor.weave, design.trail, last + held.length) : (drop?.inverses ?? []);
   const { geometry, surfaces } = tailor.weave.finish();
@@ -151,11 +153,11 @@ export function makePerson(design: PersonDesign, clips: readonly AnimationClip[]
 }
 
 /** The net for a person's belt and hem: out over the seat, and from there down it never comes in again. */
-function netCut(t: Omit<Tailor, "hang">, { hem, flare, full = 0.02, straight = false, heavy }: Hem): NetCut {
+function netCut(t: Omit<Tailor, "hang">, { hem, flare, full = 0.02, straight = false, fine = false, heavy }: Hem): NetCut {
   const { belt: top, hip } = t.y;
   // On bent knees it has more to go round.
   const taut = t.frame.build.stoop !== undefined;
-  const count = Math.max(3, Math.round((top - hem) / (taut ? 0.125 : 0.19)) + 1);
+  const count = Math.max(3, Math.round((top - hem) / (fine ? 0.075 : taut ? 0.125 : 0.19)) + 1);
   const rows = [top, ...Array.from({ length: count - 1 }, (_, i) => mix(top, hem, ((i + 1) / (count - 1)) ** 0.92))];
   const [own, seat, chest] = [t.trunk(top), t.trunk(hip), t.trunk(t.y.chest)];
   const waist = straight ? { side: Math.max(own.side, chest.side), front: Math.max(own.front, chest.front), back: Math.max(own.back, chest.back), z: own.z } : own;
@@ -164,6 +166,7 @@ function netCut(t: Omit<Tailor, "hang">, { hem, flare, full = 0.02, straight = f
     rows,
     bone: "pelvis",
     taut,
+    limp: fine,
     heavy,
     at: (y, angle) => {
       const u = Math.max(0, (top - y) / (top - hem));

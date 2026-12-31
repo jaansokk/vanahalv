@@ -469,6 +469,37 @@ describe("the nightgown's skirt on the six-year-old", () => {
     expect(most.looks, most.clip).toBeLessThan(45_000);
   });
 
+  it("comes up into both her hands by its front hem, as a lap that covers her knees, while its back hangs as it did", () => {
+    const she = stand();
+    const cloth = skirt(she.mesh, { pattern: she.pattern, rest: she.rest, limbs: legsOf(she.mesh, false) })!;
+    const mixer = new AnimationMixer(she.model);
+    mixer.clipAction(she.fitted.find((c) => c.name === CLIPS.idle)!).play();
+    mixer.setTime(0);
+    she.model.updateMatrixWorld(true);
+    const points = () => Array.from({ length: cloth.rings * AROUND }, (_, p) => new Vector3().fromBufferAttribute(cloth.geometry.getAttribute("position"), p).applyMatrix4(she.mesh.matrixWorld).multiplyScalar(she.plan.scale));
+    cloth.hang();
+    const hung = points();
+    // Her hands before her, as she shows it, in metres on her.
+    const [l, r] = [new Vector3(0.12, 0.47, 0.207), new Vector3(-0.12, 0.47, 0.207)];
+    const world = (v: Vector3) => v.clone().divideScalar(she.plan.scale);
+    const last = (cloth.rings - 1) * AROUND;
+    const lifted = (by: number) => (cloth.hang(null, { l: world(l), r: world(r), by }), points());
+    expect(lifted(0)).toEqual(hung);
+    const up = lifted(1);
+    // The hem's front is on the line between her hands, and its back where it hung.
+    expect(up[last]!.distanceTo(new Vector3(0, 0.47, 0.207))).toBeLessThan(0.01);
+    expect(up[last + AROUND / 2]!.distanceTo(hung[last + AROUND / 2]!)).toBeLessThan(1e-6);
+    // It sags between, no lower than it hung, and no cloth is longer than it is.
+    const front = Array.from({ length: cloth.rings }, (_, k) => up[k * AROUND]!);
+    const least = Math.min(...front.map((p) => p.y));
+    expect(least).toBeLessThan(0.4);
+    expect(least).toBeGreaterThan(hung[last]!.y);
+    // Half-way it is between the two, and it goes back as it was.
+    expect(lifted(0.5)[last]!.y).toBeGreaterThan(hung[last]!.y + 0.05);
+    cloth.hang();
+    expect(points()).toEqual(hung);
+  });
+
   it("hangs the same for the same pose, whatever pose came before", () => {
     const she = dress();
     const mixer = new AnimationMixer(she.model);

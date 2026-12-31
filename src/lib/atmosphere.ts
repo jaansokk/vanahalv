@@ -281,6 +281,8 @@ export interface Adjustment {
   scale?: Partial<Record<NumberKey, number>>;
   /** Mixes colours of the preset towards another colour, by a share from 0 to 1. */
   tint?: Partial<Record<ColorKey, readonly [color: string, share: number]>>;
+  /** Where the sun or the moon stands instead. */
+  keyPosition?: readonly [x: number, y: number, z: number];
 }
 
 /**
@@ -356,7 +358,7 @@ export function rainy(p: Preset): Preset {
 
 /** A preset changed by a stage's adjustment, keeping the floors of `AIR`. */
 export function adjust(p: Preset, a: Adjustment): Preset {
-  const out: Preset = { ...p, keyPosition: [...p.keyPosition] };
+  const out: Preset = { ...p, keyPosition: [...(a.keyPosition ?? p.keyPosition)] };
   for (const [k, f] of Object.entries(a.scale ?? {}) as [NumberKey, number][]) out[k] = p[k] * f;
   for (const [k, [color, share]] of Object.entries(a.tint ?? {}) as [ColorKey, readonly [string, number]][]) {
     out[k] = hex(new Color(p[k]).lerp(mixColor.set(color), Math.min(1, Math.max(0, share))));

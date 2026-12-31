@@ -38,6 +38,13 @@ const frames = CARRY.flatMap((b, beat) => (beat === 0 ? [] : Array.from({ length
 /** One's own spot in the world. */
 const inWorld = ({ place, yaw }: Holder, p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z).applyAxisAngle(new Vector3(0, 1, 0), (yaw * Math.PI) / 180).add(new Vector3(place.x, 0, place.z));
 
+it("is in their hands as high over a floor as over the ground", () => {
+  const raised = level(CARRY, { objects: [{ ...BEAM, at: { ...BEAM.at, y: 0.45 } }] });
+  const low = holdingIn(m, world, at(1, 1), ELLI) as Holder;
+  const high = holdingIn(raised, started(raised).world, at(1, 1), ELLI, 0.45) as Holder;
+  for (const s of ["l", "r"] as const) expect(high.now.hands[s].palm.y).toBeCloseTo(low.now.hands[s].palm.y, 6);
+});
+
 describe("a heavy thing's way", () => {
   const way: Way = { from: { x: 0, y: 0, z: 0 }, to: { x: 3, y: 0, z: 0, tilt: [6, 0] }, heaves: 3 };
 

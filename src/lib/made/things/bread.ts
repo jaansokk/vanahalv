@@ -4,7 +4,8 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry } from "three";
 import { hash3 } from "../../random";
 import type { BodyBox, MadeThing } from "../contract";
-import { bent, cut, hewn, own, put, smooth, type Drawn, type V2, type V3 } from "../kit";
+import { skin, toned } from "../growing";
+import { ball, bent, cut, hewn, own, put, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { laid } from "./furniture";
 
@@ -130,6 +131,106 @@ const breadLoaf: MadeThing = {
   ],
   changed: "Darker than either, as black rye bread is.",
   guessed: "Its size. No photograph of a farm loaf from here was found.",
+};
+
+/** Half of a loaf broken in two: how many pieces round its crust and down it, how many of them are the corner that is torn off, and how far its own middle is from the whole loaf's. */
+const HALF = { sides: 30, rows: 16, corner: 8, out: 0.062 } as const;
+
+/** A half, its broken side towards -x. Turned round, another fits it. The corner towards -z comes off. */
+function half(): Drawn[] {
+  const { sides, rows, corner, out } = HALF;
+  const { waist } = LOAF;
+  const groups = new Map<string, { surface: SurfaceId; part?: string; points: number[]; faces: number[]; tones: number[] }>();
+  const into = (surface: SurfaceId, part?: string) => {
+    const key = `${surface}|${part ?? ""}`;
+    if (!groups.has(key)) groups.set(key, { surface, part, points: [], faces: [], tones: [] });
+    return groups.get(key)!;
+  };
+  const at = (i: number, j: number) => {
+    const p = crust(i / rows, (j / sides - 0.5) * Math.PI);
+    return { at: [p.at[0] - out, p.at[1], p.at[2]] as V3, tone: p.tone };
+  };
+  for (const [part, from, to] of [[undefined, corner, sides], ["corner", 0, corner]] as const) {
+    const g = into("breadFloured", part);
+    const [first, w] = [g.tones.length, to - from + 1];
+    for (let i = 0; i <= rows; i++) for (let j = from; j <= to; j++) {
+      const p = at(i, j);
+      g.points.push(...p.at);
+      g.tones.push(p.tone);
+    }
+    for (let i = 0; i < rows; i++) for (let j = 0; j < w - 1; j++) {
+      const q = first + i * w + j;
+      g.faces.push(q, q + 1 + w, q + w, q, q + 1, q + 1 + w);
+    }
+  }
+  // Where it was broken: crumb, torn and uneven, inside a rim of crust. `way` is the side of the plane that it is seen from.
+  const broken = (j: number, part: string | undefined, way: 1 | -1) => {
+    const a = (j / sides - 0.5) * Math.PI;
+    const n: V3 = [-Math.sin(a) * way, 0, Math.cos(a) * way];
+    const [rim, crumb] = [into("breadCrust", part), into("breadCrumb", part)];
+    const inside = (p: V3, by: number): V3 => [(p[0] + out) * (1 - by) - out, waist + (p[1] - waist) * (1 - by), p[2] * (1 - by)];
+    const rough = (p: V3, by: number): V3 => {
+      // It meets the crust, and the other side of the break, where it is even.
+      const k = (by < 0.1 || by > 0.9 ? 0 : 0.02) * (smooth(p[0] * 45 + 2, p[1] * 45, p[2] * 45) - 0.35);
+      return [p[0] + n[0] * k, p[1], p[2] + n[2] * k];
+    };
+    const strip = (g: typeof rim, from: (p: V3) => V3, to: (p: V3) => V3, tone: number) => {
+      const first = g.tones.length;
+      for (let i = 0; i <= rows; i++) {
+        const p = at(i, j).at;
+        g.points.push(...from(p), ...to(p));
+        g.tones.push(tone, tone);
+      }
+      for (let i = 0; i < rows; i++) {
+        const q = first + i * 2;
+        g.faces.push(...(way === 1 ? [q, q + 1, q + 2, q + 1, q + 3, q + 2] : [q, q + 2, q + 1, q + 1, q + 2, q + 3]));
+      }
+    };
+    strip(rim, (p) => p, (p) => inside(p, 0.05), 0.8);
+    for (const [k0, k1] of [[0.05, 0.3], [0.3, 0.62], [0.62, 0.999]] as const) strip(crumb, (p) => rough(inside(p, k0), k0), (p) => rough(inside(p, k1), k1), 1.3);
+  };
+  // Its broken side is in two, to either side of the loaf's middle, and the corner has two of its own.
+  broken(0, "corner", -1);
+  broken(sides, undefined, 1);
+  broken(corner, "corner", 1);
+  broken(corner, undefined, -1);
+  return [...groups.values()].map(({ surface, part, points, faces, tones }, i) => ({ surface, part, geometry: skin(points, faces, tones, i) }));
+}
+
+const breadHalf: MadeThing = {
+  id: "bread-half",
+  name: "Half a loaf of rye bread",
+  category: "prop",
+  settings: ["house", "yard", "road", "field"],
+  carry: true,
+  draw: half,
+  states: {
+    half: { label: "Half a loaf" },
+    torn: { label: "A corner torn off", seconds: 0.3, parts: { corner: { hidden: true } } },
+  },
+  body: [{ at: [0.012, 0.064, 0], size: [0.16, 0.128, 0.29] }],
+  references: breadLoaf.references,
+  changed: "The loaf of rye bread, broken across its middle.",
+  guessed: "How it breaks.",
+};
+/** How far each half's middle lies from the loaf's when the two are one, on either side along x: the one on +x as it is, the other turned round. */
+export const HALVES = HALF.out;
+
+const breadPiece: MadeThing = {
+  id: "bread-piece",
+  name: "Piece torn off a loaf",
+  category: "prop",
+  settings: ["house", "yard", "road", "field"],
+  carry: true,
+  draw: () => [
+    { surface: "breadCrumb", geometry: toned(put(ball(0.05, [1.15, 0.62, 0.85], 0.42, 2, 2.6), [0, 0.03, 0]), 1.3) },
+    // Its crust, on one side of it.
+    { surface: "breadFloured", geometry: toned(put(ball(0.052, [1.12, 0.36, 0.86], 0.3, 2, 2.2), [0.004, 0.047, -0.008], [-0.35, 0, -0.12]), 0.62) },
+  ],
+  body: [{ at: [0, 0.032, 0], size: [0.12, 0.066, 0.1] }],
+  references: breadLoaf.references,
+  changed: "A lump of the same bread, crust on one side.",
+  guessed: "Its shape.",
 };
 
 /** The two it rests on: where each is along it, how long that way, and how deep. */
@@ -270,4 +371,4 @@ function joined(g: BufferGeometry): BufferGeometry {
   return out;
 }
 
-export default [breadLoaf, breadPeel, stick, twig, soap];
+export default [breadLoaf, breadHalf, breadPiece, breadPeel, stick, twig, soap];

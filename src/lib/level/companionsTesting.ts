@@ -393,7 +393,7 @@ export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, 
     if (onto && st.beat !== asked) hop = hopOnto(onto, feet);
     asked = st.beat;
     if (hop) ({ next: hop, place: feet } = stepHop(hop, dt));
-    const holds = holdingIn(m, s.world, st, ELLI);
+    const holds = holdingIn(m, s.world, st, ELLI, feet.y);
     if (holds && !hasHold(holds)) {
       going ??= { way: wayTo(m, shown, feet, holds.place, companyParts(m, c), true), walked: 0 };
       const step = stepGoing(going, holds.place, feet, dt);

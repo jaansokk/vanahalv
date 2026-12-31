@@ -6,10 +6,11 @@ import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
-import { fringeOf, isUndergrowth, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
+import { fringeOf, isInSnow, isUndergrowth, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
 import { glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
+import { winterNursery, type WinterNursery } from "./winterPlants";
 
 // A level's country (../../lib/level/landscape/): its land, still water, plants and dark fringe, drawn
 // over the plain boxes Elli walks on. Nothing here is solid. The land and the plants are cut along x
@@ -26,7 +27,8 @@ const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)"
 function LandMesh({ land }: { land: Land }) {
   const pieces = useMemo(() => landPieces(land), [land]);
   const peaty = pieces.some((p) => p.peat !== null);
-  const material = useMemo(() => groundMaterial(peaty), [peaty]);
+  const snowy = pieces.some((p) => p.snow !== null);
+  const material = useMemo(() => groundMaterial(peaty, snowy), [peaty, snowy]);
   const geometries = useMemo(
     () =>
       pieces.map((p) => {
@@ -36,6 +38,7 @@ function LandMesh({ land }: { land: Land }) {
         g.setAttribute("kindsA", new BufferAttribute(p.kindsA, 4, true));
         g.setAttribute("kindsB", new BufferAttribute(p.kindsB, 4, true));
         if (p.peat) g.setAttribute("peat", new BufferAttribute(p.peat, 2));
+        if (p.snow) g.setAttribute("snow", new BufferAttribute(p.snow, 2));
         g.setAttribute("way", new BufferAttribute(p.way, 4));
         g.setIndex(new BufferAttribute(p.indices, 1));
         return g;
@@ -173,18 +176,19 @@ function place(p: Plant, o: Object3D): void {
   o.scale.set(...p.size);
 }
 
-function Plants({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
+function Plants({ module, land, plants, winter }: { module: LevelModule; land: Land; plants: Nursery; winter: WinterNursery }) {
   const meshes = useMemo(() => {
     const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
-    return groups(all, (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) =>
-      plants.parts(here[0]!.id, here[0]!.far, here[0]!.mossy).map((part) =>
+    return groups(all, (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || p.id === "dry-stalks" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) => {
+      const { id, far, mossy } = here[0]!;
+      return (isInSnow(id) ? winter.parts(id, far) : plants.parts(id, far, mossy)).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {
           place(here[i]!, o);
           return part.toned ? here[i]!.tone : null;
         }),
-      ),
-    );
-  }, [module, land, plants]);
+      );
+    });
+  }, [module, land, plants, winter]);
   return <Meshes meshes={meshes} />;
 }
 
@@ -250,7 +254,8 @@ export function Landscape({ module, look }: { module: LevelModule; look: () => L
 
 function Country({ module, land, look }: { module: LevelModule; land: Land; look: () => Look }) {
   const plants = useMemo(() => nursery(), []);
-  useEffect(() => () => plants.dispose(), [plants]);
+  const winter = useMemo(() => winterNursery(), []);
+  useEffect(() => () => [plants, winter].forEach((n) => n.dispose()), [plants, winter]);
   const fringes = useMemo(() => module.locations.flatMap((l) => {
     const fringe = fringeOf(module, land, l.id);
     return fringe ? [{ id: l.id, fringe }] : [];
@@ -262,7 +267,7 @@ function Country({ module, land, look }: { module: LevelModule; land: Land; look
     <>
       <LandMesh land={land} />
       <LandWater land={land} />
-      <Plants module={module} land={land} plants={plants} />
+      <Plants module={module} land={land} plants={plants} winter={winter} />
       <ShortGrass module={module} land={land} plants={plants} />
       {fringes.map((f) => (
         <SideFringe key={f.id} fringe={f.fringe} location={f.id} look={look} plants={plants} />

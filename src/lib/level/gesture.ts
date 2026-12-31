@@ -8,7 +8,7 @@ import type { Refused } from "../traversal/step";
 import type { GestureKind, ObjectDef, ObjectState, WorldState } from "./contract";
 import { REACH_HIGH, TIPTOE, tiptoeGain } from "./reach";
 import { besideAt } from "./oneHand";
-import { WORK, type Tool } from "./work";
+import { HELD_UP, spanOf, WORK, type Tool } from "./work";
 
 /**
  * Presses that act once each, however long they are held: a key or a touch acts as it goes down,
@@ -65,11 +65,12 @@ export interface Handover {
 /**
  * What her body is doing for Interact: reaching for what she acts on, at `at`, squatting `low` of the
  * way for it, or risen `toes` of the way onto her toes for it, with what changes hands, working at it
- * with her whole body (`Work`), or hesitating over what she carries, `t` seconds in.
+ * with her whole body (`Work`), or hesitating over what she carries, `t` seconds in. A hand that
+ * `stays` is on it that much longer, in seconds.
  */
-export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; stays?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
 
-/** She strikes, heaves, bores, eats, scoops or picks at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
+/** She strikes, heaves, bores, eats, scoops, picks, knocks, shows her hem, beckons, hoists or lifts a latch at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
 export interface Work {
   kind: "work";
   how: GestureKind;
@@ -79,6 +80,11 @@ export interface Work {
   hands: Handover | null;
   /** How far into it she was as she was asked to go on, where she straightens from how she then stood. */
   kept?: number;
+  /** What she hoists by its end (./hoisting.ts), and that it is too high for her, so that she lets it down again. */
+  hoists?: string;
+  sinks?: true;
+  /** The made thing that is in her hand as she eats, by its id. */
+  bite?: string;
 }
 
 /**
@@ -140,7 +146,7 @@ export function workFor(how: GestureKind, at: Vec3, tool: Tool | null = null, ha
 }
 
 /** The movement a gesture for Interact makes: a squat for something low, else a reach, or the work's own. */
-const movementOf = (g: { low: number; hands: Handover | null } | Work) => ("how" in g ? WORK[g.how] : g.hands?.basket ? (g.hands.way === "put" ? MOVE.sets : MOVE.takes) : g.low > 0 ? MOVE.squat : MOVE.reach);
+const movementOf = (g: { low: number; stays?: number; hands: Handover | null } | Work): { s: number; contact: number } => ("how" in g ? spanOf(g) : g.hands?.basket ? (g.hands.way === "put" ? MOVE.sets : MOVE.takes) : g.low > 0 ? MOVE.squat : g.stays ? { ...MOVE.reach, s: MOVE.reach.s + g.stays } : MOVE.reach);
 
 /** Whether her hand arrives, so the thing changes hands, or her work takes effect, within the next `dt` seconds of `g`. */
 export function handsMeet(g: Gesture | null, dt: number): boolean {
@@ -163,7 +169,7 @@ const lerp = (a: Vec3, b: Vec3, u: number): Vec3 => ({ x: a.x + (b.x - a.x) * u,
  */
 export function handedWeight(g: Gesture | null): number | null {
   // What her work leaves in her hands comes up with them as she straightens. What it takes from them goes with the blow.
-  if (g?.kind === "work") return g.hands?.way === "take" ? ease((g.t - WORK[g.how].out) / (WORK[g.how].s - WORK[g.how].out)) : null;
+  if (g?.kind === "work") return g.hands?.way === "take" ? ease((g.t - spanOf(g).out) / (spanOf(g).s - spanOf(g).out)) : null;
   if (g?.kind !== "reach" || !g.hands || g.hands.basket) return null;
   const { s, contact } = movementOf(g);
   if (g.hands.way === "take") return g.t < contact ? 0 : ease((g.t - contact) / (s - contact));
@@ -226,6 +232,34 @@ export function stepGesture(g: Gesture | null, dt: number): Gesture | null {
   return t >= (g.kind === "hesitate" ? HESITATE_S : movementOf(g).s) ? null : { ...g, t };
 }
 
+/** Whom she waves in as she beckons: the companion who follows her by `after` and didn't in `before`, where they stand now. Null where there is none, as for somebody who only then comes. */
+export function beckoned(before: WorldState, after: WorldState, stands: Readonly<Record<string, Flat | undefined>>): Flat | null {
+  const id = Object.keys(after.companions ?? {}).find((c) => after.companions![c]!.doing === "following" && before.companions?.[c]?.doing !== "following");
+  return (id !== undefined && stands[id]) || null;
+}
+
+/** What a staged moment has her do where she stands (./moments.ts `doesIn`), `t` seconds in, and whether she goes on holding it. Nothing waits for it: she turns to what she is to face, and play goes on. */
+export interface Doing {
+  how: "hem" | "beckon";
+  t: number;
+  held: boolean;
+}
+
+/** What she does as a beat has her do `how`, or null, nothing of it any more: on from the same thing as a press began it, in `g`, and from how she held it when she lets go. A wave she is at from a press isn't begun again. */
+export function doingNow(was: Doing | null, g: Gesture | null, how: Doing["how"] | null): Doing | null {
+  if (how === "beckon") return g?.kind === "work" && g.how === "beckon" ? null : { how, t: 0, held: false };
+  if (how === "hem") return was?.how === "hem" && was.held ? was : { how, t: g?.kind === "work" && g.how === "hem" ? g.t : 0, held: true };
+  if (was?.how !== "hem" || !was.held) return was;
+  return { ...was, held: false, t: was.t < WORK.hem.contact ? was.t : WORK.hem.out };
+}
+
+/** The same `dt` seconds on, or null once it is over. */
+export function stepDoing(d: Doing | null, dt: number): Doing | null {
+  if (!d) return null;
+  const t = d.held ? Math.min(HELD_UP, d.t + dt) : d.t + dt;
+  return t >= WORK[d.how].s ? null : { ...d, t };
+}
+
 /** Whether presses wait: while she reaches or works, one press is one action. */
 export function busy(g: Gesture | null): boolean {
   return g?.kind === "reach" || g?.kind === "work";
@@ -234,7 +268,7 @@ export function busy(g: Gesture | null): boolean {
 /** Her work once the player asks her to go on: with its effect over, or her mouthful taken, she straightens at once, and before that she carries on. */
 export function hurried(g: Gesture | null): Gesture | null {
   if (g?.kind !== "work") return g;
-  const { contact, out, free } = WORK[g.how];
+  const { contact, out, free } = spanOf(g);
   if (g.t < (free ?? contact) || g.t >= out) return g;
   return free === undefined ? { ...g, t: out } : { ...g, t: out, kept: g.t };
 }
@@ -458,6 +492,12 @@ export function approach(feet: Flat, target: Flat, to: Flat | null): Approach {
   const dz = target.z - feet.z;
   const d = Math.hypot(dx, dz);
   return { to, face: d < 1e-3 ? { x: 0, z: 0 } : { x: dx / d, z: dz / d }, left: APPROACH_S };
+}
+
+/** Somewhere further off she walks all the way to before her hands do anything: the approach, and how long before its hand arrives the gesture then begins, in seconds. */
+export function walkUp(feet: Flat, target: Flat, to: Flat): { approach: Approach; before: number } {
+  const before = Math.hypot(to.x - feet.x, to.z - feet.z) / paced(STEP_SPEED);
+  return { approach: { ...approach(to, target, to), left: APPROACH_S + before }, before };
 }
 
 /**

@@ -39,6 +39,8 @@ export interface PartPose {
   hidden?: boolean;
   /** How far off the straight line the part goes half-way to this pose, in metres, where it goes over something on its way: straight by default. */
   arc?: V3;
+  /** How strongly the light it lays over things shines (./surfaces.ts `lightens`), from 0, none, to 1, by default. */
+  light?: number;
 }
 
 /**
@@ -69,6 +71,14 @@ export interface MadeState {
   seconds?: number;
   /** How long it takes for a part that needs longer or shorter than the rest, in seconds, as a pond fills again long after its gate has dropped. */
   takes?: Readonly<Record<string, number>>;
+  /**
+   * A way of its own for a part on its way into this state from `was`, with `u` of its seconds gone, from
+   * 0 to 1: where it is by then, in place of straight there and eased. For a pole that has to go up past
+   * the fork it comes to lie in, or a thing that falls and bounces. Null where it has none from there.
+   */
+  goes?: Readonly<Record<string, (u: number, was: string) => PartPose | null>>;
+  /** How long a part waits before it sets off, in seconds, so that one thing happens after another. None by default. */
+  waits?: Readonly<Record<string, number>>;
   /** Parts that keep moving in it. They hold still under reduced motion, so the poses alone have to say it. */
   stirs?: Readonly<Record<string, Stir>>;
 }
@@ -191,6 +201,10 @@ export interface MadeMove {
   lies?: Lying;
   /** How high the seat is that it ends on, in metres, as sitting does. */
   seat?: number;
+  /** It is done with both arms alone and nothing of its own in them, so a companion can bear something by it (../level/bearing.ts). */
+  arms?: true;
+  /** It is done with the arms alone and something of its own in the hand, so it goes on while the person walks. */
+  onTheGo?: true;
 }
 
 /** The box round a body on the ground, arms and what fell from the hands left out: from and to across, up and along, in shares of the person's height, from their place and facing +z. */

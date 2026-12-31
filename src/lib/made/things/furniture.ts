@@ -111,6 +111,12 @@ const shortBench: MadeThing = {
   guessed: "The measures.",
 };
 
+/** For furniture that comes up out of a floor in play: it is there, or it stands under the floor, out of sight. */
+export const COMES_UP = {
+  there: { label: "There", seconds: 1.3 },
+  below: { label: "Under the floor", seconds: 1.3, parts: { body: { at: [0, -0.62, 0], hidden: true } } },
+} satisfies NonNullable<MadeThing["states"]>;
+
 const stool: MadeThing = {
   id: "plain-stool",
   name: "Stool",
@@ -128,7 +134,8 @@ const stool: MadeThing = {
     }
     return out;
   },
-  body: [{ at: [0, 0.21, 0], size: [0.34, 0.42, 0.34] }],
+  states: COMES_UP,
+  body: [{ at: [0, 0.21, 0], size: [0.34, 0.42, 0.34], in: ["there"] }],
   references: [{ title: "Tabouret pour traire", maker: "Nerijp", year: "2012", collection: "Wikimedia Commons", url: "https://commons.wikimedia.org/wiki/File:Tabouret_pour_traire.JPG", licence: "CC BY-SA 3.0", took: "The thick round seat with a rounded edge, and three round legs let through it" }],
   changed: "Taller than a milking stool, to sit at a table.",
   guessed: "That a farm here had one like it: the picture is of a milking stool from elsewhere. Its measures.",

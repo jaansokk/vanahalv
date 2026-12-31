@@ -63,5 +63,5 @@ export {
   type Stands,
   type Step,
 } from "./state";
-export { clearReach, objectSolids, preventsOf, spotFor, stepToward, worldTerrain } from "./reach";
+export { clearReach, objectSolids, preventsOf, spotFor, stepToward, walkToward, worldTerrain } from "./reach";
 export { placeBook, placeMade, placePerson, type Placed, type PlacedBook, type Placing, type PlacingBook } from "../made/place";
