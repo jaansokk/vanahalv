@@ -917,7 +917,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     const went = last.current ? groundDistance(last.current, at) : 0;
     last.current = at;
     const moving = rawDt > 0 && went < PUT && went / rawDt > MOVING;
-    const here = locate(module.locations, at, location.current);
+    const here = locate(module.locations, at, location.current, module.turns);
     if (here !== location.current) onLocation(here);
     // The light the world on show and where she stands call for. While a failure is shown, that is
     // the world before it or its consequence, until Elli is put back under the veil, when the light
