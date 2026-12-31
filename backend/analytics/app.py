@@ -69,7 +69,7 @@ class Settings:
         if enabled and not path:
             raise ValueError(
                 "ANALYTICS_PATH must say where the events are kept, outside the folder of any release, "
-                "such as /var/lib/vanahalv/analytics.sqlite"
+                "such as /var/lib/vanahalv-analytics/events.sqlite"
             )
         return cls(
             enabled=enabled,

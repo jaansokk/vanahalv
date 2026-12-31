@@ -1,6 +1,6 @@
 # Analytics
 
-The game can record what happens in play, to show where players stop, what they never find and how smoothly the levels run. It is **off** unless three things are so: the game was built with it, the service takes events, and the player has said yes.
+The game can record what happens in play, to show where players stop, what they never find and how smoothly the levels run. It is **off** unless three things are so: the game was built with it, the service takes events, and the player has said yes. The public game is built with it, so there the service's setting is the switch.
 
 By the owner's decisions of 31 December 2026:
 
@@ -9,7 +9,9 @@ By the owner's decisions of 31 December 2026:
 - It is kept for 90 days.
 - The wording of the question and of the notice is approved, in both languages. It is in the [catalogue](../src/lib/language/catalogue.ts), under `ask.*`.
 
-**Before collecting on the public site:** the museum's approval of asking this way, whether the web server's log keeps visitors' addresses, and a try on a phone.
+- Collecting on the public site may start once the service is there.
+
+**Not checked yet:** a real phone, with what recording costs its frame rate, and one session through all three levels.
 
 ## Asking
 
@@ -68,7 +70,7 @@ VITE_ANALYTICS=on npm run dev
 | Setting | Default | |
 | --- | --- | --- |
 | `ANALYTICS_ENABLED` | off | Off, no events are taken, and the game records nothing. What `ANALYTICS_PATH` holds from before can still be deleted, and is once its days are over, so keep the service running until then. |
-| `ANALYTICS_PATH` | none | The file with the events. The service doesn't start collecting without it. On a server, put it outside the folder of any release, such as `/var/lib/vanahalv/analytics.sqlite`: a new release's folder starts empty, and an old one is deleted. Git ignores `backend/analytics/local/`, and the dev server refuses it. Only one process may write to it. |
+| `ANALYTICS_PATH` | none | The file with the events. The service doesn't start collecting without it. On a server, put it outside the folder of any release, such as `/var/lib/vanahalv-analytics/events.sqlite`: a new release's folder starts empty, and an old one is deleted. Git ignores `backend/analytics/local/`, and the dev server refuses it. Only one process may write to it. |
 | `ANALYTICS_DAYS` | 90 | What arrived earlier is deleted at the start and once an hour. Days are counted from midnight UTC, so nothing stays longer. |
 | `ANALYTICS_MOST` | 2,000,000 | Events in all. Past it the service answers 503, and the game keeps what waits. |
 | `ANALYTICS_PROXIES` | `127.0.0.1` | The proxies believed about a visitor's address. |
@@ -80,9 +82,26 @@ To delete a player's data at their request, with the ID they sent, run this on t
 curl -X DELETE http://127.0.0.1:8010/api/analytics/sessions/ID
 ```
 
-The service neither stores nor logs addresses. The web server in front of it may, so check its log before the notice says anything about them.
+The service neither stores nor logs addresses. It counts calls by them, in memory, for its limit. A web server in front of it may log them, and an address beside the time of a call could tell whose playthrough is whose. So keep these calls out of its log, as the one on vanahalv.ee does. The notice says nothing about addresses.
 
-`VITE_ANALYTICS=on` has to be set in the build that is deployed, and the web server has to pass `/api/analytics` on to the service. Without it the build has none of this and makes no request.
+A build without `VITE_ANALYTICS=on` has none of this and makes no request.
+
+### On vanahalv.ee
+
+[`deploy/analytics/`](../deploy/analytics/) puts the service on the host of [www.vanahalv.ee](https://www.vanahalv.ee/).
+
+- **Once, as root:** copy the folder to the host and run `install.sh` there, with the address of the proxy in front of the host. It makes a user of its own for the service, the folder for its releases, the settings in `/etc/vanahalv-analytics.env` and the systemd units. Run it again when a file in the folder changes. It leaves the settings alone.
+- **For each release, without `sudo`:** `bash deploy/analytics/deploy.sh`. It takes a merged commit with the Python packages that `uv.lock` names, tries it on the host, switches to it and waits for the service to answer. `--back-to` goes back to an earlier one.
+- **The route** is in the web server's settings, in the landing page's repository.
+- **The events** are in `/var/lib/vanahalv-analytics/`, which only the service's user can read. No release touches them. A backup of the host would keep them past their 90 days, so leave that folder out of it.
+
+To switch collection off or on, change `ANALYTICS_ENABLED` in the settings and restart the service:
+
+```bash
+sudo systemctl restart vanahalv-analytics
+```
+
+Switched off, the game asks nobody and records nothing from the next page on, and the service still deletes what is due.
 
 ## The report
 
@@ -90,7 +109,13 @@ The service neither stores nor logs addresses. The web server in front of it may
 ANALYTICS_PATH=analytics/local/events.sqlite uv run python -m analytics.report
 ```
 
-`--json` prints it for a program, and `--db` names the file instead. It reads one session at a time, so it can run beside the service on a small server. It has totals only, by level:
+`--json` prints it for a program, and `--db` names the file instead. It reads one session at a time, so it can run beside the service on a small server. On vanahalv.ee the release has it as a script:
+
+```bash
+ssh -t www.vanahalv.ee sudo -u vanahalv-analytics /srv/vanahalv-analytics/current/report
+```
+
+It has totals only, by level:
 
 - how many played and finished, and the last checkpoint and objective of those who stopped. A finished level that is only opened again isn't counted;
 - the time between checkpoints, and from each required act to the next save, also at the checkpoint she has already, as medians. *Play s* leaves out every stop. *With scenes s* counts moments and books. A stretch that a reload cut is counted with all its failures, but its time isn't;

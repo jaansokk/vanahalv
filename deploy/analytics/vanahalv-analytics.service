@@ -1,0 +1,50 @@
+# The analytics service of the game, installed as /etc/systemd/system/vanahalv-analytics.service by
+# install.sh. It listens on this host only, and the web server passes /api/analytics on to it.
+[Unit]
+Description=Vanahalv analytics
+Documentation=https://github.com/jaansokk/vanahalv/blob/main/_specs/analytics.md
+After=network.target
+ConditionPathExists=/srv/vanahalv-analytics/current/analytics
+
+[Service]
+User=vanahalv-analytics
+Group=vanahalv-analytics
+WorkingDirectory=/srv/vanahalv-analytics/current
+EnvironmentFile=/etc/vanahalv-analytics.env
+Environment=PYTHONPATH=/srv/vanahalv-analytics/current/packages PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m analytics --port 8010
+Restart=on-failure
+RestartSec=5
+
+# The events are in /var/lib/vanahalv-analytics, apart from every release. Only this user reads them.
+StateDirectory=vanahalv-analytics
+StateDirectoryMode=0700
+UMask=0077
+
+# It needs its own files, its folder of events and calls from this host, and gets nothing else.
+MemoryMax=512M
+CapabilityBoundingSet=
+IPAddressAllow=localhost
+IPAddressDeny=any
+LockPersonality=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
