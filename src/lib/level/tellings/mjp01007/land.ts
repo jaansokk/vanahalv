@@ -6,7 +6,7 @@
 import type { Air, LandscapeDef, Scene, ShapeDef } from "@vanahalv/level";
 import { ASH, FENCE, RICH_DOOR, SEAM, STEP } from "./way";
 
-const [POOR_YARD, LANE, RICH_YARD, HOLLOW] = ["poor-yard", "lane", "rich-yard", "before-the-house"] as const;
+const [POOR_YARD, LANE, RICH_YARD, HOLLOW, BEHIND] = ["poor-yard", "lane", "rich-yard", "before-the-house", "behind-his-door"] as const;
 
 /** The cold air outdoors: low, thin mist, since what she makes for is far off. */
 const AIR: { fog: Air; mist: Air; pale: Air } = { fog: { evening: 1, night: 0.7 }, mist: { evening: 0.7, night: 0.42 }, pale: { evening: 0.3, night: 0.5 } };
@@ -70,6 +70,7 @@ export const landScene: Scene = {
       [LANE]: { ...AIR, backdrop: "snowy-fields", open: true, light: 3.2 },
       [RICH_YARD]: { ...AIR, light: 3.2 },
       [HOLLOW]: { ...AIR, backdrop: "snowy-fields", light: 3.2 },
+      [BEHIND]: { ...AIR, backdrop: "snowy-fields", light: 3.2 },
     },
   },
 };

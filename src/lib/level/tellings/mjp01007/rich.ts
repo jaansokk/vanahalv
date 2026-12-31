@@ -2,28 +2,37 @@
 // again. In the end he stands before it himself with his arms full, and only Elli can lift the latch.
 // The light from the door comes just as far as the chopping block both times.
 
-import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type Scene, type ShapeDef } from "@vanahalv/level";
+import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
-import { doorStands, richHousePlan, windowsAre } from "./houses";
+import { doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
+import { AT_HIS_DOOR } from "../../../figures/houseMoves";
 import { LATCH_AT } from "../../../made/things/richHouse";
 import { ASH, BLOCK, near, RICH, RICH_DOOR, SEAM } from "./way";
+import { BY_THE_RAIL } from "./yard";
 
 const PLACE = "rich-yard";
 const EDGE = { west: -47, east: SEAM.richYard, north: -19, south: 8 } as const;
-/** The hollow between the lane and the house's warm end: only looked at. */
+/** The hollow between the lane and the house's warm end: only looked at, and so is the porch from there. */
 const HOLLOW = "before-the-house";
+/** The dark rooms behind his door, looked at through it from before the porch: a place only for the camera, which stands as far off as their depth. */
+const BEHIND = "behind-his-door";
 const HALL = "rich-hall";
 const D = RICH_DOOR;
 /** Before the door: whoever asks, with room for Elli beside him, and the master of the house just inside, clear of the door as it swings in to his left. */
 const ASKS = { x: D.x - 0.65, z: D.z + 0.8, y: D.floor } as const;
-const INSIDE = { x: D.x - 0.3, z: D.z - 1.1, y: D.floor } as const;
+const INSIDE = { x: D.x + AT_HIS_DOOR.x, z: D.z + AT_HIS_DOOR.z, y: D.floor } as const;
 /** Down the path a little way, where he stops and sees the fire. */
 const TURNED_AWAY = { x: D.x - 1.6, z: D.z + 4.6 } as const;
 /** Where the rich brother waits for her before his own door, clear of the latch, and where he tips out his shirt inside. */
 export const BEFORE_HIS_DOOR = { x: D.x + 0.38, z: D.z + 0.8, y: D.floor } as const;
-const TIPS_IT = { x: D.x - 0.42, z: D.z - 1.25, y: D.floor } as const;
-const FALLS_AT = { x: D.x + 0.12, z: D.z - 1.25, y: D.floor } as const;
+const TIPS_IT = { x: D.x - 0.62, z: D.z - 1.25, y: D.floor } as const;
+const FALLS_AT = { x: D.x - 0.1, z: D.z - 1.25, y: D.floor } as const;
 export const LATCH = { x: D.x + LATCH_AT[0], z: D.z + LATCH_AT[2], y: D.floor + LATCH_AT[1] } as const;
+/** Where he tries it with his elbow, square to the door, and where she stands to lift it, to the left of it, so that her hand is seen past her. */
+const HIS_ELBOW = { x: D.x - 0.02, z: D.z + 0.5, y: D.floor } as const;
+/** Where she stands to knock: to the right of the middle, with room beside her for whoever asks. */
+const KNOCKS_AT = { x: D.x + 0.45, z: D.z + 0.5, y: D.floor } as const;
+export const HER_HAND = { x: D.x - 0.68, z: D.z + 0.42, y: D.floor } as const;
 
 // Its rooms aren't entered. The west one with all that hangs in it stays dark and shut.
 const SNOW = { snow: { lies: "thick" } } as const;
@@ -39,38 +48,67 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 const FROM_THE_LANE: AwayDef = { location: "lane", at: { x: ASH.x - 1.4, z: 0, y: 1.6 }, distance: 0.8 };
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
 const HIS_FRONT: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.4, z: -10, y: 1.7 }, distance: 0.8 };
-const HIS_PORCH: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.05, z: -10, y: 1.5 }, distance: 0.45 };
+const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -16.5, y: 1.5 }, distance: 0.98 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
+/** Straight at whoever looks on from there. */
+const OUT_TO_US = { x: D.x + 1.2, z: D.z + 5 } as const;
+/** He stands at the rail, with it down before him. */
+const AT_THE_RAIL: AwayDef = { location: "poor-yard", at: { ...BY_THE_RAIL, y: 1 }, distance: 0.6 };
+/** The whole porch is his as he comes and goes. */
+const THE_PORCH = { x: [D.x - 1.2, D.x + 1.2], z: [D.z, D.z + 1.7] } as const;
+/** A knock that nobody answers: snow comes off the lintel, seen from before the house, since the porch hides it from above. */
+const KNOCKS = { shaken: "nobody-opens", "shaken-again": "nobody-opens-again" } as const;
+const HE_IS_THERE = { shaken: "he-stands-at-the-rail", "shaken-again": "he-stands-there-still" } as const;
 const moments: MomentDef[] = [
   {
     // He opens, and the light falls out to the block. One holds out his hands, and the other puts his bread behind him.
     id: "refusal",
     beats: [
-      { seconds: 0.6, waits: 4, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, D.x + 0.2], z: [D.z, D.z + 2.4] } } },
-      { seconds: 0.6, objects: doorStands("latch-up"), face: { poor: AT_THE_DOOR }, away: HIS_FRONT },
-      { seconds: 1, enter: { rich: INSIDE }, objects: doorStands("open"), does: { rich: "hide-bread" }, face: { poor: INSIDE, rich: ASKS } },
-      { seconds: 4.8, quote: "to-his-brother", does: { poor: "ask-fire" }, face: { poor: INSIDE, rich: ASKS } },
-      { seconds: 3.2, quote: "i-wont", does: { rich: "hide-bread", poor: "ask-fire" }, face: { poor: INSIDE, rich: ASKS } },
-      { seconds: 1.4, objects: doorStands("shut"), vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
+      // She makes room first, or the two would stand in each other's way on the steps.
+      { seconds: 0.3, waits: 1.3, objects: doorIs("shaken"), elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, D.x + 0.2], z: [D.z, D.z + 2.4] } } },
+      { seconds: 0.3, waits: 2.7, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR } },
+      // He is behind it before it moves, and has it in his hand until it is shut again.
+      { seconds: 0.4, objects: doorStands("latch-up"), enter: { rich: INSIDE }, face: { poor: AT_THE_DOOR, rich: ASKS }, away: HIS_PORCH },
+      { seconds: 0.8, objects: doorIs("held"), does: { rich: "open-latch" }, face: { poor: AT_THE_DOOR, rich: ASKS } },
+      { seconds: 1.5, objects: doorLightIs("open"), does: { rich: "open-latch" }, face: { poor: INSIDE, rich: ASKS } },
+      { seconds: 4.8, quote: "to-his-brother", does: { poor: "ask-fire", rich: "hide-bread" }, face: { poor: INSIDE, rich: ASKS } },
+      { seconds: 2.4, quote: "i-wont", does: { rich: "hide-bread", poor: "ask-fire" }, face: { poor: INSIDE, rich: ASKS } },
+      { seconds: 1.1, objects: doorIs("slammed"), does: { rich: "pull-shut" }, face: { poor: INSIDE, rich: ASKS }, elli: { leaves: { x: [D.x - 0.9, D.x + 0.9], z: [D.z + 0.8, D.z + 2.4] } } },
+      // As it comes to, he turns and goes.
+      { seconds: 1.1, objects: doorLightIs("shut"), does: { rich: "pull-shut" }, face: { rich: ASKS }, walk: { poor: TURNED_AWAY } },
+      { seconds: 0.8, vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
       // Far down the lane a second light has come up.
-      { seconds: 2.6, away: FROM_THE_LANE, objects: { "ash-fire": { state: "burning" } } },
+      { seconds: 2.4, away: FROM_THE_LANE, objects: { "ash-fire": { state: "burning" } } },
     ],
   },
-  { id: "knock-again", beats: [{ seconds: 1.2, objects: doorStands("shaken"), elli: { face: AT_THE_DOOR } }] },
-  { id: "elbow", beats: [{ seconds: 1, away: HIS_PORCH, elli: { face: LATCH } }, { seconds: 3.6, does: { rich: "elbow-latch" }, face: { rich: LATCH }, elli: { face: LATCH } }] },
+  ...(["shaken", "shaken-again"] as const).flatMap((state): MomentDef[] => [
+    { id: KNOCKS[state], beats: [{ seconds: 2.4, objects: doorIs(state), elli: { face: AT_THE_DOOR }, away: HIS_PORCH }] },
+    { id: HE_IS_THERE[state], beats: [{ seconds: 1.6, objects: doorIs(state), elli: { face: AT_THE_DOOR }, away: HIS_PORCH }, { seconds: 2.6, elli: { face: AT_THE_DOOR }, away: AT_THE_RAIL }] },
+  ]),
   {
-    // In he goes sideways, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
+    id: "elbow",
+    beats: [
+      { seconds: 0.6, waits: 2, walk: { rich: HIS_ELBOW }, elli: { face: LATCH, leaves: THE_PORCH }, away: HIS_PORCH },
+      { seconds: 3.6, does: { rich: "elbow-latch" }, face: { rich: { x: HIS_ELBOW.x, z: D.z - 1 } }, elli: { face: LATCH } },
+      { seconds: 0.6, waits: 1.5, walk: { rich: BEFORE_HIS_DOOR }, elli: { face: LATCH } },
+    ],
+  },
+  {
+    // In he goes, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
     id: "his-own-fire",
     beats: [
-      // She steps aside while it is still shut, to the left, where she hides nothing of him from the front.
-      { seconds: 0.6, waits: 2, objects: doorStands("latch-up"), elli: { leaves: { x: [D.x - 0.5, D.x + 1.2], z: [D.z, D.z + 2.6] }, face: LATCH } },
-      { seconds: 1, objects: doorStands("open"), elli: { face: AT_THE_DOOR }, away: HIS_FRONT },
-      { seconds: 0.6, waits: 2, walk: { rich: { x: D.x - 0.1, z: D.z + 0.55, y: D.floor } } },
+      // Her hand is under the latch already. She lifts it, and pushes the door from her.
+      { seconds: 0.8, elli: { face: LATCH }, away: HIS_PORCH },
+      { seconds: 0.25, objects: doorStands("latch-up"), elli: { face: LATCH } },
+      { seconds: 0.9, objects: doorStands("open"), elli: { face: AT_THE_DOOR } },
+      { seconds: 0.6, waits: 2, walk: { rich: { x: D.x - 0.1, z: D.z + 0.55, y: D.floor } }, elli: { face: AT_THE_DOOR, leaves: { x: [D.x - 0.4, D.x + 1.2], z: [D.z, D.z + 2.6] } } },
       { seconds: 1.4, waits: 2, walk: { rich: TIPS_IT } },
+      // To his right, between him and the open door: they fall where they are seen, and roll away past it.
       { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT } },
-      { seconds: 1.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped", at: FALLS_AT }, "hall-coals": { state: "rolling" } } },
-      { seconds: 2, objects: { ...windowsAre("lit"), "his-shirt": { state: "spilt" } } },
-      { seconds: 4, does: { rich: "empty-palm" }, face: { rich: { x: D.x, z: D.z + 3 } } },
+      { seconds: 0.35, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped", at: FALLS_AT } } },
+      { seconds: 1.6, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "hall-coals": { state: "rolling" } } },
+      { seconds: 1.6, waits: 1, walk: { rich: { x: D.x, z: D.z - 0.95, y: D.floor } }, objects: { ...windowsAre("lit"), "his-shirt": { state: "spilt" } }, away: HIS_FRONT },
+      { seconds: 6.4, does: { rich: "empty-palm" }, face: { rich: OUT_TO_US }, away: HIS_PORCH },
     ],
   },
 ];
@@ -109,9 +147,11 @@ export const richScene: Scene = {
     { id: PLACE, name: "rich-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } },
     // Seen straight from before it, and only looked at.
     { id: HOLLOW, name: "rich-yard", kind: "exterior", view: "side", lane: -10, area: { x: [EDGE.east, -22.6], z: [EDGE.north, -3] } },
+    { id: BEHIND, name: "rich-yard", kind: "exterior", view: "side", lane: -16.5, area: { x: [D.x - 1, D.x + 1], z: [-17, -16] } },
     ...house.locations,
   ],
-  turns: [{ id: "into-the-rich-yard", from: "lane", to: PLACE, area: { x: [-36, -31.2], z: [-4, 1.5] }, begins: { x: -31.3, z: 0 }, settles: { x: -34.8, z: -3.2 } }],
+  // Far enough up into the yard that wherever she leaves it there, by the garden's fence too, it has all turned.
+  turns: [{ id: "into-the-rich-yard", from: "lane", to: PLACE, area: { x: [-36, -31.2], z: [-7, 1.5] }, begins: { x: -31.3, z: 0 }, settles: { x: -34.8, z: -3.2 } }],
   sources: house.sources,
   buildings: [...house.buildings.map((b) => ({ ...b, ...SNOW })), ...barn.buildings, ...smithy.buildings],
   shapes: [
@@ -134,12 +174,12 @@ export const richScene: Scene = {
   ],
   objects: [
     ...house.objects,
-    placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: HALL, at: FALLS_AT, state: "waiting", hiddenIn: ["waiting"], solidIn: [] }).object,
+    placeMade("coal-runners", { id: "hall-coals", name: "hall-coals", location: HALL, at: FALLS_AT, yaw: 73, state: "waiting", solidIn: [] }).object,
     placeMade("chopping-block", { id: "block", name: "block", location: PLACE, at: BLOCK, yaw: 25 }).object,
     placeMade("woodpile-snow", { id: "woodpile", name: "woodpile", location: PLACE, at: { x: BLOCK.x - 4.6, z: BLOCK.z - 1.4 }, yaw: 0 }).object,
   ],
   encounters: [
-    { id: "refused", area: { x: [EDGE.west, EDGE.east], z: [-12, -4.2] } },
+    { id: "refused", area: { x: [EDGE.west, EDGE.east], z: [-12, -7.1] } },
   ],
   interactions: [
     {
@@ -149,20 +189,33 @@ export const richScene: Scene = {
       reach: 1.6,
       // Not from the corner to the left of it: that is where whoever asks stands.
       from: { x: [D.x - 0.45, D.x + 1.3], z: [D.z, D.z + 3] },
+      stands: KNOCKS_AT,
       gesture: "knock",
       // With him beside her there is only the latch.
       offered: (ctx) => !(ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4)),
-      act: (ctx) =>
-        !ctx.solved("refused") && near(ctx, "poor", D, 9)
-          ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
-          : { stage: "knock-again" },
+      act: (ctx): Outcome => {
+        if (!ctx.solved("refused") && near(ctx, "poor", D, 5))
+          return {
+            stage: "refusal",
+            objects: { ...doorStands("slammed"), "ash-fire": { state: "burning" } },
+            companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) },
+            solve: "refused",
+            checkpoint: "in-the-rich-yard",
+          };
+        // Nobody opens. Before he has been refused, he comes up to the door by himself, and if the rail is still before him, he is seen to stand there.
+        const state = ctx.world.objects[RICH_IDS.door]!.state === "shaken" ? "shaken-again" : "shaken";
+        const [asks, comes] = [!ctx.solved("refused"), ctx.world.facts.crossed === true];
+        return { stage: (asks && !comes ? HE_IS_THERE : KNOCKS)[state], objects: doorIs(state), ...(asks && comes && { companions: { poor: waitsAt(ASKS) } }) };
+      },
     },
     {
       id: "lift-the-latch",
       target: { place: { location: PLACE, x: LATCH.x, z: LATCH.z, y: LATCH.y } },
       prompt: "latch",
-      // From anywhere on the porch before the door, past him where he stands.
+      // From anywhere on the porch before the door, past him where he stands: she goes to it by herself.
       reach: 2.1,
+      stands: HER_HAND,
+      gesture: "latch",
       from: { x: [D.x - 1, D.x + 1.2], z: [D.z, D.z + 2] },
       consequential: true,
       offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),

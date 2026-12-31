@@ -116,7 +116,7 @@ const [KIN, ANYWHERE] = [["kinsman", "kinswoman"], { x: [-47, EDGE.east], z: [-1
 /** How long nobody has been by it before it slips, in seconds. */
 const SLIPS_AFTER = 1;
 /** Where he waits on the house's side while she has gone on without him. */
-const BY_THE_RAIL = { x: FENCE + 0.95, z: 0.1 } as const;
+export const BY_THE_RAIL = { x: FENCE + 0.95, z: 0.1 } as const;
 /** Where the rich one stops who has come along with her, a few steps before it, clear of the way to it and through it. */
 export const COMES_ALONG = { x: FENCE + 3.1, z: -0.7 } as const;
 /** He is on his way out after her, and the rail still up behind them. */

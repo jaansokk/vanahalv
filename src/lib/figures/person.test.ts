@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ISO_OFFSET, SIDE_OFFSET } from "../controls";
 import { PEOPLE, findThing, layersOf, statesOf } from "../made/catalogue";
 import type { MadeFigure } from "../made/contract";
+import { edgeAt, pulledAt, PULLS, pushedAt, PUSHES } from "../made/doorSwing";
 import { placing } from "../made/moving";
 import { LIES, LOWERS, RAIL, RAISES } from "../made/railWay";
 import { SURFACES } from "../made/surfaces";
@@ -13,7 +14,7 @@ import { measured, onHead } from "./body";
 import { BONES, boneNumber, frameFor, rigFor, sourceOf, type Source } from "./frame";
 import type { HangFrom } from "./hang";
 import { BRIM_HELD, gatheredIn, takeUp } from "./held";
-import { BY_RAIL } from "./houseMoves";
+import { AT_HIS_DOOR, BY_RAIL } from "./houseMoves";
 import { Performer, poseAt } from "./performer";
 import { makePerson, type Made } from "./person";
 import { IN_HAND } from "./posture";
@@ -842,6 +843,24 @@ describe("what the two brothers do one after another", () => {
         // Its underside lies on them.
         expect(Math.hypot(up - RAIL.r - 0.02, ahead), `${u.toFixed(2)}: ${up.toFixed(3)} under it, ${ahead.toFixed(3)} short of it`).toBeLessThan(0.085);
       }
+    }
+  });
+
+  it.each([
+    ["open-latch", PULLS, pulledAt],
+    ["pull-shut", PUSHES, pushedAt],
+  ] as const)("the rich one has his right hand on the door's edge as it swings and he does %s", (does, { from, to }, way) => {
+    const s = brother("man-rich");
+    for (let u = from; u <= to; u += 0.02) {
+      // Behind it, all but shut, nobody sees him.
+      if (way(u) < 0.32) continue;
+      s.show(does, u);
+      const at = s.rig.bones.get("hand_r")!.getWorldPosition(new Vector3()).lerp(s.rig.bones.get("fingers_r")!.getWorldPosition(new Vector3()), IN_HAND[0]);
+      // He faces out of the doorway, so his left is its left side.
+      const edge = edgeAt(way(u));
+      const [dx, dz] = [AT_HIS_DOOR.x + at.x - edge.x, AT_HIS_DOOR.z + at.z - edge.z];
+      expect(Math.hypot(dx, dz), `${u.toFixed(2)}: ${dx.toFixed(3)} ${dz.toFixed(3)}`).toBeLessThan(0.08);
+      expect(at.y).toBeGreaterThan(0.95);
     }
   });
 

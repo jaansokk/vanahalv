@@ -3,10 +3,11 @@
 // given in metres from the ground where the person is, so that a level knows where to put it, and
 // said with each movement. Numbers are Claude's trial values.
 
-import { STAND, sitting, type Key, type Move } from "./moves";
+import { mirrored, STAND, sitting, type Key, type Move } from "./moves";
 import type { Hold } from "./posture";
 import { BEARS } from "./shirtMoves";
 import type { V3 } from "../made/kit";
+import { DOOR, edgeAt, HELD_OPEN, pulledAt, PULLS, pushedAt, PUSHES } from "../made/doorSwing";
 import { endAt, heldAt, LIES, LOWERED, LOWERS, RAISED, RAISES, type End, type Step as Way } from "../made/railWay";
 
 /** How long both men's legs are, which a hand's place is given in, in metres. */
@@ -182,24 +183,43 @@ const bringBread: Move = {
   keys: [0, 0.5, 1].map((t): Key => ({ t, l: { at: [0.13, -0.95, t === 0.5 ? 0.14 : 0.08], from: "level", grip: 0.3 }, r: { ...offered, at: [0.02, t === 0.5 ? -0.49 : -0.5, 0.5] } })),
 };
 
-// The rich man at his door: bread in the left hand, the right one on the latch. It is 0.95 m high, 0.5 m ahead of him and 0.1 m to his right.
+// The rich man at his door, inside, with bread in his left hand. The right one is round the door's free
+// edge for as long as it moves (../made/doorSwing.ts), and lets go only as it is all but shut.
 
-const withBread: Hold = { at: [0.02, -0.52, 0.5], from: "level", elbow: [1, -0.8, -0.4], palm: [-0.7, 0.7, 0], along: [-0.4, 0.15, 1], grip: 0.6 };
-const latch = (up: number, ahead: number, grip = 0.55): Hold => hand(0.1, up, ahead - 0.08, { elbow: [0.9, -0.5, -0.7], palm: [-0.35, -0.9, 0], along: [-0.1, 0.1, 1], grip });
+/** Where he stands to it, in the frame of its doorway, facing out. It swings in to his left. */
+export const AT_HIS_DOOR = { x: -0.34, z: -1.05 } as const;
+const withBread: Hold = { at: [0.05, -0.46, 0.5], from: "level", elbow: [1, -0.8, -0.4], palm: [-0.5, 0.85, 0], along: [-0.3, 0.15, 1], grip: 0.5 };
+/** His right hand round its edge, and his body with it, with the door so far open, in radians. */
+const onDoor = (open: number, grip = 0.7): Partial<Key> => {
+  // As it is all but shut it goes on from the push he gave it.
+  const at = edgeAt(Math.max(0.3, open), DOOR.wide - 0.03);
+  const far = Math.max(0.3, open);
+  const along: V3 = [0.75 * Math.sin(far), 0.12, 0.75 * Math.cos(far) + 0.25];
+  const long = Math.hypot(...along);
+  const [out, ahead] = [AT_HIS_DOOR.x - at.x, at.z - AT_HIS_DOOR.z];
+  const k = 1 - far / HELD_OPEN;
+  return {
+    hips: [0.03 * (1 - k), 0.965 - 0.03 * k, 0.14 * k],
+    lean: [2 + 12 * k, 14 * (1 - k), 0],
+    back: [2 + 8 * k, 20 * (1 - k) - 10 * k, 0],
+    head: [-4 - 8 * k, -26 * (1 - k) + 6 * k, 0],
+    r: hand(out + 0.02 - (0.085 * along[0]) / long, 1.08, ahead - (0.085 * along[2]) / long, { elbow: [0.5, -0.9, -0.3], palm: [-Math.cos(far), 0, Math.sin(far)], along, grip }),
+    left: { at: [0.06, 0, 0.04 + 0.24 * k], out: 10 },
+    right: { at: [0.07, 0, -0.06], out: 22 },
+  };
+};
+/** Its way in his hand, from when it begins to move to when it is still. */
+const doorMoves = ({ from, to }: { from: number; to: number }, way: (u: number) => number): Key[] =>
+  Array.from({ length: 11 }, (_, i): Key => {
+    const t = from + ((to - from) * i) / 10;
+    return { t, ease: "none", ...onDoor(way(t)) };
+  });
 const openLatch: Move = {
-  label: "Lift the latch and open",
+  label: "Pull the door open",
   loops: false,
-  seconds: 2.4,
+  seconds: PULLS.seconds,
   tool: "bread-left",
-  keys: [
-    { t: 0, ...FEET, l: withBread },
-    { t: 0.28, ...STEP, hips: [0, 0.95, 0], lean: [10, 0, 4], back: [10, 0, 2], head: [12, 0, -4], r: latch(0.93, 0.5, 0.3) },
-    { t: 0.36, r: latch(0.94, 0.5, 0.7) },
-    { t: 0.48, back: [8, 0, 2], r: latch(1.01, 0.5, 0.7) },
-    // The door goes away from him, and he after it.
-    { t: 0.85, hips: [0, 0.95, 0.12], lean: [10, 0, 12], back: [6, 0, 6], head: [-8, 0, -14], r: latch(1.0, 0.78, 0.6), left: { at: [0.06, 0, 0.32], out: 10 } },
-    { t: 1, head: [-6, 0, -16] },
-  ],
+  keys: [{ t: 0, ...FEET, l: withBread }, { t: PULLS.from - 0.06, ...onDoor(0) }, ...doorMoves(PULLS, pulledAt), { t: 1 }],
 };
 const behind: Hold = { at: [-0.22, -0.66, -0.36], from: "level", elbow: [1, 0.1, -0.7], palm: [-0.2, 0, -1], along: [-1, 0.15, -0.1], grip: 0.6 };
 const beside: Hold = { at: [0.34, -0.72, -0.06], from: "level", elbow: [0.9, -0.1, -0.7], palm: [-0.7, 0, -0.7], along: [-0.4, -0.7, 0.4], grip: 0.6 };
@@ -209,42 +229,39 @@ const hideBread: Move = {
   seconds: 2.4,
   tool: "bread-left",
   keys: [
-    { t: 0, ...FEET, l: withBread, head: [10, 0, 6] },
-    { t: 0.24, head: [-4, 0, 0] },
-    { t: 0.44, back: [0, 0, 2], head: [-4, 0, 0] },
-    { t: 0.62, back: [-2, 0, 8], head: [-3, 0, -6], l: beside },
-    { t: 0.82, back: [-4, 0, 6], head: [-4, 0, -5], l: behind },
-    { t: 1, lean: [-2, 0, 0], back: [-4, 0, 3], head: [-6, 0, -3], l: behind },
+    { t: 0, ...onDoor(HELD_OPEN), l: withBread },
+    // He looks at whoever asks, and down at what he has in his hand.
+    { t: 0.18, head: [16, 6, 0] },
+    { t: 0.32, head: [-4, -26, 0] },
+    { t: 0.62, back: [0, 28, 0], l: beside },
+    { t: 0.84, l: behind },
+    { t: 1, l: behind },
   ],
 };
 const pullShut: Move = {
-  label: "Pull the door shut",
+  label: "Push the door shut",
   loops: false,
-  seconds: 1.8,
+  seconds: PUSHES.seconds,
   tool: "bread-left",
-  keys: [
-    { t: 0, ...FEET, lean: [-2, 0, 0], back: [-4, 0, 3], head: [-6, 0, -3], l: behind },
-    { t: 0.3, hips: [0, 0.94, 0.12], lean: [12, 0, 14], back: [8, 0, 8], head: [-6, 0, -18], r: latch(1.0, 0.78, 0.7), l: behind, left: { at: [0.06, 0, 0.32], out: 10 }, right: { at: [0.07, 0, -0.1], out: 22 } },
-    { t: 0.5, hips: [0, 0.95, -0.02], lean: [2, 0, 4], back: [4, 0, 4], left: { at: [0.06, 0.05, 0.12], out: 10 }, r: latch(1.0, 0.58, 0.7) },
-    { t: 0.72, ease: "in", hips: [0, 0.965, -0.08], lean: [-4, 0, 0], back: [2, 0, 0], head: [2, 0, -4], left: { at: [0.06, 0, 0], out: 10 }, r: latch(0.97, 0.42, 0.7) },
-    { t: 1, back: [4, 0, 0], head: [8, 0, -2] },
-  ],
+  keys: [{ t: 0, ...onDoor(HELD_OPEN), back: [0, 28, 0], l: behind }, { t: PUSHES.from - 0.04, head: [-2, -20, 0] }, ...doorMoves(PUSHES, pushedAt), { t: 1 }],
 };
-/** With his fold full he lifts an elbow to the latch. The coals roll away from it, to his left, and he gives up. */
+/** With his fold full he lifts his left elbow to the latch, a hand's breadth to the left of him. The coals roll away from it, to his right, and he gives up. */
 const elbowLatch: Move = {
   label: "Try the latch with an elbow",
   loops: false,
   seconds: 3.6,
-  keys: [
-    { ...BEARS, t: 0 },
-    { t: 0.12, head: [8, 0, -22] },
-    { t: 0.36, hips: [0.02, 0.96, 0.02], lean: [2, 8, 16], back: [2, 8, 8], head: [10, 0, -26], l: { ...BEARS.both!, at: [0.12, -0.72, 0.42] }, r: { ...BEARS.both!, at: [0.1, -0.4, 0.4], elbow: [1, 0.35, 0] } },
-    { t: 0.46, lean: [2, 10, 18], back: [2, 10, 8], r: { ...BEARS.both!, at: [0.1, -0.34, 0.4], elbow: [1, 0.55, 0.1] }, l: { ...BEARS.both!, at: [0.13, -0.76, 0.42] } },
-    { t: 0.56, ease: "out", hips: [0, 0.98, 0], lean: [-2, 0, 4], back: [-2, 0, 0], head: [22, 0, 14], l: { ...BEARS.both!, at: [0.08, -0.54, 0.43] }, r: { ...BEARS.both!, at: [0.08, -0.62, 0.43] } },
-    { t: 0.72, ...BEARS, head: [20, 0, 6] },
-    { t: 0.88, head: [0, 0, -12] },
-    { t: 1, head: [4, 0, -6] },
-  ],
+  keys: (
+    [
+      { ...BEARS, t: 0 },
+      { t: 0.12, head: [8, 0, -22] },
+      { t: 0.36, hips: [0.02, 0.96, 0.02], lean: [2, 8, 16], back: [2, 8, 8], head: [10, 0, -26], l: { ...BEARS.both!, at: [0.12, -0.72, 0.42] }, r: { ...BEARS.both!, at: [0.1, -0.4, 0.4], elbow: [1, 0.35, 0] } },
+      { t: 0.46, lean: [2, 10, 18], back: [2, 10, 8], r: { ...BEARS.both!, at: [0.1, -0.34, 0.4], elbow: [1, 0.55, 0.1] }, l: { ...BEARS.both!, at: [0.13, -0.76, 0.42] } },
+      { t: 0.56, ease: "out", hips: [0, 0.98, 0], lean: [-2, 0, 4], back: [-2, 0, 0], head: [22, 0, 14], l: { ...BEARS.both!, at: [0.08, -0.54, 0.43] }, r: { ...BEARS.both!, at: [0.08, -0.62, 0.43] } },
+      { t: 0.72, ...BEARS, head: [20, 0, 6] },
+      { t: 0.88, head: [0, 0, -12] },
+      { t: 1, head: [4, 0, -6] },
+    ] satisfies Key[]
+  ).map(mirrored),
 };
 
 // What they ask and show each other.
@@ -349,7 +366,7 @@ const tryFold: Move = {
 const emptyPalm: Move = {
   label: "Turn the shirt out over a palm",
   loops: false,
-  seconds: 3.2,
+  seconds: 3.6,
   keys: [
     { ...BEARS, t: 0 },
     { t: 0.24, l: corner(0.1, -0.74, 0.42), head: [22, 0, 0], gathered: { l: 0, r: 1 } },
@@ -357,8 +374,10 @@ const emptyPalm: Move = {
     { t: 0.52, r: { ...corner(-0.16, -0.42, 0.68), palm: [-0.7, -0.7, 0] } },
     { t: 0.58, r: { ...corner(-0.16, -0.5, 0.66), palm: [-0.7, -0.7, 0] } },
     { t: 0.64, r: { ...corner(-0.16, -0.42, 0.68), palm: [-0.7, -0.7, 0] } },
-    { t: 0.74, r: { ...corner(-0.16, -0.48, 0.66), palm: [-0.7, -0.7, 0] } },
-    { t: 1, head: [26, 0, 6] },
+    { t: 0.72, r: { ...corner(-0.16, -0.48, 0.66), palm: [-0.7, -0.7, 0] } },
+    // Nothing in it: he holds it up and out before him, open, and looks at it.
+    { t: 0.9, l: hand(0.24, 1.16, 0.42, { elbow: [0.8, -1, -0.2], palm: [0, 0.35, 0.94], along: [0.5, 0.8, -0.3], grip: 0.05 }), head: [10, 18, 6] },
+    { t: 1, head: [14, 16, 8] },
   ],
 };
 
