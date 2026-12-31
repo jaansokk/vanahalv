@@ -50,6 +50,24 @@ describe("the rail", () => {
     expect(offered(level, through, HOUSE)).toBe("lift-the-rail");
   });
 
+  it("is lifted from the stump once his shirt is full, however he got out, and never by the two of them", () => {
+    const gift = at("the-gift");
+    // As if he had come past it while it was low.
+    const slipped: LevelState = { ...gift, world: { ...gift.world, facts: { ...gift.world.facts, crossed: null, crossing: null }, solved: gift.world.solved.filter((id) => id !== "rail-up") } };
+    const waits = comes(level, slipped, HOUSE).state;
+    expect(offered(level, waits, HOUSE)).toBe("lift-the-rail");
+    expect(offered(level, waits, LANE)).toBe("try-the-rail");
+    const through = comes(level, does(level, waits, "lift-the-rail", HOUSE), HOUSE, { stays: 2 }).state;
+    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.doing]).toEqual([true, "following"]);
+  });
+
+  it("lets him through where she has propped it before he came to it", () => {
+    const early = does(level, { ...home, world: { ...home.world, solved: home.world.solved.filter((id) => id !== "gift") } }, "lift-the-rail", HOUSE);
+    expect(rail(early)).toBe("high");
+    const later: LevelState = { ...early, world: { ...early.world, solved: [...early.world.solved, "gift"] } };
+    expect(place(comes(level, later, HOUSE).state, "poor")).toMatchObject(THROUGH.house);
+  });
+
   it("is up when she comes back after leaving, and he on his way through", () => {
     const [him, other] = [resumed(level, does(level, home, "lift-the-rail", HOUSE)), resumed(level, does(level, at("the-choice"), "lift-the-rail-for-him", HOUSE))];
     expect([rail(him), rail(other)]).toEqual(["high", "high"]);

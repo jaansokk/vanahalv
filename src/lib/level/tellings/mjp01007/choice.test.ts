@@ -5,7 +5,8 @@ import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { comes, does, goes, offered, resumed } from "../../playTesting";
 import { STANDS, through } from "./through";
-import { FENCE, FIRE, RICH_DOOR } from "./way";
+import { BEFORE_THEM, FENCE, FIRE, HE_WAITS, RICH_DOOR } from "./way";
+import { COMES_ALONG } from "./yard";
 
 const steps = through(level);
 const at = (name: string): LevelState => steps.find((s) => s.name === name)!.state;
@@ -25,6 +26,29 @@ describe("the choice", () => {
     const wandered = goes(level, choice, { location: "poor-yard", x: FENCE, z: 1.48 }, { location: "poor-yard", x: FENCE - 2, z: 0 }, { location: "lane", x: FIRE.x, z: 0 }, { location: "rich-yard", x: RICH_DOOR.x, z: -8 }, HOUSE);
     expect(wandered.world.facts.chosen).toBeNull();
     expect(both(wandered)).toEqual(["pull-out-the-stool", "lift-the-rail-for-him"]);
+  });
+
+  it("has him come along as she sets off for the rail, and go back as she does, which decides nothing", () => {
+    const yard = (x: number): Place => ({ location: "poor-yard", x, z: 1 });
+    const him = (s: LevelState) => s.world.companions!.rich!.place!.x;
+    expect(him(choice)).toBe(HE_WAITS.x);
+    let s = choice;
+    for (let i = 0; i < 2; i++) {
+      s = goes(level, s, yard(-3), yard(FENCE + 4));
+      expect([him(s), s.world.facts.chosen]).toEqual([COMES_ALONG.x, null]);
+      expect(both(s)).toEqual(["pull-out-the-stool", "lift-the-rail-for-him"]);
+      s = goes(level, s, yard(-6), yard(0));
+      expect([him(s), s.world.facts.chosen]).toEqual([HE_WAITS.x, null]);
+    }
+  });
+
+  it("has him come along also if she was off by the rail before his brother had shown him", () => {
+    const shown = comes(level, at("the-choice"), HOUSE).state;
+    expect(shown.world.companions!.rich!.place).toMatchObject(COMES_ALONG);
+    // And from there he goes out under it, as from the house.
+    const up = does(level, shown, "lift-the-rail-for-him", HOUSE);
+    const out = comes(level, up, HOUSE, { stays: 2 }).state;
+    expect([out.world.solved.includes("rail-for-him"), out.world.companions!.rich!.place]).toEqual([true, expect.objectContaining(BEFORE_THEM)]);
   });
 
   it("closes the one way as she takes the other", () => {

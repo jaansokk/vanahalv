@@ -77,9 +77,9 @@ const moments: MomentDef[] = [
 
 const arrivals: ArrivalDef[] = [
   {
-    // He stands out in the yard until she comes down to him from the porch.
+    // He stands out in the yard until she comes down from the porch, and then he is with her, also where she has run on.
     id: "back-to-the-lane",
-    area: { x: [EDGE.west, EDGE.east], z: [D.z + 2.2, EDGE.south] },
+    area: { x: [EDGE.west, 8], z: [D.z + 2.2, EDGE.south] },
     active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", TURNED_AWAY, 2),
     act: () => ({ companions: { poor: FOLLOWS } }),
   },

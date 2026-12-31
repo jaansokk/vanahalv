@@ -47,13 +47,15 @@ const SLIPS: Outcome["objects"] = { rail: { state: "slipped" } };
 
 /** Whether the rail may be lifted for the rich brother: until she has pulled out his stool. */
 const forHim = (ctx: LevelContext) => ctx.solved("confided") && !ctx.solved("rail-for-him") && f(ctx).chosen !== "the-stool";
-/** Who has to get through now, and which way: out to his brother's, or home with his shirt full, or, later on, out to the travellers. */
+/** Who has to get through now, and which way: home with his shirt full, whatever came before, out to his brother's, or, later on, the other one out to the travellers. */
 const goes = (ctx: LevelContext): { who: Who; to: "lane" | "house"; full: boolean } | null => {
-  if (!f(ctx).crossed) return { who: "poor", to: "lane", full: false };
   if (ctx.solved("gift") && !ctx.solved("rail-home")) return { who: "poor", to: "house", full: true };
+  if (!ctx.solved("gift") && !f(ctx).crossed) return { who: "poor", to: "lane", full: false };
   if (forHim(ctx)) return { who: "rich", to: "lane", full: false };
   return null;
 };
+/** While he makes up his mind he hasn't set off yet, though it might be for him. */
+const undecided = (ctx: LevelContext) => goes(ctx)?.who === "rich" && f(ctx).chosen !== "the-rail";
 
 // All of it runs along z, with the rail's forks and the fence's open end towards the gap.
 const made = (thing: string, id: string, at: { x: number; z: number }, yaw = 0, state?: string) => placeMade(thing, { id, name: id.replace(/-\d+$/, ""), location: PLACE, at, yaw, ...(state === undefined ? {} : { state }) }).object;
@@ -106,7 +108,7 @@ const propped = (ctx: LevelContext): Outcome => {
   };
 };
 /** His hands are free, and he hasn't been through yet. */
-const together = (ctx: LevelContext) => goes(ctx)?.full === false && goes(ctx)?.who === "poor";
+const together = (ctx: LevelContext) => goes(ctx)?.full === false && goes(ctx)?.who === "poor" && !ctx.solved("rail-up");
 /** From anywhere on the house's side by the forks or the stump, whichever way she faces: she goes up to it, and up onto it. */
 const fromTheStump = { reach: 2.6, from: INSIDE, gesture: "hoist", onto: { area: { x: [STUMP.x - 0.21, STUMP.x + 0.21], z: [STUMP.z - 0.21, STUMP.z + 0.21] }, y: STUMP.high } } as const;
 
@@ -115,6 +117,8 @@ const [KIN, ANYWHERE] = [["kinsman", "kinswoman"], { x: [-47, EDGE.east], z: [-1
 const SLIPS_AFTER = 1;
 /** Where he waits on the house's side while she has gone on without him. */
 const BY_THE_RAIL = { x: FENCE + 0.95, z: 0.1 } as const;
+/** Where the rich one stops who has come along with her, a few steps before it, clear of the way to it and through it. */
+export const COMES_ALONG = { x: FENCE + 3.1, z: -0.7 } as const;
 /** He is on his way out after her, and the rail still up behind them. */
 const goesOut = (ctx: LevelContext) => f(ctx).crossing === true && !f(ctx).crossed;
 const crossed: Outcome = { objects: { rail: { state: "low-marked" } }, companions: { poor: FOLLOWS }, facts: { crossed: true }, checkpoint: "beyond-the-rail" };
@@ -135,7 +139,7 @@ const arrivals: ArrivalDef[] = [
   },
   // With her further off he does it all the same, and she isn't held for it.
   { id: "he-lets-it-down-alone", area: { x: [BEYOND.x[0], FENCE - NEAR_BY], z: BEYOND.z }, active: (ctx) => goesOut(ctx) && near(ctx, "poor", LOWERS.lane, 0.25), act: () => ({ ...letsDown("poor", LOWERS.lane), facts: { crossing: "lowers" } }) },
-  { id: "he-has-let-it-down", area: BEYOND, after: LOWERING.seconds, active: (ctx) => f(ctx).crossing === "lowers" && !f(ctx).crossed, act: () => crossed },
+  { id: "he-has-let-it-down", area: ANYWHERE, after: LOWERING.seconds, active: (ctx) => f(ctx).crossing === "lowers" && !f(ctx).crossed, act: () => crossed },
   // Out past it by herself: he can't come under it, and waits by it until she is back or helps him from there.
   { id: "she-goes-ahead", area: { ...BEYOND, x: [BEYOND.x[0], FENCE + 0.1] }, again: true, active: (ctx) => ctx.solved("door-open") && !ctx.solved("rail-up") && f(ctx).ahead !== true, act: () => ({ companions: { poor: waitsAt(BY_THE_RAIL) }, facts: { ahead: true } }) },
   { id: "she-comes-back", area: { x: [FENCE + 0.7, EDGE.east], z: [EDGE.north, EDGE.south] }, again: true, active: (ctx) => f(ctx).ahead === true && !ctx.solved("rail-up"), act: () => ({ companions: { poor: FOLLOWS }, facts: { ahead: false } }) },
@@ -146,10 +150,12 @@ const arrivals: ArrivalDef[] = [
     active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && isLow(ctx) && near(ctx, "poor", BEFORE_THE_RAIL, 1.2),
     act: () => ({ stage: "coals-roll" }),
   },
+  // She has propped it already, before he came to it.
+  { id: "it-is-up-for-him", area: ANYWHERE, active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && !isLow(ctx) && ctx.world.companions?.poor?.place?.x === BEFORE_THE_RAIL.x, act: () => ({ companions: { poor: waitsAt(THROUGH.house) } }) },
   // Once he is through, and nobody is by it, it rocks in its notch and falls.
   {
     id: "home-through-the-rail",
-    area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
+    area: ANYWHERE,
     after: SLIPS_AFTER,
     active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && !isLow(ctx) && (ctx.companion("poor")?.x ?? -99) > FENCE + 1.1 && clear(ctx),
     act: () => ({ objects: SLIPS, companions: { poor: FOLLOWS }, solve: "rail-home", checkpoint: "in-the-yard" }),
@@ -157,13 +163,16 @@ const arrivals: ArrivalDef[] = [
   // Out again, with the other one.
   {
     id: "out-through-the-rail",
-    area: { x: [EDGE.west - 14, EDGE.east], z: [EDGE.north, EDGE.south] },
+    area: ANYWHERE,
     after: SLIPS_AFTER,
     active: (ctx) => ctx.solved("confided") && !ctx.solved("rail-for-him") && f(ctx).chosen === "the-rail" && (ctx.companion("rich")?.x ?? 0) < FENCE - 1.1 && clear(ctx),
     act: () => ({ objects: SLIPS, companions: { rich: waitsAt(BEFORE_THEM) }, solve: "rail-for-him", checkpoint: "in-the-yard" }),
   },
   // Nobody has to get through any more, or yet, and she has propped it for the fun of it.
-  { id: "it-slips", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] }, again: true, after: 6, active: (ctx) => !isLow(ctx) && goes(ctx) === null && !guestsCome(ctx) && clear(ctx), act: () => ({ objects: SLIPS }) },
+  { id: "it-slips", area: ANYWHERE, again: true, after: 6, active: (ctx) => !isLow(ctx) && (goes(ctx) === null || undecided(ctx)) && !guestsCome(ctx) && clear(ctx), act: () => ({ objects: SLIPS }) },
+  // While the choice is open he comes along as she sets off for the lane, and goes back as she does. It decides nothing.
+  { id: "he-comes-along", area: { x: [ANYWHERE.x[0], FENCE + 5], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along !== true, act: () => ({ companions: { rich: waitsAt(COMES_ALONG) }, facts: { along: true } }) },
+  { id: "he-goes-back", area: { x: [FENCE + 7.5, EDGE.east], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along === true, act: () => ({ companions: { rich: waitsAt(HE_WAITS, { does: "try-fold" }) }, facts: { along: false } }) },
   // His kin are through, and he comes in under it after them, turns and lets it down.
   { id: "he-comes-in-after-them", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ ...letsDown("rich", LOWERS.house), facts: { "he-is-in": "lowers" } }) },
   { id: "he-is-in", area: ANYWHERE, after: LOWERING.seconds, active: (ctx) => f(ctx)["he-is-in"] === "lowers", act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
@@ -192,7 +201,7 @@ export const yardScene: Scene = {
     fence: ["the fence", "aed"],
     "apple-tree": ["the apple tree", "õunapuu"],
   },
-  facts: { out: null, ahead: null, crossing: null, crossed: null, chosen: null },
+  facts: { out: null, ahead: null, along: null, crossing: null, crossed: null, chosen: null },
   locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } }],
   turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-18, -14.5], z: [-2.5, 2.5] }, begins: { x: -14.6, z: 0 }, settles: { x: -17.8, z: 0 } }],
   shapes: [
