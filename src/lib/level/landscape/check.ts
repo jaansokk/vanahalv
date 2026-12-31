@@ -56,6 +56,7 @@ export function checkLandscape(landscape: unknown, shapes: ReadonlyMap<string, S
   const claim = (id: unknown, at: string, role: string): ShapeDef | null => {
     const s = typeof id === "string" ? shapes.get(id) : undefined;
     if (!s) return add("unknown-reference", `${path}.${at}`, `There is no shape ${JSON.stringify(id)}.`), null;
+    if (s.ice) return bad(at, `"${s.id}" is ice, which is drawn as that.`), null;
     const before = used.get(s.id);
     if (before) return bad(at, `"${s.id}" is ${before} already, and is drawn one way only.`), null;
     used.set(s.id, role);

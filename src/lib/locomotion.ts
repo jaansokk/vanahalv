@@ -93,9 +93,10 @@ export function playbackRate(clip: ClipName, speed: number, clipSpeed: number | 
 /**
  * The movements Elli has no clip for, and the clip each borrows while a stand-in pose is laid over
  * it: arms raised to hang and climb, a body tipped forward to swim and dive, a crouch over one foot
- * before the other to slide (./slidePose.ts).
+ * before the other to slide (./slidePose.ts), or both feet on the ice and her arms out to glide
+ * (./icePose.ts).
  */
-export type StandIn = "hang" | "climb" | "swim" | "dive" | "slide";
+export type StandIn = "hang" | "climb" | "swim" | "dive" | "slide" | "glide";
 
 export const STAND_IN_CLIP: Record<StandIn, ClipName> = {
   hang: CLIPS.jumpLoop,
@@ -103,6 +104,7 @@ export const STAND_IN_CLIP: Record<StandIn, ClipName> = {
   swim: CLIPS.walk,
   dive: CLIPS.walk,
   slide: CLIPS.idle,
+  glide: CLIPS.idle,
 };
 
 /**

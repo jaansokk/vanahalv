@@ -442,6 +442,39 @@ describe("traversal terrain and paces", () => {
     expect(problem(v, "bad-terrain")?.message).toBe("Water isn't solid: leave solid out, and put solid ground under it.");
   });
 
+  describe("ice", () => {
+    const puddle = { id: "frozen-puddle", at: [2, -0.04, 2], size: [3, 0.08, 2] };
+    const terrain = (...extra: Record<string, unknown>[]) => validateLevel(shapes(...extra)).problems.map((p) => [p.code, p.path]);
+
+    it("passes as a thin sheet level with the ground, or a little over it", () => {
+      expect(terrain({ ...puddle, ice: true })).toEqual([]);
+      expect(terrain({ ...puddle, at: [2, -0.02, 2], ice: { leaf: { x: 2.4, z: 2.2 } } })).toEqual([]);
+    });
+
+    it("is refused where nobody would walk on it, or would trip over it", () => {
+      expect(terrain({ ...puddle, at: [2, -0.06, 2], ice: true })).toEqual([["bad-terrain", "shapes[1].ice"]]);
+      expect(terrain({ ...puddle, at: [2, 0.02, 2], ice: true })).toEqual([["bad-terrain", "shapes[1].ice"]]);
+      expect(terrain({ ...puddle, size: [3, 0.08, 0.4], ice: true })).toEqual([["bad-terrain", "shapes[1].ice"]]);
+    });
+
+    it("is refused as anything but a level solid sheet", () => {
+      for (const other of [{ solid: false }, { slope: { down: "+x", degrees: 10 } }, { grip: "ledge" }, { size: [3, 0.5, 2], at: [2, -0.25, 2] }]) {
+        expect(terrain({ ...puddle, ...other, ice: true }).map(([code]) => code), JSON.stringify(other)).toContain("bad-terrain");
+      }
+      expect(terrain({ ...puddle, ice: "thin" })).toEqual([["malformed", "shapes[1].ice"]]);
+    });
+
+    it("gives back only light sources there are, and few of them", () => {
+      expect(terrain({ ...puddle, ice: { mirrors: ["no-such-lamp"] } })).toEqual([["unknown-reference", "shapes[1].ice.mirrors[0]"]]);
+      const five = ["a", "b", "c", "d", "e"];
+      expect(terrain({ ...puddle, ice: { mirrors: five } }).filter(([code]) => code === "bad-terrain")).toEqual([["bad-terrain", "shapes[1].ice.mirrors"]]);
+    });
+
+    it("has its leaf within its edge", () => {
+      expect(terrain({ ...puddle, ice: { leaf: { x: 3.45, z: 2.95 } } })).toEqual([["bad-terrain", "shapes[1].ice.leaf"]]);
+    });
+  });
+
   it("refuses badly shaped terrain, and slopes too steep to walk or slide", () => {
     const v = validateLevel(
       shapes(

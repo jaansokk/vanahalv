@@ -428,6 +428,7 @@ export function traverseFrame(f: Frame): void {
     prevents: tr.hands?.prevents(),
     laden: tr.hands?.carrying() === true,
     basket: tr.basket !== null,
+    busy: still || tr.approach !== null || busy(tr.gesture),
     lands: tr.lands?.(feet),
     blocked: tr.blocked,
   };
@@ -634,6 +635,7 @@ export function traverseFrame(f: Frame): void {
   f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
     backs: leaves?.backs,
+    short: drive.short,
     grounded: sense.grounded || taken !== null,
     jumped: drive.jumped,
     airTime: state.airTime,

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { InteractionDef, LevelModule, LevelState, LightSourceDef, LocationDef, ObjectDef, Outcome } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
-import { ROOM_LIGHT, WINDOW_LIGHT, glowShares, roomAt, roomsLit, roomsOf, shiningAt, strengthAfter } from "./roomLight";
+import { ROOM_LIGHT, WINDOW_LIGHT, allShining, glowShares, roomAt, roomsLit, roomsOf, shiningAt, strengthAfter } from "./roomLight";
 import { failAttempt, interact, startLevel } from "./state";
 import { walkLevel } from "./walkLevel";
 import { TIMES_OF_DAY } from "../timeOfDay";
@@ -176,6 +176,10 @@ describe("a room's own light", () => {
     expect(inside.map((l) => l.id)).toEqual(["b", "c", "d", "lamp-light", "out"]);
     expect(inside.filter((l) => l.room === 0)).toHaveLength(ROOM_LIGHT.most);
     expect(shiningAt(m, carried, "daytime", { x: 6, y: 0, z: 2 }).map((l) => l.id)).toEqual(["a", "b", "c", "d", "lamp-light", "out"]);
+    // What gives lights back, as ice does, still finds them all, the lamp where she carries it.
+    const all = allShining(m, carried, "daytime", { x: 3, y: 0, z: 2 });
+    expect(all.map((l) => l.id)).toEqual(["a", "b", "c", "d", "lamp-light", "out"]);
+    expect(Math.hypot(all[4]!.at[0] - 3, all[4]!.at[2] - 2)).toBeLessThan(1);
   });
 
   it("lights the cottage yard's cottage by its hearth, which glows low once banked", () => {

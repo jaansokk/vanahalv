@@ -12,6 +12,8 @@ import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
 import { reachOf } from "../../lib/figures/posture";
 import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
+import { shortSteps } from "../../lib/icePose";
+import { ICE } from "../../lib/traversal/ice";
 import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
 import type { HoldNow } from "../../lib/level/holding";
@@ -36,6 +38,8 @@ export interface PersonMotion {
   speed: number;
   /** It only walks, however fast it goes. */
   walks?: boolean;
+  /** It goes on short steps, as on ice. */
+  short?: boolean;
   /** How far it is into a leap's pose, from 0 to 1. */
   leaps?: number;
   /** How much of it shows as it fades in or out, from 0 to 1. All of it by default. */
@@ -84,6 +88,10 @@ function mutedCloth(kind: MadeFigure["kind"]): MeshStandardMaterial {
   return m;
 }
 
+/** The way a person faces in their own space, and how fast their steps shorten on ice, each second. */
+const AHEAD = new Vector3(0, 0, 1);
+const SHORTENS = 10;
+
 /** One copy of a person: its skeleton, and what moves it. */
 function standUp(person: Made) {
   const rig = rigFor(person.design.build, person.source);
@@ -112,10 +120,13 @@ function standUp(person: Made) {
   const scale = person.design.scale ?? 1;
   const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
   const reach = reachOf(rig);
-  const step = (dt: number, { holds, ...asked }: Asked & Pick<PersonMotion, "holds">, drawn: number) => {
-    // Their steps are as much smaller as they are.
-    performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
+  let stride = 1;
+  const step = (dt: number, { holds, short, ...asked }: Asked & Pick<PersonMotion, "holds" | "short">, drawn: number) => {
+    stride += ((short ? ICE.share : 1) - stride) * (1 - Math.exp(-dt * SHORTENS));
+    // Their steps are as much smaller as they are, and as much quicker on ice as they are short.
+    performer.step(dt, scale * stride === 1 ? asked : { ...asked, speed: asked.speed / scale / stride });
     pose(rig, performer.pose);
+    if (stride < 0.99 && asked.speed > 0.1) shortSteps(rig.bones, AHEAD, stride);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
     net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
     takeUp(rig, performer, person.held, held);
