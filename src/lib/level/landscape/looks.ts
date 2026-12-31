@@ -51,6 +51,9 @@ const airAt = (air: Air | undefined, time: TimeOfDay, by: number): number => (ty
 /** What pale mist and fog are tinted towards, and how much less of it the fog takes, since it covers all that is far off. */
 const PALE = { of: "#9aa6bf", fog: 0.3 } as const;
 
+/** How far off the moon is given to stand, in metres: only its direction counts. */
+const MOON_OFF = 46;
+
 /**
  * The change of light `light` at `time`, with location `id`'s mist, fog and light in it: `light` itself where
  * the location says nothing of them. `presetFor` (../../atmosphere.ts) keeps its floors, so no sky clears.
@@ -58,8 +61,10 @@ const PALE = { of: "#9aa6bf", fog: 0.3 } as const;
 export function airOf(module: LevelModule, id: Id, light: Adjustment | null, time: TimeOfDay): Adjustment | null {
   const look = module.landscape?.places?.[id];
   const [mist, fog, pale, lit] = [airAt(look?.mist, time, 1), airAt(look?.fog, time, 1), airAt(look?.pale, time, 0), look?.light ?? 1];
-  if (mist === 1 && fog === 1 && pale === 0 && lit === 1) return light;
+  const moon = time === "night" ? module.landscape?.moon : undefined;
+  if (mist === 1 && fog === 1 && pale === 0 && lit === 1 && !moon) return light;
+  const stands = moon ? { keyPosition: [moon.side * MOON_OFF, moon.up * MOON_OFF, -MOON_OFF] as const } : {};
   const scale = light?.scale ?? {};
   const tint = pale > 0 ? { tint: { ...light?.tint, mistColor: [PALE.of, pale], fogColor: [PALE.of, pale * PALE.fog] } as const } : {};
-  return { ...light, ...tint, scale: { ...scale, mistOpacity: (scale.mistOpacity ?? 1) * mist, fogDensity: (scale.fogDensity ?? 1) * fog, backdropHaze: (scale.backdropHaze ?? 1) * Math.sqrt(fog), hemiIntensity: (scale.hemiIntensity ?? 1) * lit, keyIntensity: (scale.keyIntensity ?? 1) * lit } };
+  return { ...light, ...tint, ...stands, scale: { ...scale, mistOpacity: (scale.mistOpacity ?? 1) * mist, fogDensity: (scale.fogDensity ?? 1) * fog, backdropHaze: (scale.backdropHaze ?? 1) * Math.sqrt(fog), hemiIntensity: (scale.hemiIntensity ?? 1) * lit, keyIntensity: (scale.keyIntensity ?? 1) * lit } };
 }
