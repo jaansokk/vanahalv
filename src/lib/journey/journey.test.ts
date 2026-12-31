@@ -5,7 +5,7 @@ import { quoteView } from "../level/passages";
 import { phrasesOf } from "../level/reading";
 import { levelSources } from "../level/registry";
 import type { SaveStore } from "../level/saves";
-import { campAddress, levelAddress, screenOf } from "./address";
+import { campAddress, levelAddress, screenOf, spokenAddress } from "./address";
 import { DREAM_KEY, NOTHING, beginDream, endLevel, enterLevel, leaveDream, nextOf, offeredPaths, playAgain, readKept, writeKept, type Kept } from "./dream";
 import { DREAM_EVENT, commit, dreamId, levelEnds, levelOpens } from "./follow";
 import { campRoom, layoutPromise } from "./page";
@@ -223,6 +223,13 @@ describe("the page's address", () => {
     expect(levelAddress("mjp01006", { pathname: "/", search: "?lang=et&stats&walk" })).toBe("/?level=mjp01006&dream&lang=et&stats");
     expect(campAddress({ pathname: "/p/", search: "?level=mjp01006&dream" })).toBe("/p/");
     expect(campAddress({ pathname: "/p/", search: "?level=mjp01006&dream&debug&vary=time:night" })).toBe("/p/?debug");
+  });
+
+  it("asks for the language the player has chosen since, where it asked for one", () => {
+    const at = (search: string) => ({ pathname: "/p/", search, hash: "" });
+    expect(spokenAddress("en", at("?lang=et"))).toBe("/p/?lang=en");
+    expect(spokenAddress("en", at("?level=mjp01006&dream&lang=et&stats"))).toBe("/p/?level=mjp01006&dream&lang=en&stats");
+    expect(spokenAddress("et", at("?level=mjp01006"))).toBe("/p/?level=mjp01006");
   });
 });
 

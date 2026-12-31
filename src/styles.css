@@ -1604,6 +1604,158 @@ kbd {
   border-color: var(--ember);
 }
 
+/* What a first-time player is asked (./ui/AskFirst.tsx), over the page as the menu is. */
+.ask {
+  align-items: safe center;
+  outline: none;
+}
+
+.ask-card {
+  width: min(560px, 100%);
+  font: 17px/1.45 var(--serif);
+}
+
+.ask .ask-card h2 {
+  margin: 0 0 10px;
+  font: clamp(26px, 3.4vw, 34px) / 1.2 var(--serif);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-align: left;
+  color: var(--ink);
+}
+
+.ask-card h2:focus {
+  outline: none;
+}
+
+.ask-card p {
+  margin: 0 0 12px;
+}
+
+.ask-card .ask-language {
+  margin-bottom: 18px;
+  font: 14px/1.5 var(--sans);
+  color: var(--ink-dim);
+}
+
+.ask-card ul {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 16px;
+  padding-left: 1.1em;
+}
+
+.ask-card strong {
+  font-weight: 600;
+}
+
+.ask-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.ask-link:hover {
+  color: var(--ember);
+}
+
+.ask-notice {
+  margin: 0 0 16px;
+}
+
+.ask-notice div {
+  margin-bottom: 12px;
+}
+
+.ask-notice dt {
+  font: 600 13px/1.5 var(--sans);
+}
+
+.ask-notice dd {
+  margin: 0;
+}
+
+.ask-notice .ask-id {
+  margin: 6px 0 0;
+}
+
+.ask-id code {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Two answers of one size. The no is quieter, but its words are as easy to read. */
+.ask-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.ask-answers button {
+  min-height: 48px;
+  padding: 10px 14px;
+  font: 500 15px/1.25 var(--sans);
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ask-answers .ask-yes {
+  color: #14100a;
+  background: var(--ember);
+  border-color: var(--ember);
+  text-shadow: none;
+}
+
+.ask-answers button:hover {
+  border-color: var(--ink);
+}
+
+/* On a phone held sideways. */
+@media (max-height: 480px) {
+  .ask {
+    padding-block: 12px;
+  }
+
+  .ask-card {
+    width: min(680px, 100%);
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .ask .ask-card h2 {
+    margin-bottom: 4px;
+    font-size: 22px;
+  }
+
+  .ask-card p,
+  .ask-card .ask-language,
+  .ask-card ul {
+    margin-bottom: 8px;
+  }
+
+  .ask-card ul {
+    gap: 3px;
+  }
+
+  .ask-answers {
+    margin-top: 10px;
+  }
+
+  .ask-answers button {
+    min-height: 42px;
+  }
+}
+
 @keyframes menu-in {
   from {
     opacity: 0;

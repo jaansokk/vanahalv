@@ -33,7 +33,9 @@ describe("the interface copy", () => {
 
   it("holds Estonian as a model's draft, every string unreviewed until a person lists it", () => {
     expect(INTERFACE.et.by).toBe("model");
-    expect(INTERFACE.et.reviewed).toEqual([]);
+    // So far only what a player is asked about their data.
+    const asked = Object.keys(INTERFACE.et.strings).filter((k) => k.startsWith("ask.") || k === "menu.records");
+    expect([...INTERFACE.et.reviewed].sort()).toEqual(asked.sort());
     expect(isDraft("et")).toBe(true);
     expect(isDraft("en")).toBe(false);
     expect(copyStatus("en", "menu.resume")).toBe("source");
