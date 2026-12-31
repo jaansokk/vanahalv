@@ -25,6 +25,8 @@ const OUTSIDE = { x: [EDGE.west, FENCE], z: [EDGE.north, EDGE.south] } as const;
 const FORK = { x: FENCE, z: RAIL.fork } as const;
 /** Clear of the rail as it comes down: Elli on the lane's side, and on the house's. */
 const LANE_SIDE = { x: [EDGE.west - 1, FENCE - 0.7], z: [-3, 3] } as const;
+/** Anywhere beyond the fence, as far as the rich brother's yard: she may have run on. */
+const BEYOND = { x: [-47, FENCE - 0.7], z: [-19, 9] } as const;
 /** What a grown one looks at as he has it in his hands. */
 const UNDER_IT = { x: FENCE + 0.14, z: LIFTS.house.z } as const;
 const UNDER = { x: [FENCE - 0.6, FENCE + 0.6], z: [RAIL.pin, RAIL.fork] } as const;
@@ -62,7 +64,7 @@ const moments: MomentDef[] = [
     // She heaves it over her head, and can't hold it there. He steps up and walks it into the high fork.
     id: "together",
     beats: [
-      { seconds: 1.1, waits: 4, walk: { poor: LIFTS.house }, objects: { rail: { state: "low-marked" } }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [LIFTS.house.x - 0.45, LIFTS.house.x + 0.5], z: [-0.25, 0.8] } } },
+      { seconds: 1.1, waits: 6, walk: { poor: LIFTS.house }, objects: { rail: { state: "low-marked" } }, elli: { face: { ...FORK, y: 1 }, leaves: { x: [LIFTS.house.x - 0.45, LIFTS.house.x + 0.5], z: [-0.25, 0.8] } } },
       { seconds: 0.8, does: { poor: "raise-rail" }, face: { poor: UNDER_IT }, objects: { rail: { state: "low-marked" } } },
       { seconds: 1.8, does: { poor: "raise-rail" }, face: { poor: UNDER_IT }, objects: { rail: { state: "high" } }, elli: { face: { ...FORK, y: 1.9 } } },
     ],
@@ -92,28 +94,31 @@ const arrivals: ArrivalDef[] = [
   { id: "she-is-through", area: LANE_SIDE, active: (ctx) => ctx.solved("rail-up") && !f(ctx).crossed, act: () => ({ companions: { poor: waitsAt(THROUGH.lane) }, facts: { crossing: true } }) },
   {
     id: "he-lowers-it",
-    area: LANE_SIDE,
-    active: (ctx) => f(ctx).crossing === true && near(ctx, "poor", THROUGH.lane, 0.6),
+    area: BEYOND,
+    active: (ctx) => f(ctx).crossing === true && (ctx.companion("poor")?.x ?? 0) < FENCE - 1.1,
     act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { poor: FOLLOWS }, facts: { crossed: true }, checkpoint: "beyond-the-rail" }),
   },
+  // Out past it by herself: he can't come under it, and waits with a hand on it until she is back or helps him from there.
+  { id: "she-goes-ahead", area: { ...BEYOND, x: [BEYOND.x[0], FENCE + 0.1] }, active: (ctx) => ctx.solved("door-open") && !ctx.solved("rail-up") && f(ctx).ahead !== true, act: () => ({ companions: { poor: waitsAt({ x: FENCE + 0.95, z: 0.1 }) }, facts: { ahead: true } }) },
+  { id: "she-comes-back", area: { x: [FENCE + 0.7, EDGE.east], z: [EDGE.north, EDGE.south] }, active: (ctx) => f(ctx).ahead === true && !ctx.solved("rail-up"), act: () => ({ companions: { poor: FOLLOWS }, facts: { ahead: false } }) },
   // Home: he waits before it with his shirt full.
   {
     id: "he-cant-stoop",
     area: { x: [EDGE.west, FENCE + 4], z: [-6, 6] },
-    active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && isLow(ctx) && near(ctx, "poor", BEFORE_THE_RAIL, 0.6),
+    active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && isLow(ctx) && near(ctx, "poor", BEFORE_THE_RAIL, 1.2),
     act: () => ({ stage: "coals-roll" }),
   },
   {
     id: "home-through-the-rail",
     area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
-    active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && near(ctx, "poor", THROUGH.house, 0.6) && clear(ctx),
+    active: (ctx) => ctx.solved("gift") && !ctx.solved("rail-home") && (ctx.companion("poor")?.x ?? -99) > FENCE + 1.1 && clear(ctx),
     act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { poor: FOLLOWS }, solve: "rail-home", checkpoint: "in-the-yard" }),
   },
   // Out again, with the other one.
   {
     id: "out-through-the-rail",
     area: { x: [EDGE.west - 14, EDGE.east], z: [EDGE.north, EDGE.south] },
-    active: (ctx) => ctx.solved("confided") && !ctx.solved("rail-for-him") && f(ctx).chosen === "the-rail" && near(ctx, "rich", THROUGH.lane, 0.6) && clear(ctx),
+    active: (ctx) => ctx.solved("confided") && !ctx.solved("rail-for-him") && f(ctx).chosen === "the-rail" && (ctx.companion("rich")?.x ?? 0) < FENCE - 1.1 && clear(ctx),
     act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt(BEFORE_THEM) }, solve: "rail-for-him", checkpoint: "in-the-yard" }),
   },
   // Nobody has to get through any more, or yet, and she has propped it for the fun of it: it rocks out of its notch.
@@ -123,6 +128,15 @@ function clear(ctx: LevelContext): boolean {
   const at = ctx.at;
   return !at || at.x < UNDER.x[0] || at.x > UNDER.x[1] || at.z > UNDER.z[1] + 0.05 || at.z < UNDER.z[0] - 0.05;
 }
+
+/** She heaves, and he raises it. */
+const withHim = {
+  target: { place: { location: PLACE, x: GRIP.x, z: 0.45, y: 0.95 } },
+  prompt: "lift-rail",
+  reach: 1.7,
+  gesture: "hoist",
+  act: (): Outcome => ({ stage: "together", objects: { rail: { state: "high" } }, companions: { poor: waitsAt(LIFTS.house, { does: "stand" }) }, solve: "rail-up", checkpoint: "at-the-rail" }),
+} as const;
 
 export const yardScene: Scene = {
   text: {
@@ -134,7 +148,7 @@ export const yardScene: Scene = {
     fence: ["the fence", "aed"],
     "apple-tree": ["the apple tree", "õunapuu"],
   },
-  facts: { out: null, crossing: null, crossed: null, chosen: null },
+  facts: { out: null, ahead: null, crossing: null, crossed: null, chosen: null },
   locations: [{ id: PLACE, name: "poor-yard", kind: "exterior", view: "iso", area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] } }],
   turns: [{ id: "onto-the-lane", from: PLACE, to: "lane", area: { x: [-18, -14.5], z: [-2.5, 2.5] }, begins: { x: -14.6, z: 0 }, settles: { x: -17.8, z: 0 } }],
   shapes: [
@@ -166,16 +180,9 @@ export const yardScene: Scene = {
     { id: "rail-for-him", area: AT_THE_FENCE },
   ],
   interactions: [
-    {
-      id: "lift-it-together",
-      target: { place: { location: PLACE, x: GRIP.x, z: 0.45, y: 0.95 } },
-      prompt: "lift-rail",
-      reach: 1.7,
-      from: INSIDE,
-      gesture: "hoist",
-      offered: (ctx) => isLow(ctx) && together(ctx) && ctx.solved("door-open"),
-      act: () => ({ stage: "together", objects: { rail: { state: "high" } }, companions: { poor: waitsAt(LIFTS.house, { does: "stand" }) }, solve: "rail-up", checkpoint: "at-the-rail" }),
-    },
+    // From the yard, he beside her. From the lane, once he waits there for her.
+    { id: "lift-it-together", ...withHim, from: INSIDE, offered: (ctx) => isLow(ctx) && together(ctx) && ctx.solved("door-open") },
+    { id: "lift-it-from-the-lane", ...withHim, from: OUTSIDE, offered: (ctx) => isLow(ctx) && together(ctx) && f(ctx).ahead === true },
     // From the ground on the lane's side it is too high for her, and it comes down again.
     {
       id: "try-the-rail",
@@ -184,7 +191,7 @@ export const yardScene: Scene = {
       reach: 1.5,
       from: OUTSIDE,
       gesture: "hoist",
-      offered: isLow,
+      offered: (ctx) => isLow(ctx) && !(together(ctx) && f(ctx).ahead === true),
       act: () => ({ objects: { rail: { state: "low-marked" } } }),
     },
     { id: "lift-the-rail", target: { place: { location: PLACE, ...GRIP } }, prompt: "lift-rail", reach: 1.9, from: INSIDE, ...fromTheStump, offered: (ctx) => isLow(ctx) && !together(ctx) && !forHim(ctx), act: propped },

@@ -78,7 +78,7 @@ const arrivals: ArrivalDef[] = [
     id: "he-steps-up",
     // The camera goes to them, so she may stand further off.
     area: { x: [FIRE.x - 3.4, FIRE.x + 5], z: BY_THEM.z },
-    active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", BEFORE_THEM, 0.7),
+    active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", BEFORE_THEM, 1.6),
     act: () => ({
       stage: "his-turn",
       // There he stands his ground, or he would make room for her right before the latch.

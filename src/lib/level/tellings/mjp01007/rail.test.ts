@@ -27,6 +27,17 @@ describe("the rail", () => {
     expect(offered(level, tried, LANE)).toBe("try-the-rail");
   });
 
+  it("keeps him in the yard while she runs on by herself, until she comes back or gives him a hand from there", () => {
+    const out = comes(level, at("the-door-is-open"), here([-2, 1])).state;
+    const ahead = comes(level, out, here([-14, 0.4])).state;
+    expect([ahead.world.companions!.poor!.doing, rail(ahead)]).toEqual(["waiting", "low"]);
+    expect(place(ahead, "poor")!.x).toBeGreaterThan(FENCE);
+    expect(comes(level, ahead, here([-9, 1])).state.world.companions!.poor!.doing).toBe("following");
+    expect(offered(level, ahead, LANE)).toBe("lift-it-from-the-lane");
+    const up = does(level, ahead, "lift-it-from-the-lane", LANE);
+    expect([rail(up), up.world.solved.includes("rail-up")]).toEqual(["high", true]);
+  });
+
   it("goes up from the house's side, and only then does he come through", () => {
     const propped = does(level, home, "lift-the-rail", HOUSE);
     expect(rail(propped)).toBe("high");

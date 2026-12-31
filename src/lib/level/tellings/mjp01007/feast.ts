@@ -55,7 +55,7 @@ const moments: MomentDef[] = [
     id: "confidence",
     beats: [
       // Neither stands before the other, and she before neither.
-      { seconds: 0.8, waits: 3, walk: { poor: THE_HOST }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [THE_HOST.x - 0.5, HE_WAITS.x + 1.5], z: [HE_WAITS.z - 0.6, THE_HOST.z + 1.5] } }, away: THE_TWO },
+      { seconds: 0.8, waits: 3, walk: { poor: THE_HOST, rich: HE_WAITS }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [THE_HOST.x - 0.5, HE_WAITS.x + 1.5], z: [HE_WAITS.z - 0.6, THE_HOST.z + 1.5] } }, away: THE_TWO },
       { seconds: 2.2, does: { poor: "whisper" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent } },
@@ -69,7 +69,7 @@ const moments: MomentDef[] = [
     id: "his-stool",
     beats: [
       { seconds: 0.1, waits: 2, elli: { leaves: { x: [BY_HIS_PLACE.x - 0.45, BY_HIS_PLACE.x + 0.45], z: [BY_HIS_PLACE.z - 0.45, BY_HIS_PLACE.z + 0.45] } } },
-      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [GUESTS_SEAT.x - 0.9, GUESTS_SEAT.x + 2.4], z: [GUESTS_SEAT.z - 0.4, HE_BRINGS_IT.z + 0.45] } } },
+      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [POOR_DOOR.x - 0.75, GUESTS_SEAT.x + 2.4], z: [GUESTS_SEAT.z - 0.4, POOR_DOOR.z + 0.2] } } },
       { seconds: 2, sit: { rich: GUESTS_SEAT }, walk: { poor: BY_HIS_PLACE }, away: AT_HIS_END },
       { seconds: 2.2, does: { rich: "bowl-up", poor: "tear-bread" }, face: { poor: GUESTS_SEAT }, objects: { "at-guest": { state: "none" }, "host-bread": { state: "torn" } } },
       { seconds: 1.6, waits: 3, walk: { poor: HE_BRINGS_IT } },
@@ -86,25 +86,25 @@ const arrivals: ArrivalDef[] = [
   {
     id: "he-comes-in-after-them",
     area: { x: [-16.2, 8], z: [-14, 9] },
-    active: (ctx) => ctx.solved("guests-in") && !f(ctx)["he-is-in"] && near(ctx, "rich", HE_WAITS, 0.6) && (["kinsman", "kinswoman"] as const).every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 0.8),
+    active: (ctx) => ctx.solved("guests-in") && !f(ctx)["he-is-in"] && (ctx.companion("rich")?.x ?? -99) > FENCE + 1.1 && (["kinsman", "kinswoman"] as const).every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 0.8),
     act: () => ({ objects: { rail: { state: "low-marked" } }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }),
   },
   {
     id: "the-first-goes-in",
     area: { x: [-16.2, 8], z: [-14, 9] },
-    active: (ctx) => ctx.solved("guests-in") && !ctx.solved("confided") && near(ctx, "kinsman", BY_THE_STEP.kinsman, 0.6),
+    active: (ctx) => ctx.solved("guests-in") && !ctx.solved("confided") && near(ctx, "kinsman", BY_THE_STEP.kinsman, 1.4),
     act: () => ({ companions: { kinsman: waitsAt(beforeIt(FAR!)) } }),
   },
   {
     id: "the-second-goes-in",
     area: { x: [-16.2, 8], z: [-14, 9] },
-    active: (ctx) => ctx.solved("guests-in") && !ctx.solved("confided") && near(ctx, "kinswoman", BY_THE_STEP.kinswoman, 0.6) && roundTheTable(ctx.companion("kinsman")),
+    active: (ctx) => ctx.solved("guests-in") && !ctx.solved("confided") && near(ctx, "kinswoman", BY_THE_STEP.kinswoman, 1.4) && roundTheTable(ctx.companion("kinsman")),
     act: () => ({ companions: { kinswoman: waitsAt(beforeIt(BY_THE_END!)) } }),
   },
   {
     id: "the-confidence",
     area: { x: [HE_WAITS.x - 2.6, HE_WAITS.x + 2.2], z: [-3.6, HE_WAITS.z + 2.4] },
-    active: (ctx) => f(ctx)["he-is-in"] === true && !ctx.solved("confided") && ctx.companion("kinsman")?.location === ROOM && ctx.companion("kinswoman")?.location === ROOM && near(ctx, "poor", THE_HOST, 0.6),
+    active: (ctx) => f(ctx)["he-is-in"] === true && !ctx.solved("confided") && ctx.companion("kinsman")?.location === ROOM && ctx.companion("kinswoman")?.location === ROOM && near(ctx, "poor", THE_HOST, 2) && near(ctx, "rich", HE_WAITS, 1.6),
     act: () => ({
       stage: "confidence",
       companions: {
@@ -119,11 +119,11 @@ const arrivals: ArrivalDef[] = [
       checkpoint: "on-the-step",
     }),
   },
-  // He sees his stool standing out, and comes in to it.
+  // He sees his stool standing out, and comes in to it. Over the sill he is as good as there: she may stand in his way, and steps out of it.
   {
     id: "he-comes-to-the-table",
     area: { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 1.3).z] },
-    active: (ctx) => f(ctx).chosen === "the-stool" && near(ctx, "rich", BY_HIS_STOOL, 0.6),
+    active: (ctx) => f(ctx).chosen === "the-stool" && ctx.companion("rich")?.location === ROOM,
     act: () => ({ stage: "his-stool", end: "shared-table" }),
   },
 ];

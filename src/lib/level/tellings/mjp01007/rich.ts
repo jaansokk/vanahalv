@@ -80,14 +80,14 @@ const arrivals: ArrivalDef[] = [
     // He stands out in the yard until she comes down to him from the porch.
     id: "back-to-the-lane",
     area: { x: [EDGE.west, EDGE.east], z: [D.z + 2.2, EDGE.south] },
-    active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", TURNED_AWAY, 0.6),
+    active: (ctx) => ctx.solved("refused") && !ctx.solved("asked") && near(ctx, "poor", TURNED_AWAY, 2),
     act: () => ({ companions: { poor: FOLLOWS } }),
   },
   {
     // As she comes up to the porch, and not from the end of the lane, where she couldn't see what he does.
     id: "he-tries-the-latch",
     area: { x: [D.x - 5, D.x + 1.8], z: [D.z, D.z + 6] },
-    active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.6),
+    active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.2),
     act: () => ({ stage: "elbow" }),
   },
 ];
@@ -151,7 +151,7 @@ export const richScene: Scene = {
       from: { x: [D.x - 0.45, D.x + 1.3], z: [D.z, D.z + 3] },
       gesture: "knock",
       // With him beside her there is only the latch.
-      offered: (ctx) => !(ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.8)),
+      offered: (ctx) => !(ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4)),
       act: (ctx) =>
         !ctx.solved("refused") && near(ctx, "poor", D, 9)
           ? { stage: "refusal", objects: { "ash-fire": { state: "burning" } }, companions: { poor: waitsAt(TURNED_AWAY), rich: AWAY, tall: comesTo(BY_THE_FIRE.tall), bent: comesTo(BY_THE_FIRE.bent, { does: "warm-hands" }) }, solve: "refused", checkpoint: "in-the-rich-yard" }
@@ -165,7 +165,7 @@ export const richScene: Scene = {
       reach: 2.1,
       from: { x: [D.x - 1, D.x + 1.2], z: [D.z, D.z + 2] },
       consequential: true,
-      offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.8),
+      offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
       act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire" }),
     },
   ],
