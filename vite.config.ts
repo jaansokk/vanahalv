@@ -90,8 +90,8 @@ export default defineConfig(({ command }) => {
     plugins: [react(), privateLevels(privateDir, Boolean(process.env.VANAHALV_PRIVATE_LEVELS))],
     // A level module imports the level contract as @vanahalv/level, inside this repository or outside it.
     resolve: { alias: { "@vanahalv/level": fileURLToPath(new URL("./src/lib/level/index.ts", import.meta.url)) } },
-    // The hosted game is served at the root of its site, so its build keeps the default base.
-    // VANAHALV_BASE builds it for a path instead, such as /game/.
+    // The test site serves the game at its root, so its build keeps the default base. VANAHALV_BASE
+    // builds it for a path instead: /p/ for the public one (deploy/deploy.sh).
     base: process.env.VANAHALV_BASE ?? "/",
     publicDir: false,
     define: { "import.meta.env.VITE_RELEASE": JSON.stringify(command === "build" ? release() : "dev") },

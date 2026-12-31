@@ -166,7 +166,9 @@ These URL options also work without `?dev`.
 
 `npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service.
 
-The deployment serves the 3D game at the root and the text client at `/proto/`. Legacy `/game/` links redirect to the root and keep their query. Legacy text links with `session`, `seed`, `cohort` or an episode-form `start` go to `/proto/`. Update the redirects before reusing those names in the 3D client. Its `start=x,z` sets a position.
+The public game is at [www.vanahalv.ee/p/](https://www.vanahalv.ee/p/), built with `VANAHALV_BASE=/p/`, and has no search service there. [`deploy/deploy.sh`](../deploy/deploy.sh) builds a merged commit and puts it there, keeps three releases and goes back to an earlier one. It needs SSH access to the host. The site's root is the landing page, which has a repository of its own.
+
+The test site serves the 3D game at the root and the text client at `/proto/`. Legacy `/game/` links redirect to the root and keep their query. Legacy text links with `session`, `seed`, `cohort` or an episode-form `start` go to `/proto/`. Update the redirects before reusing those names in the 3D client. Its `start=x,z` sets a position.
 
 ## Examples and assets
 
