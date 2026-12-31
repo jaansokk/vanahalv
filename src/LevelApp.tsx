@@ -80,6 +80,7 @@ import {
   type Step,
 } from "./lib/level/state";
 import { controlHint, textOf } from "./lib/level/text";
+import { keepsTracks } from "./lib/level/tracks";
 import { awayPose, bandOf, movementView, shotAt, shotAway, readingPose, shotPose } from "./lib/level/turns";
 import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/level/validate";
 import { WORK_ARM, toolOf, topOf } from "./lib/level/work";
@@ -115,6 +116,7 @@ import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, Leve
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { Meltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
+import { LevelTracks } from "./world/LevelTracks";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -1521,6 +1523,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
             />
           </Physics>
           {shown?.timeline.kind === "dead-end" && !shown.timeline.repeat && shown.world !== null && <DeadEndStone at={shown.at} />}
+          {keepsTracks(module) && <LevelTracks module={module} terrain={() => traversal.terrain} />}
           <LevelWatcher
             module={module}
             state={stateRef}

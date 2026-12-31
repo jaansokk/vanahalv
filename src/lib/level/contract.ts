@@ -192,6 +192,14 @@ export interface Slope {
   degrees: number;
 }
 
+/** What a sheet of ice shows besides itself. */
+export interface IceDef {
+  /** The light sources it gives back, by id, each as a soft streak that is as strong as its source and goes where that goes: a lit window, a fire, a lamp somebody carries. */
+  mirrors?: readonly Id[];
+  /** Where a dead leaf lies caught in it. */
+  leaf?: Spot;
+}
+
 /**
  * Static rough geometry: a wall, a floor, a roof. Traversal terrain is optional and shape by shape:
  * water to wade, swim and dive in, edges to catch, and slopes to walk or slide down. See ./README.md.
@@ -213,6 +221,12 @@ export interface ShapeDef extends Box {
   slope?: Slope;
   /** Standing on it starts a slide downhill. Only with a slope. */
   slippery?: boolean;
+  /**
+   * Level ice, as a frozen puddle: a thin solid shape whose top lies level with the ground under it, or at
+   * most 3 cm above. It is drawn as ice with a ragged edge within the box, sunk in the snow round it. Elli
+   * steps short and slowly on it, and glides when she comes running. See ./README.md, Traversal.
+   */
+  ice?: true | IceDef;
   /**
    * Not drawn, because a made place draws it itself: a slope of its ground, a ledge or its water. It
    * blocks, holds and wets as any shape does. `placeMade` (../made/place.ts) writes it.

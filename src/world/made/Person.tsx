@@ -12,6 +12,8 @@ import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
 import { reachOf } from "../../lib/figures/posture";
 import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
+import { shortSteps } from "../../lib/icePose";
+import { ICE } from "../../lib/traversal/ice";
 import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
 import type { HoldNow } from "../../lib/level/holding";
@@ -36,6 +38,8 @@ export interface PersonMotion {
   speed: number;
   /** It only walks, however fast it goes. */
   walks?: boolean;
+  /** It goes on short steps, as on ice. */
+  short?: boolean;
   /** How far it is into a leap's pose, from 0 to 1. */
   leaps?: number;
   /** How much of it shows as it fades in or out, from 0 to 1. All of it by default. */
@@ -61,6 +65,8 @@ export interface PersonProps {
   /** How tall it stands here, in metres. */
   height: number;
   motion: () => PersonMotion;
+  /** Told each frame of their bones as they are drawn, whose places `to` takes into the world. */
+  drawn?: (bones: ReadonlyMap<string, Object3D>, to: Matrix4) => void;
 }
 
 const made = new Map<string, { of: MadeFigure; person: Made }>();
@@ -83,6 +89,10 @@ function mutedCloth(kind: MadeFigure["kind"]): MeshStandardMaterial {
   muted.set(kind, m);
   return m;
 }
+
+/** The way a person faces in their own space, and how fast their steps shorten on ice, each second. */
+const AHEAD = new Vector3(0, 0, 1);
+const SHORTENS = 10;
 
 /** One copy of a person: its skeleton, and what moves it. */
 function standUp(person: Made) {
@@ -112,16 +122,19 @@ function standUp(person: Made) {
   const scale = person.design.scale ?? 1;
   const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
   const reach = reachOf(rig);
-  const step = (dt: number, { holds, ...asked }: Asked & Pick<PersonMotion, "holds">, drawn: number) => {
-    // Their steps are as much smaller as they are.
-    performer.step(dt, scale === 1 ? asked : { ...asked, speed: asked.speed / scale });
+  let stride = 1;
+  const step = (dt: number, { holds, short, ...asked }: Asked & Pick<PersonMotion, "holds" | "short">, drawn: number) => {
+    stride += ((short ? ICE.share : 1) - stride) * (1 - Math.exp(-dt * SHORTENS));
+    // Their steps are as much smaller as they are, and as much quicker on ice as they are short.
+    performer.step(dt, scale * stride === 1 ? asked : { ...asked, speed: asked.speed / scale / stride });
     pose(rig, performer.pose);
+    if (stride < 0.99 && asked.speed > 0.1) shortSteps(rig.bones, AHEAD, stride);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
     net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH]);
     takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
   };
-  return { mesh, skeleton, performer, step };
+  return { mesh, skeleton, bones: rig.bones, performer, step };
 }
 
 export function Person({ id, ...how }: PersonProps) {
@@ -130,12 +143,14 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
-function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
+function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
   const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
   const ask = useRef(motion);
   ask.current = motion;
+  const tell = useRef(drawn);
+  tell.current = drawn;
   const size = (height / figure.height) * (figure.design.scale ?? 1);
   const copy = useMemo(() => {
     const c = standUp(person);
@@ -170,6 +185,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion }: Omit<Per
     copy.performer.takes(now.handsFree ? person.handsFree() : person.tables, now.handsFree === true);
     const was = copy.performer.doing;
     copy.step(Math.min(rawDt, 1 / 20) * (1 - (water?.clear ?? 0)), now, size);
+    tell.current?.(copy.bones, mesh.matrixWorld);
     // Measured again for a new movement, by whatever asks for its bounds.
     if (was !== copy.performer.doing) mesh.boundingBox = null as unknown as Box3;
     if (water) {

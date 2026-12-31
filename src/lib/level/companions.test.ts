@@ -10,6 +10,7 @@ import { elliParts, figureParts, nearest, restingParts } from "./bodies";
 import { COMPANIONS, companionTurns, companyParts, gather, join, standsOf } from "./companions";
 import { BEASTS, cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, wander, type Outing } from "./companionsTesting";
 import type { Id, Outcome, ShapeDef, Spot } from "./contract";
+import { iceAt } from "../traversal/ice";
 import causeway from "./fixtures/mist-causeway.level";
 import { laneRoom, WALKS } from "./ground";
 import { figureInFrame } from "./companions";
@@ -67,6 +68,28 @@ describe("following", () => {
     for (const w of o.company.walkers) expect(w.speed).toBeCloseTo(RUN(), 1);
     stand(o, 2);
     for (const w of o.company.walkers) expect(w.speed).toBe(0);
+  });
+
+  it("goes over ice at a walk, however fast Elli goes, and comes on at her pace beyond it", () => {
+    const sheet: ShapeDef = { id: "sheet", at: [24, -0.04, 0], size: [6, 0.08, 5], ice: true };
+    const o = outing(walkLevel({ shapes: [sheet] }), "on-lane");
+    const { ice } = worldTerrain(o.module, o.state.world);
+    let [on, off] = [0, 0];
+    const was = new Map<Id, Spot>();
+    o.watch = () => {
+      for (const w of o.company.walkers) {
+        const before = was.get(w.id);
+        const went = before ? Math.hypot(w.x - before.x, w.z - before.z) / DT : 0;
+        if (before && iceAt(ice, { ...before, y: 0 })) on = Math.max(on, went);
+        else off = Math.max(off, went);
+        was.set(w.id, { x: w.x, z: w.z });
+      }
+    };
+    goTo(o, { x: 38, z: 0 }, RUN());
+    expect(on).toBeGreaterThan(0.5);
+    expect(on).toBeLessThanOrEqual(WALK() + 0.02);
+    expect(off).toBeGreaterThan(RUN() * 0.9);
+    expect(o.wrong).toEqual([]);
   });
 
   it("waits when she doubles back, and follows her the other way in the order they then stand", () => {

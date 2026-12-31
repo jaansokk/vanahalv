@@ -29,6 +29,7 @@ import { clearAhead, groundBelow, waterAt, type Terrain } from "../lib/traversal
 import type { ElliHandle, Grip } from "./Elli";
 import { playerState } from "./input";
 import { presses, touchState } from "./touch";
+import { ELLI_WALKS, feetOf, walks } from "./walks";
 
 const basketAt = new Vector3();
 
@@ -428,6 +429,7 @@ export function traverseFrame(f: Frame): void {
     prevents: tr.hands?.prevents(),
     laden: tr.hands?.carrying() === true,
     basket: tr.basket !== null,
+    busy: still || tr.approach !== null || busy(tr.gesture),
     lands: tr.lands?.(feet),
     blocked: tr.blocked,
   };
@@ -634,6 +636,7 @@ export function traverseFrame(f: Frame): void {
   f.elli?.update(dt * (1 - (tr.water?.clear ?? 0)), {
     speed: drive.pose === "swim" || drive.pose === "dive" ? Math.hypot(drive.velocity.x, drive.velocity.z, drive.velocity.y ?? 0) : a.speed,
     backs: leaves?.backs,
+    short: drive.short,
     grounded: sense.grounded || taken !== null,
     jumped: drive.jumped,
     airTime: state.airTime,
@@ -656,6 +659,12 @@ export function traverseFrame(f: Frame): void {
     seat: tr.sitting?.from ? along(tr.sitting.seat) : null,
     look,
   });
+
+  // How she walks now, for the prints she leaves in snow.
+  if (walks.asked && f.elli) {
+    const ground = state.mode.kind === "ground";
+    walks.of.set(ELLI_WALKS, { at: { x: at.x, y: at.y, z: at.z }, yaw: a.yaw, height: inPlay.height, walks: !taken && !sat?.down && !tr.carriedFrom && (tr.water?.clear ?? 0) === 0, ground: ground && sense.grounded, glides: drive.pose === "glide", feet: feetOf(f.elli.bones, at.y), paws: false });
+  }
 
   // The shadow under her while she is off the ground, on the ground or the water below.
   const water = waterAt(tr.terrain, at);

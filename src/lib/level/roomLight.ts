@@ -203,6 +203,16 @@ const strengthOf = (s: LightSourceDef, share: number) => Math.min(ROOM_LIGHT.str
  * one whose check doesn't hold, isn't among them. `state` is the playthrough as shown.
  */
 export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDay | Shares, feet: Feet | null): Shining[] {
+  const all = allShining(module, state, time, feet);
+  const far = (s: Shining) => (feet ? Math.hypot(s.at[0] - feet.x, s.at[2] - feet.z) : 0);
+  return all.filter((s) => {
+    const nearer = all.filter((o) => o.room === s.room && (far(o) < far(s) || (far(o) === far(s) && all.indexOf(o) < all.indexOf(s))));
+    return nearer.length < ROOM_LIGHT.most;
+  });
+}
+
+/** Every source that isn't out, where it is now, those too far from Elli to light what is round them too: for what gives them back, as ice does. */
+export function allShining(module: LevelModule, state: LevelState, time: TimeOfDay | Shares, feet: Feet | null): Shining[] {
   const rooms = roomsOf(module);
   const all: Shining[] = [];
   for (const s of module.sources ?? []) {
@@ -213,11 +223,7 @@ export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDa
     const reach = Math.min(ROOM_LIGHT.reach[1], Math.max(ROOM_LIGHT.reach[0], s.reach));
     all.push({ id: s.id, at, colour: s.colour, strength, reach, room: roomAt(rooms, ...at), rises: s.rises });
   }
-  const far = (s: Shining) => (feet ? Math.hypot(s.at[0] - feet.x, s.at[2] - feet.z) : 0);
-  return all.filter((s) => {
-    const nearer = all.filter((o) => o.room === s.room && (far(o) < far(s) || (far(o) === far(s) && all.indexOf(o) < all.indexOf(s))));
-    return nearer.length < ROOM_LIGHT.most;
-  });
+  return all;
 }
 
 /** How strong a source is `dt` seconds on, from `was` on its way to `to`: soon there, or evenly over the seconds it `rises`, if it is coming up. */
