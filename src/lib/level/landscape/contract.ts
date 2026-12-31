@@ -12,8 +12,8 @@ import type { Area, Id, Spot } from "../contract";
 export const LAND_KINDS = ["meadow", "forest", "road", "mud", "stream-bed", "sand", "cinders", "moss", "peat"] as const;
 export type LandKind = (typeof LAND_KINDS)[number];
 
-/** What can stand or lie on it. */
-export const PLANT_IDS = ["spruce", "pine", "birch", "alder", "bush", "tall-grass", "reeds", "stone", "fallen-wood", "low-shrub", "moss-cushion", "fern", "sedge", "lily-pads"] as const;
+/** What can stand or lie on it. The last six are for a land under snow: `birch-snow` and `bush-snow` are bare and white with frost, and `dry-stalks` are what a meadow leaves standing through it. */
+export const PLANT_IDS = ["spruce", "pine", "birch", "alder", "bush", "tall-grass", "reeds", "stone", "fallen-wood", "low-shrub", "moss-cushion", "fern", "sedge", "lily-pads", "spruce-snow", "pine-snow", "birch-snow", "bush-snow", "stone-snow", "dry-stalks"] as const;
 export type PlantId = (typeof PLANT_IDS)[number];
 
 /** A stretch of ground: a rectangle, a round, or a strip along a line, whose corners are rounded off. */
@@ -82,7 +82,7 @@ export interface PlantingDef {
  */
 export interface StandingDef {
   shapes: readonly Id[];
-  of: Exclude<PlantId, "tall-grass" | "reeds" | "low-shrub" | "moss-cushion" | "fern" | "sedge" | "lily-pads">;
+  of: Exclude<PlantId, "tall-grass" | "reeds" | "dry-stalks" | "low-shrub" | "moss-cushion" | "fern" | "sedge" | "lily-pads">;
   /** A tree's size, as a share of its usual one: 1 by default. A stone, a bush and a trunk fit their boxes. */
   size?: number;
 }
@@ -96,7 +96,7 @@ export interface BorderDef {
   /** Which of `bounds`. */
   along: readonly Id[];
   /** What grows in it, and each one's share: bushes with tall grass between them by default. */
-  mix?: Readonly<Partial<Record<"bush" | "tall-grass" | "reeds" | "stone", number>>>;
+  mix?: Readonly<Partial<Record<"bush" | "tall-grass" | "reeds" | "stone" | "bush-snow" | "dry-stalks" | "stone-snow", number>>>;
   /** How large what stands right at the wall is, as a share of its usual size: from 0.5 to 0.75 by default. */
   size?: readonly [number, number];
 }

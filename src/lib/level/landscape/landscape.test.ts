@@ -2,7 +2,7 @@
 // way, and the same on every load.
 import { describe, expect, it } from "vitest";
 import { presetFor, showsClearSky } from "../../atmosphere";
-import { Color } from "three";
+import { Box3, Color } from "three";
 import { TIMES_OF_DAY, type TimeOfDay } from "../../timeOfDay";
 import { body } from "../../traversal/body";
 import { groundBelow, terrainOf } from "../../traversal/terrain";
@@ -14,13 +14,14 @@ import { hiddenBy, occluders } from "../occlusion";
 import { startLevel } from "../state";
 import { shotAt, shotPose } from "../turns";
 import { validateLevel } from "../validate";
-import { LAND_KINDS, PLANT_IDS } from "./contract";
+import { LAND_KINDS, PLANT_IDS, type BorderDef, type PlantId } from "./contract";
 import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { bordersOf, reachedOf, spotsOf } from "./borders";
-import { fringeOf, isTree, isUndergrowth, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf } from "./planting";
+import { FITS, formOf, fringeOf, isInSnow, isTree, isUndergrowth, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Plant } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
+import { winterShapes } from "../../../world/landscape/winterPlants";
 
 const land = landOf(road)!;
 const pieces = landPieces(land);
@@ -517,6 +518,74 @@ describe("what is planted", () => {
     }
     expect(onRuts / count).toBeLessThan(0.01);
     expect(tuftsOf({ ...road, landscape: { ...road.landscape!, grass: 0 } }, { ...land, def: { ...land.def, grass: 0 } } as Land).count).toBe(0);
+  });
+});
+
+describe("a land under snow", () => {
+  /** The invented road's own planting, each kind in its snowy form where it has one. */
+  const inSnow = (id: PlantId): PlantId => PLANT_IDS.find((o) => isInSnow(o) && formOf(o) === id) ?? id;
+  const winter: LevelModule = {
+    ...road,
+    landscape: { ...road.landscape!, planting: road.landscape!.planting!.map((p) => ({ ...p, mix: Object.fromEntries(Object.entries(p.mix).map(([id, share]) => [inSnow(id as PlantId), share])) })) },
+  };
+
+  it("can be planted, and its trees, bushes and stones stand by the same rules as green ones", () => {
+    expect(validateLevel(winter).problems.filter((p) => p.code === "bad-landscape")).toEqual([]);
+    const white = plantsOf(winter, landOf(winter)!);
+    for (const id of new Set(plants.map((p) => p.id))) expect(white.filter((p) => p.id === inSnow(id)).length, id).toBeGreaterThan(0);
+    const trees = (all: readonly Plant[]) => all.filter((p) => isTree(p.id)).length;
+    expect(trees(white) / trees(plants)).toBeGreaterThan(0.95);
+    expect(trees(white) / trees(plants)).toBeLessThan(1.05);
+    for (const p of white) {
+      if (isUndergrowth(p.id)) continue;
+      expect(land.loose(p.x, p.z), p.id).toBeGreaterThan(0.1);
+      expect(p.y + PLANTS[p.id].tall * p.size[1], p.id).toBeLessThan(land.line(p.x, p.z) + 0.2);
+    }
+  });
+
+  it("has a border of its own, with nothing green in it", () => {
+    const walls = road.landscape!.bounds!.filter((id) => id.startsWith("meadow"));
+    const grown = (mix: BorderDef["mix"]) => {
+      const level: LevelModule = { ...winter, landscape: { ...winter.landscape!, borders: [{ along: walls, mix }] } };
+      expect(validateLevel(level).problems.filter((p) => p.code === "bad-landscape")).toEqual([]);
+      return new Set(bordersOf(level, landOf(level)!).map((p) => p.id));
+    };
+    expect(grown({ "bush-snow": 2, "stone-snow": 1 })).toEqual(new Set(["bush-snow", "stone-snow", "dry-stalks"]));
+    expect(grown({ "dry-stalks": 1 })).toEqual(new Set(["dry-stalks"]));
+  });
+
+  it("draws solid boxes as a bush and a stone of their size, and none as dry stalks", () => {
+    const boxes = (of: PlantId): LevelModule => ({ ...road, shapes: [...road.shapes!, { id: "block", at: [10, 0.4, -4] as const, size: [1.2, 0.8, 1.8] as const, colour: "#444" }], landscape: { ...road.landscape!, standing: [{ shapes: ["block"], of: of as "stone" }] } });
+    for (const of of ["bush-snow", "stone-snow"] as const) {
+      const level = boxes(of);
+      const [thing] = standingOf(level, landOf(level)!);
+      const fits = FITS[formOf(of) as "bush" | "stone"];
+      expect(thing!.id).toBe(of);
+      expect(thing!.size.map((s, i) => +(s * fits[i]!).toFixed(3))).toEqual([1.2, 0.8, 1.8]);
+    }
+    expect(validateLevel(boxes("dry-stalks")).problems.map((p) => p.code)).toContain("bad-landscape");
+  });
+
+  it.each(PLANT_IDS.filter(isInSnow))("draws %s light and about as large as its place says, near by and far off", (id) => {
+    for (const far of [false, true]) {
+      const shapes = winterShapes[id](far);
+      const all = new Box3();
+      let triangles = 0;
+      for (const g of shapes) {
+        for (const name of ["position", "normal"]) expect(g.getAttribute(name).array.every(Number.isFinite), name).toBe(true);
+        triangles += (g.index?.count ?? g.getAttribute("position").count) / 3;
+        g.computeBoundingBox();
+        all.union(g.boundingBox!);
+      }
+      const { tall, spread } = PLANTS[id];
+      expect(triangles).toBeLessThan(far ? 500 : 2100);
+      expect(shapes.length).toBeLessThan(3);
+      expect(all.max.y / tall).toBeGreaterThan(0.75);
+      expect(all.max.y / tall).toBeLessThan(id === "stone-snow" ? 1.9 : 1.15);
+      // A bush's lowest is the empty corner of a picture.
+      expect(all.min.y).toBeGreaterThan(-0.4);
+      expect(Math.max(all.max.x, -all.min.x, all.max.z, -all.min.z) / spread).toBeLessThan(1.35);
+    }
   });
 });
 
