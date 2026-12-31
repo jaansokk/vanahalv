@@ -2325,6 +2325,13 @@ kbd {
   }
 }
 
+/* On a tablet, between them too. */
+@media (min-width: 641px) and (min-height: 481px) {
+  [data-touch="true"] .level-quote-words {
+    max-width: min(780px, calc(100% - 260px));
+  }
+}
+
 /* In a narrow window, as half a tablet's screen, over them, where the dark has to come sooner. */
 @media (max-width: 640px) and (min-height: 481px) {
   .level-quote {
@@ -2764,12 +2771,10 @@ kbd {
   pointer-events: none;
 }
 
-/* Act goes down into Jump's place meanwhile, clear of the words and of her below them. */
-.touch-interact {
-  transition: transform 0.4s ease-out;
-}
-
+/* Act goes down into Jump's place meanwhile, clear of the words and of her below them. It is back at
+   once when she has read, as Jump is, or a tap meant for Jump would open the book again. */
 .touch[data-reading="true"] .touch-interact {
+  transition: transform 0.4s ease-out;
   transform: translateY(89px);
 }
 

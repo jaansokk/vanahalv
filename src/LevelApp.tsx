@@ -1014,12 +1014,13 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [met]);
 
-  // The note that progress isn't being kept stays a while each time it starts.
+  // The note that progress isn't being kept stays a while each time it starts, once nothing covers it:
+  // it isn't said again while writes go on failing.
   useEffect(() => {
-    if (!unsaved) return;
+    if (!unsaved || paused) return;
     const timer = window.setTimeout(() => setUnsaved(false), NOTE_MS);
     return () => window.clearTimeout(timer);
-  }, [unsaved]);
+  }, [unsaved, paused]);
 
   // Interact, once a press: a key or a touch held down acts once, until it is let go. It acts on what
   // the prompt shows, asked again as the key or the touch button goes down from where Elli stands and
@@ -1600,7 +1601,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       <div ref={underwater} className="level-underwater" />
       {shown && <FailureVeil showing={shown} />}
       {!shown && <div className="level-veil" aria-hidden="true" data-kind="fade" data-phase={dark ? "dark" : "look"} style={{ "--phase-ms": "450ms" } as CSSProperties} />}
-      <div ref={covered}>
+      <div ref={covered} data-touch={touch}>
         {touch && !ended && !paused && !shown && (
           <TouchControls
             prompt={page ? turns && plain(t(turns)) : offer && open && !staged ? plain(t(offer.prompt, offer.name)) : null}
