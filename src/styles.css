@@ -2989,8 +2989,10 @@ kbd {
   opacity: 0;
 }
 
-/* Nor through the menu, which opens over a level still loading when the player looks away from the page. */
-.menu ~ .dream-title {
+/* Nor through the menu, which opens over a level still loading when the player looks away from the page, nor
+   where a phone held upright is asked to be turned. */
+.menu ~ .dream-title,
+.turn-phone ~ .dream-title {
   display: none;
 }
 

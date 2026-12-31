@@ -20,7 +20,7 @@ export interface Telling {
 /** One of the choices at the camp. */
 export interface Path {
   id: Id;
-  /** What it is called, in English and Estonian. The Estonian is a model's draft, pending a review. */
+  /** What it is called, in English and Estonian. The Estonian was drafted by a model, and the project's owner reviewed it. */
   name: Line;
   /** The tellings it goes through, in order. The last is the one it promises. */
   order: readonly Id[];

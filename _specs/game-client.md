@@ -18,7 +18,7 @@ The game opens at Elli's camp by night. It needs no service, and makes no reques
 
 The tellings and the paths are one list, [paths.ts](../src/lib/journey/paths.ts). To add a level, put its telling there and in the order of the paths that go through it. A telling taken out of the list leaves every order and takes along the path that promises it. *A shirtful of fire* has a [placeholder](../src/lib/level/fixtures/shirtful-placeholder.level.ts) until its level is built: an invented lane with embers at its end.
 
-The camp and a level lead to each other by address, `?level=ID&dream`, and each loads its page anew, so nothing of a level's world stays in a phone's memory. The browser leaves fullscreen as it does. *Not agreed yet:* the Estonian words. The promised passages' readings are a model's and unreviewed.
+The camp and a level lead to each other by address, `?level=ID&dream`, and each loads its page anew, so nothing of a level's world stays in a phone's memory. The browser leaves fullscreen as it does. The browser needs the network for it. The promised passages' readings were drafted by a model, and their records say so.
 
 See [the dream's rules](../src/lib/journey/dream.ts), [what the camp shows](../src/lib/journey/stars.ts) and [the addresses](../src/lib/journey/address.ts).
 
