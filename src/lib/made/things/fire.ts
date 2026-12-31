@@ -2,10 +2,10 @@
 // about, the front of a shirt gathered up to carry them in, and a long shovel. The coals of all of
 // them are the same: broken blocks of charred wood, red where they burn, grey where ash lies.
 
-import { IcosahedronGeometry, Vector3, type BufferAttribute, type BufferGeometry } from "three";
+import { Euler, IcosahedronGeometry, Quaternion, Vector3, type BufferAttribute, type BufferGeometry } from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { mulberry32 } from "../../random";
-import type { MadeState, MadeThing, PartPose } from "../contract";
+import { hash3, mulberry32 } from "../../random";
+import type { MadeState, MadeThing, PartPose, PiecePose, Swarm } from "../contract";
 import { ball, bent, box, cut, hewn, own, put, rod, sheet, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { loft, settled, shell, squareRing } from "./iron";
@@ -92,10 +92,11 @@ export function smudge(r: number, high: number, seed: number): BufferGeometry {
   });
 }
 
-function strewn(): Drawn[] {
+/** Every coal of those strewn about: thick where they fell and thin where they rolled, some of them on others in the middle. */
+const STREWN: readonly Lying[] = (() => {
   const random = mulberry32(31);
   const lying: Lying[] = [];
-  // Thick where they fell and thin where they rolled, with one spray further out than the others.
+  // One spray goes further out than the others.
   for (let i = 0; i < 88; i++) {
     const a = i * 2.39996 + random();
     const far = 0.64 * Math.min(1, random() ** 0.62 * (0.82 + 0.3 * smooth(Math.cos(a) * 1.4 + 9, Math.sin(a) * 1.4, 3)));
@@ -103,11 +104,77 @@ function strewn(): Drawn[] {
     const pick = random();
     lying.push({ at: [Math.cos(a) * far, size * 0.27, Math.sin(a) * far * 0.95], turn: [random() * 0.4 - 0.2, random() * TURN, random() * 0.4 - 0.2], size, kind: pick < 0.62 ? "burning" : pick < 0.74 ? "ashy" : "black", last: random() < 0.18 });
   }
-  // Some lie on others in the middle.
-  lying.push(...heaped(16, 0.15, 0.03, 0.05, 32).map((c): Lying => ({ ...c, at: [c.at[0] + 0.04, c.at[1] + 0.006, c.at[2] - 0.02] })));
-  const ashes = ([[0.03, -0.01, 0.23, "soot"], [-0.22, 0.17, 0.1, "soot"], [0.27, 0.19, 0.09, "soot"], [0.12, -0.27, 0.1, "soot"], [0.06, -0.02, 0.19, "ash"], [-0.13, 0.13, 0.09, "ash"], [0.2, 0.1, 0.08, "ash"], [0.1, -0.24, 0.07, "ash"], [-0.24, -0.12, 0.06, "ash"]] as const).map(([x, z, r, surface], i): Drawn => ({ surface, geometry: put(smudge(r, surface === "ash" ? 0.011 : 0.005, i * 7), [x, 0, z]) }));
-  return [...coals(lying, () => [], 33), ...ashes].map((d) => above(d, 0));
+  return [...lying, ...heaped(16, 0.15, 0.03, 0.05, 32).map((c): Lying => ({ ...c, at: [c.at[0] + 0.04, c.at[1] + 0.006, c.at[2] - 0.02] }))];
+})();
+/** The one that is still red when all the others are dead: a large one, to the front. */
+const ONE: V3 = [0.19, 0.03, 0.24];
+
+function strewn(): Drawn[] {
+  const ashes = ([[0.03, -0.01, 0.23, "soot"], [-0.22, 0.17, 0.1, "soot"], [0.27, 0.19, 0.09, "soot"], [0.12, -0.27, 0.1, "soot"], [0.06, -0.02, 0.19, "ash"], [-0.13, 0.13, 0.09, "ash"], [0.2, 0.1, 0.08, "ash"], [0.1, -0.24, 0.07, "ash"], [-0.24, -0.12, 0.06, "ash"]] as const).map(([x, z, r, surface], i): Drawn => ({ surface, part: "ashes", geometry: put(smudge(r, surface === "ash" ? 0.011 : 0.005, i * 7), [x, 0, z]) }));
+  const lying = coals(STREWN, () => [], 33, "still").flatMap((d): Drawn[] => {
+    if (d.part !== "dull" || d.surface !== "emberLow") return [d];
+    // The few that show red when the rest are nearly out are black too in the end.
+    return [{ ...d, part: "last" }, { ...d, surface: "coal", part: "dead", geometry: d.geometry.clone() }];
+  });
+  const one = (surface: SurfaceId, part: string, k: number): Drawn => ({ surface, part, geometry: put(hewn(0.07 * k, 0.045 * k, 0.052 * k, 0.012, 0.006), ONE, [0.1, 0.7, 0.05]) });
+  return [...lying, ...ashes, one("coal", "still", 1), one("ember", "one", 1.04)].map((d) => above(d, 0));
 }
+
+const turned = (x: number, y: number, z: number): PiecePose["turn"] => {
+  const q = new Quaternion().setFromEuler(new Euler(x, y, z));
+  return [q.x, q.y, q.z, q.w];
+};
+
+/** How long they roll, the last of them, in seconds. */
+const ROLLS = 1.5;
+/** How large a piece is drawn, in metres, before it has the size of the coal it comes to be. */
+const ROLLER = 0.045;
+/** The strewn coals as they roll out from where they were tipped, each to where it lies when they are still. */
+const rollingIn: Swarm = {
+  kinds: () => [
+    { surface: "emberCrust", geometry: hewn(ROLLER, ROLLER * 0.62, ROLLER * 0.7, ROLLER * 0.16, ROLLER * 0.09) },
+    { surface: "coal", geometry: hewn(ROLLER, ROLLER * 0.6, ROLLER * 0.68, ROLLER * 0.16, ROLLER * 0.09) },
+  ],
+  count: 80,
+  shownIn: ["rolling-in"],
+  moving: { "rolling-in": ROLLS },
+  comes: () => 1,
+  at: (i, state, seconds) => {
+    // Of its own kind: the even ones burn.
+    const { at, turn, size } = KINDS[i % 2]![(i >> 1) % KINDS[i % 2]!.length]!;
+    const c = (k: number) => hash3(i + 0.3, k, 4.4);
+    if (state !== "rolling-in") return { at, turn: turned(...turn), size: size / ROLLER };
+    const begins = 0.28 * c(1);
+    const t = Math.min(1, Math.max(0, (seconds - begins) / (ROLLS - 0.28) / (0.55 + 0.45 * c(2))));
+    const k = 1 - (1 - t) ** 2.2;
+    const far = Math.hypot(at[0], at[2]);
+    const [away, spin] = [Math.atan2(at[2], at[0]), ((1 - k) * far) / (size * 0.42)];
+    // It drops the last hand's breadth, hops, and rolls on over its own edges.
+    const hop = 0.12 * Math.max(0, 1 - t / 0.16) ** 2 + 0.035 * Math.abs(Math.sin(t * 13)) * (1 - t) ** 2 + size * 0.12 * Math.abs(Math.sin(spin * 2)) * (1 - t);
+    return { at: [at[0] * k, at[1] + hop, at[2] * k], turn: turned(turn[0] + spin * Math.sin(away), turn[1], turn[2] - spin * Math.cos(away)), size: seconds < begins ? 0.001 : size / ROLLER };
+  },
+};
+const KINDS: readonly (readonly Lying[])[] = [STREWN.filter((c) => c.kind === "burning"), STREWN.filter((c) => c.kind !== "burning")];
+
+/** How far the runners get before they lie still, in metres, and how long the last one takes. */
+const RUN = { far: 2.5, takes: 1.9 } as const;
+const runners: Swarm = {
+  kinds: () => [{ surface: "emberCrust", geometry: hewn(0.055, 0.04, 0.044, 0.01, 0.006) }],
+  count: 6,
+  shownIn: ["rolling"],
+  moving: { rolling: RUN.takes },
+  comes: () => 1,
+  at: (i, state, seconds) => {
+    const c = (k: number) => hash3(i + 0.7, k, 8.1);
+    const size = 0.85 + 0.5 * c(1);
+    if (state !== "rolling") return { at: [0, 0.02, 0], turn: turned(0, c(2) * 6, 0), size };
+    const t = Math.min(1, Math.max(0, (seconds - 0.05 * i) / (RUN.takes - 0.3)));
+    const k = 1 - (1 - t) ** 1.8;
+    const far = RUN.far * (0.86 + 0.14 * c(3)) * k;
+    const [aside, spin] = [(c(4) - 0.5) * 0.5, far / 0.024];
+    return { at: [far, 0.02 * size + 0.022 * Math.abs(Math.sin(far * 11 + i)) * (1 - t), aside * k + 0.03 * Math.sin(far * 5 + i * 2)], turn: turned(0, aside, -spin), size };
+  },
+};
 
 // The hearth.
 
@@ -323,6 +390,35 @@ function shirt(): Drawn[] {
 
 // The shovel.
 
+/** How far its lip goes down as it tips, in radians, about the middle between the hands, and how high above what the coals fall into it is held, in metres. */
+const TIPS = { by: 0.3, about: [-0.03, 0.04, 0] as V3, over: 0.3 } as const;
+/** How long the coals go on falling, in seconds. */
+const TIPPED = 1;
+/** Coals that slide off the lip of the tipped shovel and drop, each until it is in what is held below. */
+const tipping: Swarm = {
+  kinds: () => [{ surface: "emberCrust", geometry: hewn(0.05, 0.034, 0.038, 0.009, 0.005) }],
+  count: 14,
+  shownIn: ["tipping"],
+  moving: { tipping: TIPPED },
+  comes: () => 1,
+  at: (i, state, seconds) => {
+    const c = (k: number) => hash3(i + 0.9, k, 2.6);
+    const turn = (k: number) => turned(c(5) * 6 + k * 5, c(6) * 6, c(7) * 6 - k * 9);
+    const pan = (along: number): V3 => {
+      const [dx, dy] = [along - TIPS.about[0], 0.045 - TIPS.about[1]];
+      return [TIPS.about[0] + dx * Math.cos(TIPS.by) + dy * Math.sin(TIPS.by), TIPS.about[1] + dy * Math.cos(TIPS.by) - dx * Math.sin(TIPS.by), (c(1) - 0.5) * 0.15];
+    };
+    if (state !== "tipping") return { at: [0.5, 0.05, 0], turn: turn(0), size: 0.001 };
+    const [leaves, z] = [0.1 + 0.55 * ((i + c(2)) / 14), (c(1) - 0.5) * 0.15];
+    if (seconds < leaves) return { at: pan(0.52 + 0.14 * Math.min(1, seconds / leaves) ** 2), turn: turn(0), size: 0.9 + 0.4 * c(3) };
+    const t = seconds - leaves;
+    const from = pan(0.66);
+    const y = from[1] - 0.5 * t - 4.9 * t * t;
+    // Gone once it is down in the cloth, or whatever it falls into.
+    return { at: [from[0] + 0.32 * t, Math.max(from[1] - TIPS.over, y), z], turn: turn(t), size: y > from[1] - TIPS.over ? 0.9 + 0.4 * c(3) : 0.001 };
+  },
+};
+
 const SHOVEL = { back: 0.33, front: 0.655, wide: 0.12, high: 0.068 };
 
 function shovel(): Drawn[] {
@@ -359,7 +455,7 @@ function shovel(): Drawn[] {
       // The strap that is riveted to the pan's back.
       { surface: "ironWorn", geometry: put(hewn(0.012, 0.05, 0.062, 0.004, 0.002), [0.343, 0.047, 0], [0, 0, 0.1]) },
       ...([-1, 1] as const).map((z): Drawn => ({ surface: "ironBright", geometry: put(box(0.022, 0.011, 0.011), [0.343, 0.052, z * 0.022]) })),
-    ]),
+    ]).map((d): Drawn => ({ ...d, part: "shovel" })),
     ...coals(heaped(26, 0.105, 0.05, 0.046, 61, () => 0.02).map((c): Lying => ({ ...c, at: [0.49 + c.at[0] * 1.15, c.at[1], c.at[2] * 0.86] })), () => [put(ball(0.09, [1.2, 0.45, 0.9], 0.18, 2), [0.49, 0.03, 0])], 62, "hot").filter((d) => d.part !== "dull").map((d) => above(d, 0.009)),
   ];
 }
@@ -446,11 +542,32 @@ const things: MadeThing[] = [
     category: "prop",
     settings: ["house", "yard", "sauna", "underworld"],
     draw: strewn,
-    states: GLOWING,
+    states: {
+      glowing: { label: "Glowing", parts: { dull: HIDDEN, last: HIDDEN, dead: HIDDEN, one: HIDDEN } },
+      // Only the pieces that roll are seen, and they stop where those of `glowing` lie.
+      "rolling-in": { label: "Rolling apart", seconds: 0, parts: { hot: HIDDEN, still: HIDDEN, ashes: HIDDEN, dull: HIDDEN, last: HIDDEN, dead: HIDDEN, one: HIDDEN } },
+      dull: { label: "Nearly out", seconds: 2, parts: { hot: HIDDEN, dead: HIDDEN, one: HIDDEN } },
+      "one-red": { label: "Dead but for one", seconds: 2, parts: { hot: HIDDEN, last: HIDDEN } },
+      cold: { label: "Cold", seconds: 2, parts: { hot: HIDDEN, last: HIDDEN, one: HIDDEN } },
+    },
+    swarm: rollingIn,
     body: [{ at: [0, 0.03, 0], size: [1.1, 0.06, 1.1] }],
     references: [EMBERS],
     changed: "The same coals, scattered.",
     guessed: "How they fall: thick in the middle and thin at the edge, with ash under them.",
+  },
+  {
+    id: "coal-runners",
+    name: "Coals that roll away over a floor",
+    category: "prop",
+    settings: ["house", "yard", "sauna", "underworld"],
+    draw: () => [],
+    states: { waiting: { label: "Not yet" }, rolling: { label: "Rolling away", seconds: 0 } },
+    swarm: runners,
+    body: [{ at: [0, 0.02, 0], size: [0.08, 0.05, 0.08] }],
+    references: [EMBERS],
+    changed: "A few of the same coals, by themselves.",
+    guessed: "How they roll: 2.5 m towards +x, a little apart, and they lie where they stop.",
   },
   {
     id: "shirt-of-coals",
@@ -491,7 +608,10 @@ const things: MadeThing[] = [
     states: {
       empty: { label: "Empty", parts: { hot: HIDDEN } },
       coals: { label: "Heaped with coals" },
+      // The heap slides after its lip, and is gone when the last of it has fallen.
+      tipping: { label: "Tipping them out", seconds: 0.7, takes: { shovel: 0.3 }, parts: { shovel: { turn: [0, 0, -TIPS.by], about: TIPS.about }, hot: { hidden: true, turn: [0, 0, -TIPS.by], about: TIPS.about, at: [0.13, -0.05, 0], scale: [0.35, 0.5, 0.75] } } },
     },
+    swarm: tipping,
     body: [{ at: [0, 0.045, 0], size: [1.3, 0.09, 0.14] }],
     references: [
       {

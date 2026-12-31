@@ -1376,6 +1376,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
 
+### Small fire among a tree's roots, in snow
+
+`traveller-fire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design: a fire made for one night without stones, half a metre across, the snow melted back from it. Its coals and its flames are those of the open hearth.
+
 ### Horse cart
 
 `horse-cart`. Pending Kaisa Langer's review.
@@ -1614,6 +1621,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
 - Changed: The same coals, scattered.
 - Guessed: How they fall: thick in the middle and thin at the edge, with ash under them.
+
+### Coals that roll away over a floor
+
+`coal-runners`. Pending Kaisa Langer's review.
+
+- Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
+- Changed: A few of the same coals, by themselves.
+- Guessed: How they roll: 2.5 m towards +x, a little apart, and they lie where they stop.
 
 ### Shirt front gathered up
 

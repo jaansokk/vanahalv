@@ -208,6 +208,8 @@ const ROAD_THINGS: readonly Row[] = [
   ["bread-half", "the half loaf", "pool pätsi", 202.6, 61],
   ["bread-piece", "the piece of bread", "leivatükk", 203.8, 61],
   ["porridge-steam", "the steam", "aur", 205, 61],
+  ["traveller-fire", "the traveller's fire", "rändaja lõke", 206.6, 61],
+  ["coal-runners", "the rolling coals", "veerevad söed", 208.2, 61],
   // A room's oven, by itself. Its mouth is towards the green.
   ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];
@@ -368,7 +370,7 @@ export default defineLevel({
     { id: "hearth-fire", object: "open-hearth", at: { x: -21, z: 1.4, y: 0.6 }, colour: "#ff9a4a", strength: 7, reach: 6, states: { cold: 0, stick: 0.3 } },
     { id: "camp-light", object: "campfire", at: { x: -12.8, z: 1.4, y: 0.7 }, colour: "#ff9a4a", strength: 5, reach: 5, states: { cold: 0, stick: 0 } },
     { id: "coals-light", object: "glowing-coals", colour: "#ff7a35", strength: 1.5, reach: 2, states: { dull: 0 } },
-    { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0 } },
+    { id: "scattered-light", object: "coals-scattered", at: { x: -17, z: 1.4, y: 0.3 }, colour: "#ff7a35", strength: 2.5, reach: 3, states: { dull: 0, "one-red": 0.1, cold: 0 } },
     { id: "oven-fire", object: "baking-oven", at: { x: 220, z: 51.2, y: 0.7 }, colour: "#ff6a34", strength: 6, reach: 5, states: { cold: 0, shut: 0.1 } },
     { id: "shirt-light", object: "shirt-of-coals", colour: "#ff7a35", strength: 2, reach: 2.5, states: { empty: 0 } },
   ],
