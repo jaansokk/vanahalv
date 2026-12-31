@@ -3,8 +3,8 @@
 // five; as she lands beyond the gap they leap after her and are lost, all at once and saved so; and
 // at the bell two come back, and then three. Every restore brings back exactly those present.
 import { describe, expect, it } from "vitest";
-import { figureInFrame, gather, join, standsOf, stepCompany } from "./companions";
-import { actOut, cameraOf, frame, goTo, outing, RUN, stand, type Outing } from "./companionsTesting";
+import { gather, join, standsOf, stepCompany } from "./companions";
+import { actOut, frame, goTo, outing, RUN, stand, type Outing } from "./companionsTesting";
 import type { Id, LevelState, Place } from "./contract";
 import causeway from "./fixtures/mist-causeway.level";
 import { arrivalAt, arrive, commitStaged, failAttempt, interact, objective, offerAt, restoreSave, returnToCheckpoint, snapshot, startLevel, type Step } from "./state";
@@ -151,9 +151,6 @@ describe("the mist causeway", () => {
         // The middle of the leap, whole still: all over the gap, or nearly.
         if (st.beat !== 1 || Math.abs(st.at - 0.55) >= 1 / 120) return;
         for (const w of c.walkers) expect(w.x, w.id).toBeGreaterThan(14.3);
-        // An upright phone frames the first of them.
-        const phone = cameraOf({ ...o, aspect: 375 / 812 });
-        expect(c.walkers.some((w) => figureInFrame(phone, w, 1.6))).toBe(true);
       });
       expect(least).toBeCloseTo(2.6 / 1.1 / 60, 3);
       expect(most).toBeCloseTo(2.6 / 1.1 / 60, 3);

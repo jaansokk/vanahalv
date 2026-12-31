@@ -90,7 +90,7 @@ import type { TimeOfDay } from "./lib/timeOfDay";
 import { body as inPlay, paced, sized } from "./lib/traversal/body";
 import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
-import { wantsTouch } from "./lib/touch";
+import { phoneUpright, wantsTouch } from "./lib/touch";
 import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
@@ -98,6 +98,7 @@ import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
 import { serif } from "./ui/serif";
 import { TouchControls } from "./ui/TouchControls";
+import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
@@ -134,6 +135,9 @@ const touch = wantsTouch({
   coarse: window.matchMedia?.("(pointer: coarse)").matches ?? false,
   param: params.get("touch"),
 });
+/** Whether the page is taller than wide, and with it whether the player holds a phone upright. */
+const portrait = window.matchMedia?.("(orientation: portrait)");
+const isUpright = () => phoneUpright(touch, window.screen, portrait?.matches ?? false);
 
 /** How long a line stays, and a failure's reason, in milliseconds. */
 const LINE_MS = 4000;
@@ -350,14 +354,29 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   quotesRef.current = quotes;
   const t = useCallback((key: string, name: string | null = null) => textOf(module, language, key, name), [module, language]);
   // The menu, which pauses the level: the frame loop stops, Elli takes no keys and the page under it is inert.
+  // A phone held upright pauses it too, and asks to be turned, unless the menu is open. Behind that the
+  // level goes on loading, for which it has to be drawn.
   const [menu, setMenu] = useState<MenuView | null>(null);
-  const paused = menu !== null;
+  const [upright, setUpright] = useState(isUpright);
+  const asksToTurn = upright && menu === null;
+  const asksRef = useRef(asksToTurn);
+  const paused = menu !== null || asksToTurn;
+  const still = menu !== null || (asksToTurn && open);
+  // Whether the player has had the level before them, open and with the phone the right way round.
+  const [met, setMet] = useState(false);
+  const metRef = useRef(false);
+  useEffect(() => {
+    if (!open || asksToTurn) return;
+    metRef.current = true;
+    setMet(true);
+  }, [open, asksToTurn]);
   const pausedRef = useRef(false);
   const covered = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     pausedRef.current = paused;
+    asksRef.current = asksToTurn;
     if (covered.current) covered.current.inert = paused;
-  }, [paused]);
+  }, [paused, asksToTurn]);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
   // The passage just acted out that shows now, by id. They show one after another, each for a while.
   const [fresh, setFresh] = useState<Id | null>(null);
@@ -990,17 +1009,18 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
 
   // It says so on a resume, once there is something to see.
   useEffect(() => {
-    if (open && opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
-    // Only as the world opens.
+    if (met && opened.how === "resumed" && start.world.ending === null) say("@resumed", false);
+    // Only as the player first sees the world.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [met]);
 
-  // The note that progress isn't being kept stays a while each time it starts.
+  // The note that progress isn't being kept stays a while each time it starts, once nothing covers it:
+  // it isn't said again while writes go on failing.
   useEffect(() => {
-    if (!unsaved) return;
+    if (!unsaved || paused) return;
     const timer = window.setTimeout(() => setUnsaved(false), NOTE_MS);
     return () => window.clearTimeout(timer);
-  }, [unsaved]);
+  }, [unsaved, paused]);
 
   // Interact, once a press: a key or a touch held down acts once, until it is let go. It acts on what
   // the prompt shows, asked again as the key or the touch button goes down from where Elli stands and
@@ -1275,7 +1295,21 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     change.catch((e: unknown) => console.error("Could not change fullscreen", e));
   };
-  // The menu holds play while it is open.
+  // Turned back in the middle of play, a phone finds the menu open, so that play waits for the player's
+  // thumbs, as it does after another app. Held upright from the start, it goes straight on.
+  useEffect(() => {
+    const onTurn = () => {
+      const now = isUpright();
+      setUpright(now);
+      if (!now && asksRef.current && metRef.current && stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
+    };
+    // It may have been turned since the level was first drawn.
+    setUpright(isUpright());
+    portrait?.addEventListener("change", onTurn);
+    return () => portrait?.removeEventListener("change", onTurn);
+  }, []);
+
+  // The menu holds play while it is open, and so does the question to turn the phone.
   useEffect(() => {
     life.emit(paused ? { kind: "hold", why: "menu" } : { kind: "release", why: "menu" });
   }, [life, paused]);
@@ -1290,7 +1324,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       if (document.visibilityState === "hidden") {
         life.emit({ kind: "hold", why: "hidden" });
         keep();
-        if (stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
+        // A phone that is asked to be turned waits already, and is asked again on return.
+        if (stateRef.current.world.ending === null && !asksRef.current) setMenu((m) => m ?? "list");
       } else life.emit({ kind: "release", why: "hidden" });
     };
     const onShow = (e: PageTransitionEvent) => {
@@ -1483,7 +1518,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={still ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
@@ -1558,7 +1593,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />
-          <WorldClock redraw={paused} />
+          <WorldClock redraw={still} />
           <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
@@ -1566,7 +1601,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       <div ref={underwater} className="level-underwater" />
       {shown && <FailureVeil showing={shown} />}
       {!shown && <div className="level-veil" aria-hidden="true" data-kind="fade" data-phase={dark ? "dark" : "look"} style={{ "--phase-ms": "450ms" } as CSSProperties} />}
-      <div ref={covered}>
+      <div ref={covered} data-touch={touch}>
         {touch && !ended && !paused && !shown && (
           <TouchControls
             prompt={page ? turns && plain(t(turns)) : offer && open && !staged ? plain(t(offer.prompt, offer.name)) : null}
@@ -1617,6 +1652,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
         />
         <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} onTurned={onLineTurned} />
       </div>
+      {asksToTurn && <TurnPhone mode={language} />}
       {menu && (
         <Menu
           title={t(module.title)}

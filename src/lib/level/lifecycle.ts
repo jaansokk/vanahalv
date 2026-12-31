@@ -10,7 +10,7 @@
 
 import type { FailureKind, Id } from "./contract";
 
-/** Why play is held: the menu is open, the page is hidden, a failure is being shown, a moment is staged, or Elli reads a book. */
+/** Why play is held: the menu is open or a phone held upright is asked to be turned, the page is hidden, a failure is being shown, a moment is staged, or Elli reads a book. */
 export type HoldReason = "menu" | "hidden" | "presentation" | "moment" | "reading";
 
 export type Transition =
