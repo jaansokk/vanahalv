@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Id, LevelState, Place, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { gather, join, standsOf } from "../../companions";
-import { actOut, DT, frame, goTo, outing, RUN, type Outing } from "../../companionsTesting";
+import { actOut, DT, frame, goTo, outing, RUN, WALK, type Outing } from "../../companionsTesting";
 import { locationAt } from "../../place";
 import { does, resumed } from "../../playTesting";
 import { arrivalAt, arrive, commitStaged, dueFor, type Due } from "../../state";
@@ -54,15 +54,32 @@ function until(play: Play, id: Id, most: number): boolean {
 }
 
 describe("the feast", () => {
-  it("fills by itself: one goes in after the other, each sits down to a bowl, and the host shows him the fold", () => {
+  it("fills by itself: one goes in after the other, and once both are in at the door the host shows him the fold", () => {
     const play = begins(beckoned, ASIDE);
     expect(until(play, "the-confidence", 60), JSON.stringify(play.happened)).toBe(true);
-    const goesOn = ["the-first-goes-in", "the-second-goes-in", "kinsman-sits", "kinswoman-sits", "the-confidence"];
+    const goesOn = ["the-first-goes-in", "the-second-goes-in", "the-confidence"];
     expect(play.happened.map(({ id }) => id).filter((id) => goesOn.includes(id))).toEqual(goesOn);
     // By then he is in at the rail himself, and not only on his way: whatever else the fact says first, it says true now.
     expect(play.o.state.world.facts["he-is-in"]).toBe(true);
-    // Nobody waits about for long.
-    expect(play.o.t).toBeLessThan(30);
+    // Both sit at the table by then, with their spoons in their bowls.
+    for (const id of ["kinsman", "kinswoman"]) expect(play.o.state.world.companions![id]!.stays, id).toMatchObject({ does: "spoon" });
+    expect(["at-fourth", "at-second"].map((id) => play.o.state.world.objects[id]!.state)).toEqual(["eating", "eating"]);
+  });
+
+  it("fills as well with her in the room, where each sits down before her eyes, and the talk waits until she is out again", () => {
+    const play = begins(beckoned, { ...by(-3.4, 0.3), y: POOR_DOOR.floor });
+    until(play, "the-confidence", 25);
+    // The one has further to go, past the other's place, and is by it before her.
+    expect(play.happened.map(({ id }) => id)).toEqual(["the-first-goes-in", "the-second-goes-in", "kinswoman-sits", "kinsman-sits"]);
+    play.o.feet = { ...ASIDE, y: 0 };
+    expect(until(play, "the-confidence", 5)).toBe(true);
+  });
+
+  it("leaves her the way along the wall behind him, as he waits by the window", () => {
+    const [from, to] = [-0.7, HE_WAITS.x + 1.4].map((x) => ({ x, z: HE_WAITS.z - 0.8 })) as [Spot, Spot];
+    const { o } = begins(through(level).find((s) => s.name === "the-choice")!.state, from);
+    expect(goTo(o, to, WALK())).toBeLessThan(0.1);
+    expect(goTo(o, from, WALK())).toBeLessThan(0.1);
   });
 
   it("waits while she stands in the doorway, and goes on once she has left it", () => {

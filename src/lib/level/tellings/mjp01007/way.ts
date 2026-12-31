@@ -23,8 +23,8 @@ export const by = (x: number, z: number, y?: number) => ({ x: POOR.x + x, z: POO
 /** The poor house's door, its floor, and the boulder before its gallery, which is the step. */
 export const POOR_DOOR = { ...by(-2.125, 1.4), floor: 0.45 } as const;
 export const STEP = by(-1.45, 3.5);
-/** Where the rich brother waits for her when he comes to the feast: in the light of the first window, to one side of the way in. */
-export const HE_WAITS = { x: STEP.x + 2.36, z: STEP.z + 0.24 } as const;
+/** Where the rich brother waits for her when he comes to the feast: in the light of the first window, to one side of the way in, and so far from the wall that she gets through behind him. */
+export const HE_WAITS = { x: STEP.x + 2.36, z: STEP.z + 0.7 } as const;
 /** Where the host comes out to him, side by side with him as they are seen from above, and the way to the rail from there, in degrees. */
 export const THE_HOST = { x: HE_WAITS.x - 0.44, z: HE_WAITS.z + 0.44 } as const;
 /** A seat in the poor house as the level has it, and where whoever sits down on it stands first. */

@@ -11,7 +11,8 @@ import { AWAY, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { TAKES } from "../../../figures/houseMoves";
 import { GOES, SPARKS_OVER } from "../../../made/things/bowls";
 import { BOWLS, MENDED, MENDING, OPENED, POOR as HOUSE, poorRoomPlan, SEATS } from "./houses";
-import { beforeIt, by, FENCE, POOR, POOR_DOOR, THE_HOST } from "./way";
+import { beforeIt, by, FENCE, near, POOR, POOR_DOOR, THE_HOST } from "./way";
+import { LIFTS } from "./yard";
 
 export const ROOM = "poor-room";
 export const FLOOR = POOR_DOOR.floor;
@@ -155,10 +156,11 @@ const BY_THE_RED_ONE = by(COALS.x + 0.787, COALS.z - 0.035, FLOOR);
 const PAST_THE_RED_ONE = by(COALS.x - 0.061, COALS.z + 0.495, FLOOR);
 /** The way they look: at the house. */
 const HOME = { x: POOR.x, z: POOR_DOOR.z, y: 1 } as const;
+/** The rich one stands at the rail already, and his kin close behind him. */
 const GUESTS = {
-  rich: comesTo({ x: -13.3, z: 0.7 }),
-  kinsman: comesTo({ x: -14.3, z: -0.1 }),
-  kinswoman: comesTo({ x: -15, z: 0.4 }),
+  rich: comesTo(LIFTS.lane),
+  kinsman: comesTo({ x: FENCE - 1.4, z: 0.55 }),
+  kinswoman: comesTo({ x: FENCE - 2.4, z: 0.2 }),
 };
 /** Inside the door, where whoever goes in or out needs room. */
 export const IN_THE_DOORWAY = { x: [POOR_DOOR.x - 0.7, POOR_DOOR.x + 0.7], z: [POOR_DOOR.z - 1.2, POOR_DOOR.z + 0.3] } as const;
