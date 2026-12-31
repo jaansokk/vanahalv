@@ -8,7 +8,7 @@
 import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Outcome, type Place, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { POOR as HOUSE, SEATS } from "./houses";
-import { BY_HIS_PLACE, COALS, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
+import { BY_HIS_PLACE, COALS, FLOOR, HIS_WAY_IN, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
 import { beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, RAIL, seatAt, STEP, THE_HOST, THEIR_FIRE } from "./way";
 import { canLift, EDGE, fromTheStump, isLow, LIFTS } from "./yard";
@@ -118,7 +118,7 @@ const moments: MomentDef[] = [
   },
   {
     id: "out-of-their-way",
-    beats: [{ seconds: 0.5, waits: 2, elli: { face: { x: STEP.x - 2, z: STEP.z + 0.6, y: 1.2 }, leaves: { x: [-3, STEP.x + 1.2], z: [POOR_DOOR.z - 2.5, -0.6] } } }],
+    beats: [{ seconds: 0.5, waits: 3.5, elli: { face: { x: STEP.x - 2, z: STEP.z + 0.6, y: 1.2 }, leaves: { x: [HIS_WAY_IN.x[0], STEP.x + 1.2], z: [HIS_WAY_IN.z[0], -0.6] } } }],
   },
   {
     // Out by the window he bends to his ear, and shows him the two corners. Then both are there to see: the free place at the table, and the fire.

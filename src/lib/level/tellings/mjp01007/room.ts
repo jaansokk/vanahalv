@@ -118,8 +118,9 @@ const amongThem = (ctx: LevelContext, load: Load): boolean => {
 };
 /** Where the coals lie, he beside them, and his way there from the door, where she may stand before him. */
 const OVER_THE_COALS = { x: [by(COALS.x - 0.55, 0).x, POOR_DOOR.x + 0.45], z: [BY_THE_COALS.z - 0.3, POOR_DOOR.z + 1.2] } as const;
-/** From the yard over the step and in at the door to where he tips them out: with her on it he comes no further than the porch's side. */
-const HIS_WAY_IN = { x: [BY_THE_COALS.x - 0.55, STEP.x + 0.6], z: [BY_THE_COALS.z - 0.45, STEP.z + 0.5] } as const;
+/** From the yard over the step and in at the door to where he tips them out: with her on it he can't get by. */
+export const HIS_WAY_IN = { x: [BY_THE_COALS.x - 0.55, STEP.x + 0.6], z: [BY_THE_COALS.z - 0.45, STEP.z + 0.5] } as const;
+const isInHisWay = ({ at }: LevelContext): boolean => at !== null && at.x > HIS_WAY_IN.x[0] && at.x < HIS_WAY_IN.x[1] && at.z > HIS_WAY_IN.z[0] && at.z < HIS_WAY_IN.z[1];
 /** Where he stands to set something down at a place, on the open side of the table. */
 const beforePlace = (p: { x: number; z: number }) => by(p.x, p.z + TAKES.table, FLOOR);
 
@@ -250,14 +251,6 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // She steps aside, and he comes up to the threshold. From there he is as good as in.
-    id: "out-of-his-way",
-    beats: [
-      { seconds: 0.5, waits: 2, elli: { face: { x: STEP.x, z: STEP.z, y: 1.3 }, leaves: HIS_WAY_IN } },
-      { seconds: 0.4, waits: 3, walk: { poor: { x: POOR_DOOR.x, z: POOR_DOOR.z + 0.4, y: FLOOR } } },
-    ],
-  },
-  {
     id: "coals-tipped-out",
     beats: [
       { seconds: 0.8, waits: 4, walk: { poor: BY_THE_COALS }, elli: { face: COALS_AT, leaves: OVER_THE_COALS } },
@@ -346,6 +339,9 @@ const comeHome = LOADS.map((load): ArrivalDef => ({
 /** The yard and the house, and the step from which he sees the open door. */
 const HER_WAY_HOME = { x: [FENCE + 0.5, 8], z: [-14, 9] } as const;
 const BEFORE_THE_DOOR = { x: STEP.x - 0.25, z: STEP.z + 0.35 } as const;
+/** Whether he is on his way with the coals to `there`, before the door or by the hearth, and stands no further than `far` from the step. */
+const bringsThem = (ctx: LevelContext, there: { x: number; z: number }, far: number): boolean =>
+  ctx.solved("rail-home") && !ctx.solved("coals-down") && ctx.world.companions?.poor?.place?.z === there.z && near(ctx, "poor", BEFORE_THE_DOOR, far);
 const arrivals: ArrivalDef[] = [
   ...itsFull,
   ...comeHome,
@@ -365,18 +361,14 @@ const arrivals: ArrivalDef[] = [
   {
     id: "he-hurries-in",
     area: HER_WAY_HOME,
-    active: (ctx) => ctx.solved("rail-home") && !ctx.solved("coals-down") && near(ctx, "poor", BEFORE_THE_DOOR, 0.9),
+    again: true,
+    active: (ctx) => bringsThem(ctx, BEFORE_THE_DOOR, 0.9) && !isInHisWay(ctx),
     act: () => ({ companions: { poor: waitsAt(BY_THE_COALS) } }),
   },
-  // He is still there after a while, so he can't get past her, or gave up when he couldn't. She sees it, and makes sure that he can.
-  {
-    id: "she-lets-him-in",
-    area: HER_WAY_HOME,
-    after: 3.5,
-    again: true,
-    active: (ctx) => ctx.world.arrived?.includes("he-hurries-in") === true && !ctx.solved("coals-down") && near(ctx, "poor", BEFORE_THE_DOOR, 1.2),
-    act: () => ({ stage: "out-of-his-way" }),
-  },
+  // With her in his way he stays there. She sees it after a moment, and steps aside.
+  { id: "she-lets-him-in", area: HIS_WAY_IN, after: 1.5, again: true, active: (ctx) => bringsThem(ctx, BEFORE_THE_DOOR, 0.9), act: () => ({ stage: "out-of-their-way" }) },
+  // Has she stepped into it only as he set off, he gives up beside the porch. He goes back to the step and tries again.
+  { id: "he-tries-again", area: HER_WAY_HOME, after: 3.5, again: true, active: (ctx) => bringsThem(ctx, BY_THE_COALS, 1.2), act: () => ({ companions: { poor: waitsAt(BEFORE_THE_DOOR) } }) },
   // All five places are laid.
   {
     id: "all-five",
