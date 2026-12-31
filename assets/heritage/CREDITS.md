@@ -1028,7 +1028,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - 76-vuotias kanteleensoittaja Fedja Happo 1917 (KK3015-45), Armas Otto Väisänen, 1917. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:76-vuotias_kanteleensoittaja_Fedja_Happo_1917_(KK3015-45).tif) · Licence: CC BY 4.0. Taken from it: The bare cheeks, the long hanging moustache, and the beard that narrows from the chin to thin wavy points.
 - Miihkali Perttunen, Ladvozero, 1894 (1), I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Miihkali_Perttunen,_Ladvozero,_1894_(1).jpg) · Licence: public domain. Taken from it: The beard from the side, hanging from the chin clear of the throat.
 - Changed: The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.
-- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.
+- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. The dark trousers under the coat, which only show as he holds up its hem. How the beard hangs when he bends.
 
 ### Witch with a hump
 
@@ -1410,7 +1410,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
 
-### Small fire among a tree's roots, in snow
+### Small fire on ground it thawed bare in the snow
 
 `traveller-fire`. Pending Kaisa Langer's review.
 
@@ -1595,6 +1595,15 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
 - Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row.
 - Guessed: Its height. That a farm in the south-east had this kind: the pictures are from Pärnumaa and Saaremaa, as none from Setomaa or Võrumaa could be seen.
+
+### Low garden fence of poles, in snow
+
+`garden-fence-snow`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row. Three poles instead of five.
+- Guessed: Its height, and that a garden had such a fence.
 
 ### End of a fence of poles, its post worn smooth
 
@@ -2148,7 +2157,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The latch sits at 1.05 m, where a child reaches it, and its bar is a third larger than the one in the photograph.
 - Guessed: That a Seto house's front door had such a latch: the photograph is of an inner door from Hiiumaa. The snow.
 
-### Panes for a house with two rooms, two of them lit
+### Panes for a house with two rooms, those of one room lit
 
 `rich-windows`. Pending Kaisa Langer's review.
 

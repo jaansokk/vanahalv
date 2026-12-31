@@ -48,6 +48,24 @@ const scoop: Move = {
   ],
 };
 
+/** Full, but down over the fire again, where it hides nobody behind it. */
+const HELD_LOW: Partial<Key> = { ...STANCE, hips: [0, 0.95, -0.03], lean: [7, 0, -12], back: [6, 0, -12], head: [4, 0, 18], ...spade([-0.32, 1, -0.02], [0, 0.4, 0.98]), load: 1 };
+const holdFull: Move = {
+  label: "Hold the full shovel over the fire",
+  loops: true,
+  seconds: 4.4,
+  enter: 0.9,
+  tool: "shovel",
+  keys: [{ t: 0, ...HELD_LOW }, { t: 0.5, back: [5, 0, -13], head: [0, 0, 16], ...spade([-0.32, 1.01, -0.02], [0, 0.43, 0.98]) }, { t: 1, ...HELD_LOW }],
+};
+const raiseFull: Move = {
+  label: "Raise the full shovel",
+  loops: false,
+  seconds: 1.5,
+  tool: "shovel",
+  keys: [{ t: 0, ...HELD_LOW }, { t: 0.8, ...LIFTED, load: 1 }, { t: 1, load: 1 }],
+};
+
 /** Over the shirt that somebody holds out to him. */
 const over = (shaft: number, up = 0): Partial<Key> => spade([-0.32, 1.2 + up, -0.08], [0, 1.34 + up, 1.08], shaft);
 const tip: Move = {
@@ -155,7 +173,7 @@ export const HEARTHSIDE: Readonly<Record<string, Move>> = { "warm-hands": warms(
 const settles: Move = { ...sitting({ both: { at: [0, 0.21, -0.22], from: "knee", elbow: [1, 0.1, -0.6], palm: [0, -1, 0], along: [-0.35, -0.35, 1], grip: 0.25 }, back: [8, 0, 0] }, 0.12, 0.35), label: "Sit down by the fire", seconds: 2.6, enter: 0.5 };
 
 /** The tall traveller's, with the shovel. He has laid it down when he sits. */
-export const STOKES: Readonly<Record<string, Move>> = { scoop, "tip-shovel": tip, "shovel-rest": rest, "bank-fire": bank, "sit-down": settles };
+export const STOKES: Readonly<Record<string, Move>> = { scoop, "hold-shovel": holdFull, "raise-shovel": raiseFull, "tip-shovel": tip, "shovel-rest": rest, "bank-fire": bank, "sit-down": settles };
 
 /** Before he takes the corners of his coat, bent to them, and as he holds them out. */
 const cornered = (out: number, up: number, ahead: number, grip: number, along: Hold["along"]): Hold => ({ at: [out, up, ahead], from: "place", elbow: [0.9, -0.2, -0.8], palm: [-1, 0.2, 0], along, grip });

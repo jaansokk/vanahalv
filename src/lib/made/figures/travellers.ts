@@ -72,7 +72,7 @@ const bent: MadeFigure = {
     from("singerInProfile", "The beard from the side, hanging from the chin clear of the throat"),
   ],
   changed: "The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.",
-  guessed: "Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.",
+  guessed: "Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. The dark trousers under the coat, which only show as he holds up its hem. How the beard hangs when he bends.",
   moves: movesOf(bentMoves),
   design: {
     build: stooped,
@@ -86,6 +86,8 @@ const bent: MadeFigure = {
       { piece: "mouth" },
       { piece: "fullBeard", of: "beardWhite", sides: 0.78, long: 0.66, full: 0.08, wide: [0.8, 0.42], cheek: -0.08, ends: [0.12, 0.34, 0.78, 1, 0.7, 0.3, 0.12], wave: 0.06, whiskers: 0.26, off: 0.026, seed: 2 },
       ...coat("woolCoarse", 8, 0.026),
+      // Seen when he shows how to hold a hem.
+      { piece: "trousers", of: "woolDark", ease: 0.01, to: 0.78, tucked: true },
       { piece: "stockings", of: "linen" },
       { piece: "shoes", of: "bast", sole: "bast", bast: true },
       { piece: "feltCap", of: "woolGrey" },

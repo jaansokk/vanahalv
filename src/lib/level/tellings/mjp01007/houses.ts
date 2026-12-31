@@ -179,18 +179,19 @@ export const RICH = {
   man: { x: -0.12, z: 2.72 },
   coals: { x: -0.4, z: 1.9 },
   block: { x: 0, z: 6.6 },
-  windows: LIT,
+  windows: LIT.front,
 } as const;
 
 /** The ids of what the house has, for a level's outcomes and beats: each `state` of the door is given to its light too (`doorStands`). */
-export const RICH_IDS = { door: "rich-door", windows: "windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light" } as const;
+export const RICH_IDS = { door: "rich-door", windows: "windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light", fires: ["oven-light", "oven-light-2"] } as const;
 
-/** The door in one of its states, its light with it. */
-export const doorStands = (state: "shut" | "shaken" | "latch-up" | "open"): NonNullable<BeatDef["objects"]> => {
-  const light = state === "open" ? "open" : "shut";
-  return inState({ [RICH_IDS.door]: state, [RICH_IDS.porchLight]: light, [RICH_IDS.snowLight]: light });
-};
-/** Both windows, and with them all the light that comes out of the house. */
+type DoorState = "shut" | "shaken" | "shaken-again" | "latch-up" | "held" | "slammed" | "open";
+/** The door in one of its states by itself, and the light that falls out of it. */
+export const doorIs = (state: DoorState): NonNullable<BeatDef["objects"]> => inState({ [RICH_IDS.door]: state });
+export const doorLightIs = (light: "open" | "shut"): NonNullable<BeatDef["objects"]> => inState({ [RICH_IDS.porchLight]: light, [RICH_IDS.snowLight]: light });
+/** Both together. */
+export const doorStands = (state: DoorState): NonNullable<BeatDef["objects"]> => ({ ...doorIs(state), ...doorLightIs(state === "open" || state === "held" ? "open" : "shut") });
+/** The lit windows, and with them all the light that comes out of the house. */
 export const windowsAre = (state: "lit" | "dark"): NonNullable<BeatDef["objects"]> => inState({ [RICH_IDS.windows]: state });
 
 /**
@@ -214,19 +215,25 @@ export function richHousePlan({ id, at, outside, hall, snow = 0, porch = true, e
   return {
     ...placed,
     locations,
-    shapes: without(placed.shapes, ...RICH_LEFT_OUT, ...(porch ? [] : ["porch-roof"])),
+    shapes: [
+      ...without(placed.shapes, ...RICH_LEFT_OUT, ...(porch ? [] : ["porch-roof"])),
+      // Its back door is shut: through the front one no snow is to be seen behind the hall.
+      { id: `${id}-back-door`, at: [at.x + door.x, base + floor + 1, at.z - door.z], size: [1.1, 2, 0.06], colour: "#3a2c20", hiddenFrom: [hall], of: { building: id } },
+    ] as ShapeDef[],
     sources: [
-      // The oven's fire, as it falls through the two windows. All light from the house goes with it.
-      { id: RICH_IDS.fire, at: spot((LIT[0]! + LIT[1]!) / 2, 4.6, 1.5), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9d4d", strength: 3, reach: 5 },
-      { id: "door-fire", at: spot(0.1, 4.0, 1.2), object: RICH_IDS.door, states: { shut: 0, shaken: 0, "latch-up": 0, open: 1 }, active: (ctx) => ctx.world.objects[RICH_IDS.windows]?.state !== "dark", colour: "#ff9d4d", strength: 3, reach: 4.5 },
+      // The oven's fire, as it falls through the two windows in front. All light from the house goes with it.
+      ...LIT.front.map((x, i) => ({ id: RICH_IDS.fires[i]!, at: spot(x, 4.6, 1.5), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9d4d", strength: 1.8, reach: 4.6 })),
+      { id: "door-fire", at: spot(0.15, 3.4, 1.75), object: RICH_IDS.porchLight, states: { shut: 0, open: 1 }, active: (ctx) => ctx.world.objects[RICH_IDS.windows]?.state !== "dark", colour: "#ff9d4d", strength: 3, reach: 4.5 },
       // Black, so it lights nothing: with no light of its own at all a room is given one, and this hall is to be dark once the fire is out.
       { id: "hall-dark", at: spot(0, 0, 1.5), colour: "#000000", strength: 4, reach: 0.5 },
-      { id: "hall-fire", at: spot(1.7, 1.5, 1.9), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9444", strength: 6, reach: 4 },
+      // From the side of the open door, so that it falls on the face of whoever opens it too.
+      { id: "hall-fire", at: spot(0.8, 2.8, 1.75), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9444", strength: 6, reach: 4 },
     ] as LightSourceDef[],
     objects: [
       put("latch-door", RICH_IDS.door, names.door, spot(door.x, door.z, floor)),
       put("rich-windows", RICH_IDS.windows, names.light, spot(0, 0, PANES), { solidIn: [] }),
-      ...LIT.map((x, i) => put("window-light", `window-light-${i + 1}`, names.light, spot(x, door.z, lies), LIGHT)),
+      ...LIT.front.map((x, i) => put("window-light", `window-light-${i + 1}`, names.light, spot(x, door.z, lies), { ...LIGHT, glowsWith: RICH_IDS.fires[i]! })),
+      ...LIT.gable.map(({ x, z }, i) => put("window-light", `gable-light-${i + 1}`, names.light, spot(x, z, lies), { ...LIGHT, yaw: 90, glowsWith: RICH_IDS.fires[1] })),
       put("door-light", RICH_IDS.porchLight, names.light, spot(door.x, door.z, floor), LIGHT),
       put("door-light-snow", RICH_IDS.snowLight, names.light, spot(door.x, door.z, lies), LIGHT),
       put("floor-light", "hall-floor-light", names.light, spot(2.7, 0.78, floor + 0.004), { ...LIGHT, yaw: 270 }),

@@ -763,6 +763,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       else area(x.onto.area, `${path}.onto.area`);
       if (x.gesture === undefined) add("malformed", `${path}.onto`, "She gets up onto something for what she then does with her whole body: give it a gesture.");
     }
+    if (x.stands !== undefined) {
+      const at = x.stands;
+      if (!isRecord(at) || !isNumber(at.x) || !isNumber(at.z)) add("malformed", `${path}.stands`, "stands is { x, z }: where she stands for it.");
+      else if (x.onto !== undefined) add("malformed", `${path}.stands`, "She does it from up on something: leave stands out.");
+      else if (![...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && inArea(l.area as never, at as never))) add("bad-geometry", `${path}.stands`, "Where she is to stand is outside every location.");
+    }
     if (x.jumps !== undefined && typeof x.jumps !== "boolean") add("malformed", `${path}.jumps`, "jumps is true or false.");
     if (x.jumps === true && x.gesture !== undefined) add("malformed", `${path}.jumps`, "She jumps with empty hands: leave gesture out.");
     if (x.walksUp !== undefined && typeof x.walksUp !== "boolean") add("malformed", `${path}.walksUp`, "walksUp is true or false.");
@@ -931,6 +937,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (a.after !== undefined) {
       if (a.hangs !== undefined) add("malformed", `${path}.after`, "How long she hangs before it happens is its hangsFor: leave after out.");
       else if (!(isNumber(a.after) && a.after > 0)) add("malformed", `${path}.after`, "after is how many seconds of play it waits, more than 0.");
+    }
+    if (a.again !== undefined) {
+      if (a.again !== true) add("malformed", `${path}.again`, "again is true, or left out.");
+      else if (a.active === undefined) add("malformed", `${path}.again`, "What happens every time needs an active that its own outcome ends, or it happens again in the next frame.");
     }
     if (a.hangsFor !== undefined) {
       if (a.hangs === undefined) add("malformed", `${path}.hangsFor`, "Only an arrival by hanging takes a time to hang: give it hangs, or leave hangsFor out.");
@@ -1501,6 +1511,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (x.height !== undefined && !(isNumber(x.height) && x.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
       if (x.flies !== undefined && typeof x.flies !== "boolean") add("malformed", `${path}.flies`, "flies is true or false.");
       if (!(isNumber(x.speed) && x.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
+      if (x.enters !== undefined && x.enters !== true) add("malformed", `${path}.enters`, "enters is true, or left out.");
       if (x.waits !== undefined && !(isNumber(x.waits) && x.waits > 0)) add("bad-geometry", `${path}.waits`, "waits is how near she comes before it goes on, in metres, above 0.");
       if (!Array.isArray(x.path) || x.path.length < 2) add("bad-geometry", `${path}.path`, "A guide's way has at least two points.");
       else x.path.forEach((p, j) => inSome(p, `${path}.path[${j}]`));

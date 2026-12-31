@@ -52,6 +52,13 @@ describe("what a made thing hides", () => {
     for (const aside of [-0.3, -0.2, -0.12, 0.12, 0.2, 0.3]) expect(behind(aside), `${aside}`).toBeLessThanOrEqual(1);
   });
 
+  it("isn't beside a post, which is thinner than she is", () => {
+    // The rail's post at its pin, and the rail in its high fork across her.
+    const behind = (aside: number) => hidden("lane-rail", 1.15 - 0.6 - aside / Math.SQRT2, -0.6 + aside / Math.SQRT2, { state: "up" });
+    expect(behind(0)).toBeGreaterThan(0);
+    for (const aside of [-0.3, -0.22, 0.22, 0.3]) expect(behind(aside), `${aside}`).toBeLessThan(4);
+  });
+
   it("goes with the thing's state, and with one that isn't shown", () => {
     // The apple tree's crown, up and lying on the ground.
     const standing = hidden("apple-tree", -1.3, -1.6);

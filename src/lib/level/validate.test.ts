@@ -1387,6 +1387,9 @@ describe("companions, arrivals and staged moments", () => {
   it("refuses an arrival nowhere in the level, without an act, or that names what the level lacks", () => {
     expect(found((m) => (at(m, "arrivals").area = { x: [50, 52], z: [0, 4] }))).toEqual([["bad-geometry", "arrivals[0].area"]]);
     expect(found((m) => delete at(m, "arrivals").act)).toEqual([["malformed", "arrivals[0].act"]]);
+    // What happens every time has to say when it can, or it would never stop.
+    expect(found((m) => (at(m, "arrivals").again = true))).toEqual([["malformed", "arrivals[0].again"]]);
+    expect(found((m) => Object.assign(at(m, "arrivals"), { again: true, active: () => true }))).toEqual([]);
     for (const [outcome, what] of [
       [{ stage: "no-moment" }, /moment "no-moment"/],
       [{ companions: { oak: { doing: "away" } } }, /companion "oak"/],
@@ -1627,7 +1630,7 @@ describe("companions, arrivals and staged moments", () => {
     for (const over of [{ gesture: "eat", bite: "nothing-such" }, { bite: "bread-piece" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].bite"]);
     for (const over of [{ walksUp: 1 }, { gesture: "heave" }]) expect(walksUp(over)).toEqual(["malformed interactions[0].walksUp"]);
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
-    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick", "knock", "hem", "beckon", "hoist"]) expect(by(gesture)).toEqual([]);
+    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick", "knock", "hem", "beckon", "hoist", "latch"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);
     const onto = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: "hoist", onto: { area: { x: [1, 2], z: [1, 2] }, y: 0.4 } }, over)).map(([code, path]) => `${code} ${path}`);
     expect(onto({})).toEqual([]);

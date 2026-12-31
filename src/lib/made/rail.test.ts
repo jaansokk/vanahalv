@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { bodyIn, findThing, layersOf, poseOf, shownState, statesOf } from "./catalogue";
 import type { PartPose } from "./contract";
 import { placing } from "./moving";
-import { FORKS } from "./things/fences";
+import { FORKS } from "./railWay";
 
 const rail = findThing("lane-rail")!;
 const points = (surface: string, part: string) => layersOf(rail).filter((l) => l.surface === surface && l.part === part).flatMap((l) => {
@@ -24,7 +24,7 @@ const atPost = (pose: PartPose | null) => {
   const near = moved(pose).filter((p) => p.x < -0.95);
   return { low: Math.min(...near.map((p) => p.y)), high: Math.max(...near.map((p) => p.y)), z: near.reduce((n, p) => n + p.z, 0) / near.length };
 };
-const CHANGES = [["low", "out"], ["low-marked", "out"], ["out", "tried"], ["out", "high"], ["tried", "high"], ["high", "out"], ["high", "low-marked"], ["tried", "low-marked"], ["out", "low-marked"]] as const;
+const CHANGES = [["low", "out"], ["low-marked", "out"], ["out", "tried"], ["out", "high"], ["tried", "high"], ["high", "out"], ["high", "low-marked"], ["tried", "low-marked"], ["out", "low-marked"], ["low", "raised"], ["slipped", "raised"], ["high", "lowered"], ["raised", "lowered"], ["high", "slipped"], ["lowered", "out"]] as const;
 
 describe("the rail across a lane", () => {
   it("lies in each fork, the high one far over the low one", () => {
@@ -60,13 +60,17 @@ describe("the rail across a lane", () => {
     }
   });
 
-  it("bars a man's way while it is low or tried, and nobody's in the high fork", () => {
+  it("bars a man's way while it is low or tried, and in the high fork only by its pin, where he would hit his head", () => {
     const over = (state: string) => bodyIn(rail, shownState(rail, state)).filter((b) => Math.abs(b.at[0]) < 1);
-    for (const state of ["low", "low-marked", "out", "tried"]) {
+    for (const state of ["low", "low-marked", "lowered", "slipped", "out", "tried"]) {
       for (const b of over(state)) expect(b.at[1] - b.size[1] / 2, state).toBeLessThan(1.6);
       expect(over(state).length, state).toBeGreaterThan(0);
     }
-    expect(over("high")).toEqual([]);
+    for (const state of ["high", "raised"]) for (const b of over(state)) {
+      // A child goes under it anywhere.
+      expect(b.at[1] - b.size[1] / 2, state).toBeGreaterThan(1.3);
+      expect(b.at[0] - b.size[0] / 2, state).toBeGreaterThan(0.4);
+    }
     // He goes through upright within a step of the post.
     const wood = placing(poseOf(rail, "high", "rail"));
     const above = points("wood", "rail").map((p) => p.applyQuaternion(wood.turn).add(wood.at)).filter((p) => p.x < -0.45 && p.x > -0.95);

@@ -161,7 +161,7 @@ type Load = keyof typeof LOADS;
 const LOADED: Partial<Record<string, Load>> = { shovel: "coals", bowl: "porridge", loaf: "torn" };
 
 /** A piece torn off a dark loaf. */
-const crusty = (r: number, scale: V3, seed: number): Drawn[] => [{ surface: "breadCrumb", geometry: toned(ball(r, scale, 0.3, 2), (x, y, z) => (y > r * 0.2 ? 0.34 : 0.55) * (0.9 + 0.2 * hash3(x * 40, y * 40 + seed, z * 40))) }];
+const crusty = (r: number, scale: V3, seed: number, light = 1): Drawn[] => [{ surface: "breadCrumb", geometry: toned(ball(r, scale, 0.3, 2), (x, y, z) => (y > r * 0.2 ? 0.34 : 0.55) * light * (0.9 + 0.2 * hash3(x * 40, y * 40 + seed, z * 40))) }];
 
 /**
  * A tool as it is held: along y from the lower hand, the left, to the upper one, which is at the
@@ -223,7 +223,8 @@ const TOOLS = {
   bowl,
   /** A piece of bread in the right hand, and one in the left. */
   bread: (): Drawn[] => crusty(0.052, [1.15, 0.75, 0.95], 1),
-  "bread-left": (): Drawn[] => crusty(0.056, [1.15, 0.75, 0.95], 2),
+  // Larger and paler, as it is seen from across a yard, before a dark shirt or a lit room.
+  "bread-left": (): Drawn[] => crusty(0.085, [1.15, 0.7, 0.95], 2, 2.1),
   /** Half a loaf in both hands: most of it in the left, and what is torn off it in the right. */
   loaf: (): Drawn[] => crusty(0.088, [0.92, 0.72, 1.1], 3),
   /** A wooden spoon in the right hand, its bowl past the thumb. */

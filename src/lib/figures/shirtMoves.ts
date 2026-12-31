@@ -13,10 +13,11 @@ const corner = (out: number, up: number, ahead: number, more: Partial<Hold> = {}
 const lowCorner = (out: number, up: number, ahead: number, more: Partial<Hold> = {}): Hold => ({ ...corner(out, up, ahead), from: "place", ...more });
 const HELD = { l: 1, r: 1 } as const;
 
-/** The fold level before his waist, the elbows bent and a little out. `by` lifts it. */
-const borne = (by = 0): Hold => corner(0.085, -0.62 + by, 0.43);
+/** The fold level before his waist, the elbows bent and near his sides, so that the cloth hangs out before him and isn't one round heap with his arms. `by` lifts it, and `left` swings it to his left. */
+const NEAR: Partial<Hold> = { elbow: [0.4, -1, -0.7] };
+const borne = (by = 0, left = 0): Pick<Key, "l" | "r"> => ({ l: corner(0.085 + left, -0.62 + by, 0.43, NEAR), r: corner(0.085 - left, -0.62 + by, 0.43, NEAR) });
 /** Standing with it, leaning back a little from the load. */
-export const BEARS: Omit<Key, "t"> = { hips: [0, 0.98, 0.01], lean: [-1, 0, 0], back: [-2, 0, 0], head: [14, 0, 0], both: borne(), gathered: HELD, left: { at: [0.05, 0, 0.03], out: 12 }, right: { at: [0.05, 0, -0.02], out: 12 } };
+export const BEARS: Omit<Key, "t"> = { hips: [0, 0.98, 0.01], lean: [-1, 0, 0], back: [-2, 0, 0], head: [14, 0, 0], ...borne(), gathered: HELD, left: { at: [0.05, 0, 0.03], out: 12 }, right: { at: [0.05, 0, -0.02], out: 12 } };
 
 /** Where the hem hangs beside his thighs, for the hands to take it. */
 const atHem = (grip: number): Hold => lowCorner(0.24, 0.905, 0.1, { elbow: [0.8, 0, -1], palm: [-1, 0, 0], along: [-0.1, -1, 0.25], grip });
@@ -39,11 +40,13 @@ const bear: Move = {
   loops: true,
   seconds: 3.4,
   arms: true,
+  inStep: true,
   keys: [
+    // It hangs from his hands: it swings over from one side to the other, and dips as each foot comes down.
     { ...BEARS, t: 0 },
-    { t: 0.3, head: [18, 0, 3], both: borne(0.012) },
-    { t: 0.55, head: [6, 0, 0], both: borne(0.004) },
-    { t: 0.8, head: [8, 0, -3], both: borne(0.014) },
+    { t: 0.27, head: [18, 0, 3], ...borne(0.018, 0.026) },
+    { t: 0.5, head: [6, 0, 0], ...borne(-0.004) },
+    { t: 0.77, head: [8, 0, -3], ...borne(0.018, -0.026) },
     { ...BEARS, t: 1 },
   ],
 };

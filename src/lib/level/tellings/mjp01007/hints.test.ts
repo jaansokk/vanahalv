@@ -20,8 +20,14 @@ const byTheRail = { x: FENCE + 1.2, z: 1 };
 /** The world once she has come to `feet`, and what hints there. */
 function hintAt(from: LevelState, feet: Spot): { hint: Id | null; seen: boolean; state: LevelState } {
   const place = { location: locationAt(level.locations, { y: 0, ...feet })!, y: 0, ...feet };
-  const comes = arrivalAt(level, from, place, true);
-  const state = comes?.id.startsWith("she-is-") ? arrive(level, from, comes.id, place).state : from;
+  let state = from;
+  // One thing comes after another, up to a staged moment: the rich brother may set off with her first.
+  for (;;) {
+    const next = arrivalAt(level, state, place, true);
+    const then = next ? arrive(level, state, next.id, place).state : state;
+    if (then === state) break;
+    state = then;
+  }
   return { hint: stepFor(level, state)?.id ?? null, seen: inputFor(level, state, place).stirReady(), state };
 }
 

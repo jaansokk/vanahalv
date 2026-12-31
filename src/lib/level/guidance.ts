@@ -178,6 +178,8 @@ export function cameraSees(module: LevelModule, state: LevelState, feet: Place, 
   const fades = stepFades(module, state.world, shotAt(module, feet.location, feet));
   const faded = [
     ...(module.shapes ?? []).filter((s) => goneBy(fades, wallsKey(s.hiddenFrom)) === 1).map((s) => s.id),
+    // Nor does what isn't drawn: a side lane has a bound of the country right before the camera.
+    ...(module.landscape?.bounds ?? []),
     ...terrain.solids.filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 1).map((s) => s.id),
   ];
   return (p) => {
@@ -274,7 +276,7 @@ export function swept(route: Route, radius: number, clear: (a: Spot, b: Spot) =>
 /**
  * The route `guide` can run now with Elli's feet at `feet`, in `state` as play shows it with the rooms
  * in `closed` closed, or null while it can't. It starts at the first point of its way the player
- * `sees`, so it never starts out of sight: until one is seen, it waits. Its way must be clear in the
+ * `sees`, or, where it `enters`, at the one before: until one is seen, it waits. Its way must be clear in the
  * world as it stands. A shut door that offers something ends it there, where it waits and fades;
  * anything else in the way, or a point in a closed room, holds it back. A bird sweeps round its corners.
  */
@@ -301,6 +303,7 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
     }
   }
   if (start < 0) return null;
+  if (guide.enters && start > 0) start--;
   const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
   const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
   const route: Route = { guide: guide.id, points, stops, end: end - start, leaves, ...(guide.waits !== undefined && { waits: guide.waits }) };

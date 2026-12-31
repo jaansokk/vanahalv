@@ -6,11 +6,12 @@
 // Pending review: that he takes the bread and stays isn't in the telling.
 
 import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Place, type Scene } from "@vanahalv/level";
-import { BY_THE_FIRE, waitsAt } from "./cast";
+import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { POOR as HOUSE, SEATS } from "./houses";
 import { BY_HIS_PLACE, COALS, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
-import { ASH, beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, seatAt, STEP, THE_HOST } from "./way";
-import { LIFTS } from "./yard";
+import { RAISES } from "../../../made/railWay";
+import { beforeIt, by, FENCE, HE_WAITS, near, POOR_DOOR, RAIL, seatAt, STEP, THE_HOST, THEIR_FIRE } from "./way";
+import { LIFTS, LOWERS } from "./yard";
 
 const YARD = "poor-yard";
 const GUESTS_SEAT = seatAt(SEATS.guest);
@@ -44,7 +45,8 @@ const f = (ctx: LevelContext) => ctx.world.facts;
 const IN_THE_HOUSE = { x: [by(-4.7, 0).x, by(4.7, 0).x], z: [by(0, -2.8).z, by(0, 1.3).z] } as const;
 /** What the rich one looks at from the yard: the open door. */
 const IN_AT_THE_DOOR = { x: POOR_DOOR.x, z: POOR_DOOR.z } as const;
-const THE_ASH = { x: ASH.x - 1, z: 0, y: 1.2 } as const;
+/** Where the picture goes as they come, and the rail before the one who lifts it. */
+const [AT_THE_RAIL, THE_RAIL] = [{ x: FENCE + 1, z: 0 }, { x: FENCE + RAIL.before, z: LIFTS.lane.z }] as const;
 
 const seated = (seat: (typeof SEATS)["host" | "guest"] | (typeof SEATS)["bench"][number], does?: string): CompanionChange => waitsAt(beforeIt(seat), { sit: seatAt(seat), ...(does ? { does } : {}) });
 const HOST_SITS = seated(SEATS.host);
@@ -69,11 +71,13 @@ const moments: MomentDef[] = [
     // The one who shut his door holds the rail for the others.
     id: "they-come",
     beats: [
-      { seconds: 1.6, waits: 3, quote: "all-his-kin", elli: { face: { x: FENCE, z: 0, y: 1.4 }, leaves: { x: [-3, THE_HOST.x + 0.5], z: [-4.6, THE_HOST.z + 0.5] } }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 2, waits: 2, walk: { rich: LIFTS.lane }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 0.8, does: { rich: "raise-rail" }, face: { rich: { x: FENCE + 0.14, z: LIFTS.lane.z } }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 1.8, does: { rich: "raise-rail" }, objects: { rail: { state: "high" } }, face: { rich: { x: FENCE + 0.14, z: LIFTS.lane.z } }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 1.8, waits: 4.5, does: { rich: "hold-rail" }, walk: { kinsman: { x: FENCE + 3, z: -0.05 }, kinswoman: { x: FENCE + 1.8, z: 0 } }, face: { rich: { x: FENCE + 0.14, z: LIFTS.lane.z } }, camera: { x: FENCE + 2, z: 0 } },
+      { seconds: 1.6, waits: 3, quote: "all-his-kin", elli: { face: { x: FENCE, z: 0, y: 1.4 }, leaves: { x: [-3, THE_HOST.x + 0.5], z: [-4.6, THE_HOST.z + 0.5] } }, camera: AT_THE_RAIL },
+      { seconds: 1.6, waits: 2, walk: { rich: LIFTS.lane }, camera: AT_THE_RAIL },
+      { seconds: 0.4, face: { rich: THE_RAIL }, camera: AT_THE_RAIL },
+      // It goes up in his hands, and he holds it there while they go through beside him.
+      { seconds: RAISES.seconds, does: { rich: "raise-rail" }, objects: { rail: { state: "raised" } }, face: { rich: THE_RAIL }, camera: AT_THE_RAIL },
+      { seconds: 1.8, waits: 4.5, does: { rich: "hold-rail" }, objects: { rail: { state: "high" } }, walk: { kinsman: { x: FENCE + 3.2, z: -0.05 }, kinswoman: { x: FENCE + 1.8, z: 0.2 } }, face: { rich: THE_RAIL }, camera: { x: FENCE + 2, z: 0 } },
+      { seconds: 1.1, does: { rich: "leave-rail" }, face: { rich: THE_RAIL }, camera: { x: FENCE + 2, z: 0 } },
     ],
   },
   {
@@ -89,7 +93,7 @@ const moments: MomentDef[] = [
       // In at the door he looks, and out along the lane.
       { seconds: 0.7, face: { rich: IN_AT_THE_DOOR, poor: IN_AT_THE_DOOR } },
       { seconds: 2, away: THE_FREE_END },
-      { seconds: 2, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, face: { rich: { x: FENCE, z: 0 } } },
+      { seconds: 2, away: THEIR_FIRE, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, does: KEEPING.does, face: { ...KEEPING.face, rich: { x: FENCE, z: 0 } } },
       { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },
@@ -147,13 +151,6 @@ const whereabouts: ArrivalDef[] = (
 
 const HE_SITS = { companions: { rich: seated(SEATS.guest) }, facts: { "he-sits": true } } as const;
 const arrivals: ArrivalDef[] = [
-  // Once they are past him he comes in under it himself, and it falls behind the last of them.
-  {
-    id: "he-comes-in-after-them",
-    area: { x: [-16.2, 8], z: [-14, 9] },
-    active: (ctx) => ctx.solved("guests-in") && !f(ctx)["he-is-in"] && (ctx.companion("rich")?.x ?? -99) > FENCE + 1.1 && (["kinsman", "kinswoman"] as const).every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 0.8),
-    act: () => ({ objects: { rail: { state: "low-marked" } }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }),
-  },
   {
     id: "the-first-goes-in",
     area: { x: [-16.2, 8], z: [-14, 9] },
@@ -175,7 +172,8 @@ const arrivals: ArrivalDef[] = [
   })),
   {
     id: "the-confidence",
-    area: { x: [HE_WAITS.x - 2.6, HE_WAITS.x + 2.2], z: [-3.6, HE_WAITS.z + 2.4] },
+    // Down in the yard: on the porch or the step she would stand in the host’s way in. Wide enough that she needn't stir from where she beckoned.
+    area: { x: [HE_WAITS.x - 5.5, HE_WAITS.x + 3.5], z: [STEP.z + 0.4, HE_WAITS.z + 3.5] },
     active: (ctx) => f(ctx)["he-is-in"] === true && !ctx.solved("confided") && ctx.world.objects[THEIRS.kinsman]!.state === "eating" && ctx.world.objects[THEIRS.kinswoman]!.state === "eating" && near(ctx, "poor", THE_HOST, 2) && near(ctx, "rich", HE_WAITS, 1.6),
     act: () => ({
       stage: "confidence",
@@ -183,8 +181,8 @@ const arrivals: ArrivalDef[] = [
         ...KIN,
         poor: HOST_SITS,
         rich: waitsAt(HE_WAITS, { does: "try-fold" }),
-        tall: waitsAt(BY_THE_FIRE.tall),
-        bent: waitsAt(BY_THE_FIRE.bent, { does: "warm-hands" }),
+        tall: waitsAt(BY_THE_FIRE.tall, KEEPS_THE_FIRE.tall),
+        bent: waitsAt(BY_THE_FIRE.bent, KEEPS_THE_FIRE.bent),
       },
       // The fire is there to see all the while, and so is his place, with its steam.
       objects: { "ash-fire": { state: "burning" } },
@@ -234,7 +232,7 @@ export const feastScene: Scene = {
         stage: "they-come",
         // What stands there has had time to cool, but for the place that is still free.
         objects: { rail: { state: "high" }, "at-host": { state: "full" }, "at-third": { state: "full" } },
-        companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
+        companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(LOWERS.house, { does: "stand", yaw: LOWERS.house.yaw }), poor: waitsAt(THE_HOST) },
         facts: { where: "yard" },
         solve: "guests-in",
         checkpoint: "on-the-step",

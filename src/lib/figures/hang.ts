@@ -68,6 +68,8 @@ const HELD_AT = 3;
 const BESIDE = [0.4, 0.12];
 /** The hollow's floor under and behind the line between the hands, and its front: how far down and how far ahead each is, in metres. */
 const HOLLOW = { floor: [0.195, -0.035], front: [0.13, 0.085], hem: [0.055, 0.09] } as const;
+/** How much closer to the legs the rest of it is drawn while the front is held up, and how much less of it goes along with a leg that swings out beside it. */
+const DRAWN = { in: 0.1, less: 0.5 } as const;
 /** How long a shirt is below the belt, in metres, and how much deeper a hollow is for each metre more. */
 const [SHIRT, DEEPER] = [0.45, 1.3];
 const AXES = [[0, "x"], [1, "y"], [2, "z"]] as const;
@@ -169,6 +171,8 @@ export function netFor(cut: NetCut): Net {
   }
 
   let kept = 1;
+  /** How far the front is taken up, from 0 to 1. */
+  let drawn = 0;
   function hang(from: HangFrom, seated: number, seat: number, lifted = 0, gathered: Gathered | null = null): void {
     kept = 1 - lifted;
     fixed.multiplyMatrices(from.bones.get(cut.bone)!.matrixWorld, from.inverse);
@@ -182,6 +186,7 @@ export function netFor(cut: NetCut): Net {
     ahead.addScaledVector(down, -ahead.dot(down)).normalize();
     left.crossVectors(ahead, down).normalize();
     setBalls(from);
+    drawn = gathered ? smooth(0, 0.3, Math.max(gathered.l, gathered.r)) : 0;
 
     // The belt's row goes with the hips.
     for (let c = 0; c < columns; c++) along.fromArray(rest, c * 3).applyMatrix4(fixed).toArray(now, c * 3);
@@ -191,7 +196,8 @@ export function netFor(cut: NetCut): Net {
       // The cloth beside what is pushed out goes some of the way with it.
       for (let c = 0; c < columns; c++) {
         const [a, b] = [swing[(c + 1) % columns]!, swing[(c + columns - 1) % columns]!];
-        evened[c] = Math.max(swing[c]!, (a + b) * 0.46, Math.max(a, b) * 0.75);
+        const goes = 1 - DRAWN.less * drawn;
+        evened[c] = Math.max(swing[c]!, (a + b) * 0.46 * goes, Math.max(a, b) * 0.75 * goes);
       }
       for (let c = 0; c < columns; c++) lay(r, c, evened[c]!, seated, seat, lying);
     }
@@ -221,7 +227,7 @@ export function netFor(cut: NetCut): Net {
       const out = (ax - origin.x) * wx + (ay - origin.y) * wy + (az - origin.z) * wz;
       // Lying down, what stands up from the legs sinks onto them.
       const sinks = 1 - lying * (0.3 + (cut.heavy ? 0.6 : 0.2) * Math.max(0, wy));
-      const lean = Math.asin(Math.min(0.9, Math.max(lying > 0.5 ? -0.5 : 0, ((wide[i]! * sinks - out) * kept) / length)));
+      const lean = Math.asin(Math.min(0.9, Math.max(lying > 0.5 ? -0.5 : 0, ((wide[i]! * sinks * (1 - DRAWN.in * drawn) - out) * kept) / length)));
       by = lean;
       const most = r < 3 && rows > 4 ? MOST + 0.5 : MOST;
       const knees = rows > 4 ? -2.5 : -0.8;

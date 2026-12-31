@@ -37,8 +37,8 @@ describe.each(KINDS)("to %s", (how) => {
     expect(at).toBeGreaterThan(APPROACH_S);
   });
 
-  it("lasts some two seconds, or a little more for both hands full of gold, for berries into a basket and to show somebody her hem, during which further presses wait and she looks at it", () => {
-    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" || how === "pick" || how === "hem" ? 2.6 : 2.1);
+  it("lasts some two seconds, or a little more for both hands full of gold, for berries into a basket, to show somebody her hem and to lift a latch, during which further presses wait and she looks at it", () => {
+    expect(WORK[how].s).toBeLessThanOrEqual(how === "scoop" || how === "pick" || how === "hem" || how === "latch" ? 2.6 : 2.1);
     expect(busy(g)).toBe(true);
     expect(gesturePose(g)).toEqual({ reach: 0, crouch: 0, toes: 0, lift: 0, heave: 0, look: "point" });
     expect(stepGesture(g, WORK[how].s)).toBeNull();
