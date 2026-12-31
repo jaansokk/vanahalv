@@ -2,8 +2,9 @@
 // her whole body, and their tests. Nothing here comes from a tale. A carter bears a lantern and goes
 // with Elli through the gap in a fence to a dark shed. She knocks, and its door swings open. There he sets
 // the lantern down on a block. She shows a herder who waits in there the lap of her gown, and
-// the herder takes the lantern up and is beckoned along. At the ember pit the carter has coals shovelled
-// into a held-up shirt front, bears them after Elli, and tips them out on the shed's hearth. On the lane
+// the herder takes the lantern up and is beckoned along. At the ember pit a stoker shovels coals
+// into the front of a porter's own shirt. The porter bears them after Elli, past a frozen puddle that gives
+// their light back, and tips them out on the shed's hearth. On the lane
 // beyond the yard, seen from the side, one end of a long rail lies in a low notch. From the ground she can't
 // lift it to the high one, and from the stump beside it she can.
 //
@@ -26,6 +27,9 @@ const FLAME = "#ffcf86";
 const BLOCK = { x: 1.6, z: -5.2 };
 const ON_THE_BLOCK = { location: "shed", ...BLOCK, y: 0.42 };
 const PIT = { x: 5, z: 4.4 };
+/** Whoever shovels stands before the pit, and whoever the coals are for a shovel's length to one side. */
+const STOKER = { x: 5, z: 3.4 };
+const PORTER = { x: 6.05, z: 3.4 };
 const LANE = 4.4;
 /** The rail lies before her as she stands on the lane. */
 const RAIL = { x: 14.8, z: LANE + 0.26, low: 0.7, high: 1.9 };
@@ -65,6 +69,9 @@ export default defineLevel({
       yard: "Yard",
       shed: "Shed",
       carter: "the carter",
+      porter: "the porter",
+      stoker: "the stoker",
+      coals: "the coals",
       herder: "the herder",
       lantern: "the lantern",
       block: "the block",
@@ -88,7 +95,7 @@ export default defineLevel({
       "hand-over": "Ask the herder to take it",
       "is-handed-over": "The herder takes up the lantern.",
       fill: "Ask for coals",
-      "is-filled": "The carter holds out the shirt front, and it fills with coals.",
+      "is-filled": "The porter holds out his shirt front, and it fills with coals.",
       tip: "Have them tipped out here",
       "is-tipped": "The coals fall on the hearth. It is warm in the shed.",
       wait: "Tell the carter to wait",
@@ -102,6 +109,9 @@ export default defineLevel({
       yard: "Õu",
       shed: "Kuur",
       carter: "voorimees",
+      porter: "kandja",
+      stoker: "tulehoidja",
+      coals: "söed",
       herder: "karjus",
       lantern: "latern",
       block: "pakk",
@@ -125,7 +135,7 @@ export default defineLevel({
       "hand-over": "Palu karjusel see võtta",
       "is-handed-over": "Karjus võtab laterna.",
       fill: "Küsi süsi",
-      "is-filled": "Voorimees hoiab särgisaba lahti ja see saab süsi täis.",
+      "is-filled": "Kandja hoiab särgisaba lahti ja see saab süsi täis.",
       tip: "Palu need siia valada",
       "is-tipped": "Söed kukuvad koldele. Kuuris on soe.",
       wait: "Ütle voorimehele, et ta ootaks",
@@ -145,12 +155,13 @@ export default defineLevel({
   sources: [
     { id: "lantern-light", object: "lantern", colour: "#ffb766", strength: 6, reach: 5 },
     // The coals light up as they fall in, and lose their glow slowly.
-    { id: "coals-light", object: "shirt", colour: "#ff8a3d", strength: 6, reach: 4.5, states: { laid: 0, empty: 0 }, falls: 2 },
+    { id: "coals-light", object: "coals", colour: "#ff8a3d", strength: 6, reach: 4.5, states: { empty: 0, tipped: 0 }, falls: 2 },
     { id: "pit-light", at: { ...PIT, y: 0.4 }, colour: "#ff8a3d", strength: 3, reach: 3 },
     { id: "hearth-light", object: "hearth", colour: "#ff8a3d", strength: 7, reach: 6, states: { dull: 0 }, rises: 2 },
   ],
   shapes: [
     { id: "yard-ground", at: [0, -0.25, -1.5], size: [16, 0.5, 17], colour: GROUND },
+    { id: "puddle", at: [2.6, -0.04, 3.2], size: [2.4, 0.08, 1.8], ice: { mirrors: ["coals-light", "lantern-light"] } },
     { id: "fence-west", at: [-8, 0.5, 2], size: [0.15, 1, 10], colour: FENCE },
     { id: "fence-east-north", at: [8, 0.5, 0.3], size: [0.15, 1, 6.6], colour: FENCE },
     { id: "fence-east-south", at: [8, 0.5, 6.1], size: [0.15, 1, 1.8], colour: FENCE },
@@ -179,18 +190,18 @@ export default defineLevel({
       id: "carter",
       name: "carter",
       ...placePerson("man-plain"),
-      bears: [
-        { object: "lantern", held: { carters: "carry" } },
-        { object: "shirt", held: { empty: "carry", full: "carry" } },
-      ],
+      bears: { object: "lantern", held: { carters: "carry" } },
     },
+    // The coals are a thing of the level's, and the shirt they lie in is his own, which his movements take up.
+    { id: "porter", name: "porter", ...placePerson("man-poor"), starts: "waiting", waits: { location: "yard", ...PORTER }, bears: { object: "coals", held: { empty: "bear-shirt", full: "bear-shirt", rolled: "bear-shirt" } } },
+    // His movements bring their own shovel, with coals on it, so the level has none.
+    { id: "stoker", name: "stoker", ...placePerson("traveller-tall"), starts: "waiting", waits: { location: "yard", ...STOKER } },
     { id: "herder", name: "herder", ...placePerson("woman-plain"), starts: "waiting", waits: { location: "shed", x: 2, z: -6.4 }, bears: { object: "lantern", held: { herders: "carry" } } },
   ],
   objects: [
     lantern,
     { id: "block", name: "block", location: "shed", at: BLOCK, solidIn: ["rest"], boxes: [{ at: [0, 0.21, 0], size: [0.46, 0.42, 0.46], colour: WOOD }] },
-    // It lies folded by the pit until the carter takes it up. `laid` is a state of the level's own, which shows it empty.
-    { ...placeMade("shirt-of-coals", { id: "shirt", name: "shirt", location: "yard", at: { x: 6.2, z: 4.2 }, state: "empty" }).object, state: "laid", states: ["laid", "empty", "full"], carry: undefined, solidIn: undefined },
+    { ...placeMade("coals-in-shirt", { id: "coals", name: "coals", location: "yard", at: PORTER, state: "tipped" }).object, carry: undefined, solidIn: undefined },
     placeMade("coals-scattered", { id: "pit", name: "pit", location: "yard", at: PIT, state: "glowing" }).object,
     placeMade("coals-scattered", { id: "hearth", name: "hearth", location: "shed", at: HEARTH, state: "dull" }).object,
     { id: "rail", name: "rail", location: "lane", at: { x: RAIL.x, z: RAIL.z }, state: "low", states: ["low", "high"], boxes: [...rail("low", RAIL.low)!, ...rail("high", RAIL.high)!], hoisted: { pin: [0, RAIL.low, 0], grip: { low: [-2.1, RAIL.low, 0], high: [-2.1, RAIL.low + ((RAIL.high - RAIL.low) * 2.1) / 2.7, 0] } } },
@@ -254,16 +265,16 @@ export default defineLevel({
       target: { object: "pit" },
       prompt: "fill",
       reach: 1.4,
-      offered: (ctx) => ctx.world.objects.shirt!.state === "laid" && ctx.world.objects.lantern!.state !== "carters",
-      act: () => ({ stage: "fills-it", objects: { shirt: { state: "full" } }, companions: { carter: { doing: "following" } }, checkpoint: "by-the-pit" }),
+      offered: (ctx) => ctx.world.objects.coals!.state === "tipped" && !ctx.solved("warm"),
+      act: () => ({ stage: "fills-it", objects: { coals: { state: "full" } }, companions: { porter: { doing: "following" } }, checkpoint: "by-the-pit" }),
     },
     {
       id: "tip",
       target: { object: "hearth" },
       prompt: "tip",
       reach: 1.4,
-      offered: (ctx) => ctx.world.objects.shirt!.state === "full",
-      act: () => ({ stage: "tips-it-out", objects: { shirt: { state: "laid", place: { location: "shed", x: -0.6, z: -7.3 } }, hearth: { state: "glowing" } }, companions: { carter: { doing: "waiting" } }, solve: "warm", checkpoint: "in-the-shed" }),
+      offered: (ctx) => ctx.world.objects.coals!.state === "full",
+      act: () => ({ stage: "tips-it-out", objects: { coals: { state: "tipped", place: { location: "shed", ...HEARTH } }, hearth: { state: "glowing" } }, companions: { porter: { doing: "waiting" } }, solve: "warm", checkpoint: "in-the-shed" }),
     },
     {
       id: "wait",
@@ -309,17 +320,23 @@ export default defineLevel({
     {
       id: "fills-it",
       beats: [
-        { seconds: 1.6, waits: 6, walk: { carter: { x: 6.2, z: 3.7 } }, face: { carter: { x: 6.2, z: 5 } } },
-        { seconds: 1, objects: { shirt: { state: "empty" } }, face: { carter: PIT } },
-        { seconds: 1.8, say: "is-filled", objects: { shirt: { state: "full" } }, face: { carter: PIT } },
+        { seconds: 1.5, does: { porter: "gather-shirt", stoker: "shovel-rest" }, face: { porter: STOKER, stoker: PIT } },
+        { seconds: 3.4, does: { stoker: "scoop" }, objects: { coals: { state: "empty" } }, face: { porter: STOKER, stoker: PIT } },
+        { seconds: 2.4, does: { stoker: "tip-shovel" }, face: { porter: STOKER, stoker: PORTER } },
+        { seconds: 1.8, say: "is-filled", does: { stoker: "tip-shovel" }, objects: { coals: { state: "full" } }, face: { porter: STOKER, stoker: PORTER } },
+        // Too hot, and then they roll. He has them before him again as a beat gives him nothing more to do.
+        { seconds: 3.4, does: { porter: "arms-length", stoker: "shovel-rest" }, face: { stoker: PIT } },
+        { seconds: 0.9, does: { porter: "coals-roll", stoker: "shovel-rest" } },
+        { seconds: 0.5, does: { porter: "coals-roll", stoker: "bank-fire" }, objects: { coals: { state: "rolled" } } },
+        { seconds: 1.4, does: { porter: "coals-roll", stoker: "bank-fire" }, objects: { coals: { state: "full" } } },
       ],
     },
     {
       id: "tips-it-out",
       beats: [
-        { seconds: 1.6, waits: 6, walk: { carter: { x: -1.8, z: -6.2 } }, face: { carter: HEARTH } },
-        { seconds: 1.6, say: "is-tipped", objects: { shirt: { state: "empty" }, hearth: { state: "glowing" } }, face: { carter: HEARTH } },
-        { seconds: 1, objects: { shirt: { state: "laid", at: { x: -0.6, z: -7.3 } } } },
+        { seconds: 1.6, waits: 6, walk: { porter: { x: HEARTH.x, z: HEARTH.z + 0.75 } }, face: { porter: HEARTH } },
+        { seconds: 0.9, does: { porter: "tip-out" }, face: { porter: HEARTH } },
+        { seconds: 1.9, say: "is-tipped", does: { porter: "tip-out" }, objects: { coals: { state: "tipped", at: HEARTH }, hearth: { state: "glowing" } }, face: { porter: HEARTH } },
       ],
     },
   ],

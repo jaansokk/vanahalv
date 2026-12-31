@@ -11,7 +11,7 @@ import { inHand } from "./held";
 import type { Move } from "./moves";
 import { Performer } from "./performer";
 import { makePerson } from "./person";
-import { pose } from "./tables";
+import { GATHERED, pose } from "./tables";
 
 const read = (name: string) => {
   const bytes = readFileSync(new URL(`../../../assets/elli/${name}`, import.meta.url));
@@ -113,6 +113,28 @@ describe("what is borne in both hands", () => {
     for (let i = 0; i < 60; i++) one.step(DT, "pour", 1.2, palms);
     expect(one.performer.bears).toBe(true);
     for (const far of one.off(palms)) expect(far).toBeLessThan(0.012);
+  });
+
+  it("lies midway in their own shirt front and leans with it, though a movement parts their hands", () => {
+    const one = bearer("man-rich");
+    const palms: Palms = { l: [0.19, 0.02, 0], r: [-0.19, 0.02, 0] };
+    let [was, most] = [null as Vector3 | null, 0];
+    for (let i = 0; i < 60 + 3.6 * 60 + 60; i++) {
+      one.performer.step(DT, { does: i < 60 ? "stand" : "elbow-latch", speed: 0, bears: { by: "bear-shirt" } });
+      pose(one.rig, one.performer.pose);
+      const cloth = Math.min(one.performer.pose[GATHERED]!, one.performer.pose[GATHERED + 1]!);
+      one.bearing.lay(one.rig, palms, DT, one.performer.bears, 0, 1, false, cloth);
+      if (i < 40) continue;
+      const [l, r] = [inHand(one.rig, "l", new Vector3(), 0.024), inHand(one.rig, "r", new Vector3(), 0.024)];
+      const between = new Vector3(0, 0.02, 0).applyMatrix4(one.bearing.at);
+      expect(between.distanceTo(l.clone().add(r).multiplyScalar(0.5)), `${i}`).toBeLessThan(0.02);
+      const across = new Vector3().setFromMatrixColumn(one.bearing.at, 0);
+      if (l.distanceTo(r) > 0.2 && !one.performer.bears && i > 100) expect(across.y * (l.y - r.y), `${i}`).toBeGreaterThan(-0.002);
+      most = Math.max(most, Math.abs(across.y));
+      if (was) expect(between.distanceTo(was), `${i}`).toBeLessThan(0.05);
+      was = between;
+    }
+    expect(most).toBeGreaterThan(0.4);
   });
 
   it("stays before one who sits down with it", () => {

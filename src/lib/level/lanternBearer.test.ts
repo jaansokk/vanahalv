@@ -55,41 +55,42 @@ describe("the lantern bearer", () => {
 
   it("has the carter go with the lantern from the start, set it down, and the herder take it up", () => {
     const s = inside();
-    expect(hands(s.world)).toEqual({ carter: "lantern", herder: null });
+    expect(hands(s.world)).toMatchObject({ carter: "lantern", herder: null });
     // Its light can come in with him, so the dark shed has none of its own.
     expect(roomsLit(yard, s, "night")[0]!.existing).toBe(false);
     const down = watch(s, "set-down", BY_THE_BLOCK);
     expect(hands(down.during.world).carter).toBe("lantern");
-    expect(down.beats).toEqual([{ carter: "lantern", herder: null }, { carter: null, herder: null }]);
+    expect(down.beats).toMatchObject([{ carter: "lantern", herder: null }, { carter: null, herder: null }]);
     expect(down.shown[1]!.objects.lantern!.place).toMatchObject({ x: 1.6, z: -5.2, y: 0.42 });
     expect(down.after.world.objects.lantern!.place).toMatchObject({ x: 1.6, z: -5.2, y: 0.42 });
     const over = watch(down.after, "hand-over", BY_THE_BLOCK);
-    expect(over.beats).toEqual([{ carter: null, herder: null }, { carter: null, herder: "lantern" }, { carter: null, herder: "lantern" }]);
-    expect(hands(over.after.world)).toEqual({ carter: null, herder: "lantern" });
+    expect(over.beats).toMatchObject([{ carter: null, herder: null }, { carter: null, herder: "lantern" }, { carter: null, herder: "lantern" }]);
+    expect(hands(over.after.world)).toMatchObject({ carter: null, herder: "lantern" });
     for (const world of [s.world, down.after.world, over.after.world]) expect(glowShares(yard, { ...s, world }, "night")["lantern-light"]).toBe(1);
   });
 
-  it("fills the shirt in his hands, and its light comes with the coals and goes with them", () => {
+  it("fills the porter's shirt front, and its light comes with the coals and goes with them", () => {
     const at = setDown();
     const { beats, shown, after } = watch(at, "fill", BY_THE_PIT);
-    expect(beats.map((b) => b.carter)).toEqual([null, "shirt", "shirt"]);
+    expect(beats.map((b) => b.porter)).toEqual([null, ...Array.from({ length: 7 }, () => "coals")]);
     const light = (world: LevelState["world"]) => glowShares(yard, { ...at, world }, "night")["coals-light"];
-    expect(shown.map(light)).toEqual([0, 0, 1]);
+    expect(shown.map(light)).toEqual([0, 0, 0, 1, 1, 1, 1, 1]);
     const out = watch(after, "tip", BY_THE_HEARTH);
-    expect(out.beats.map((b) => b.carter)).toEqual(["shirt", "shirt", null]);
-    expect(out.shown.map(light)).toEqual([1, 0, 0]);
-    expect(out.after.world.objects.shirt!.place).toMatchObject({ location: "shed" });
+    expect(out.beats.map((b) => b.porter)).toEqual(["coals", "coals", null]);
+    expect(out.shown.map(light)).toEqual([1, 1, 0]);
+    expect(out.after.world.objects.coals!.place).toMatchObject({ location: "shed" });
     expect(interact(yard, out.after, "finish", BY_THE_HEARTH).events).toContainEqual({ kind: "ended", ending: "warmed" });
   });
 
   it("gives each thing back to the same hands, once, after a restore and a resume", () => {
     const s = watch(filled(), "hand-over", BY_THE_BLOCK).after;
-    expect(hands(s.world)).toEqual({ carter: "shirt", herder: "lantern" });
+    const all = { carter: null, porter: "coals", stoker: null, herder: "lantern" };
+    expect(hands(s.world)).toEqual(all);
     const reloaded = restoreSave(yard, JSON.parse(JSON.stringify(snapshot(s))));
     if (!reloaded.ok) throw new Error(reloaded.message);
-    for (const back of [returnToCheckpoint(s).state, reloaded.state]) expect(hands(back.world)).toEqual({ carter: "shirt", herder: "lantern" });
+    for (const back of [returnToCheckpoint(s).state, reloaded.state]) expect(hands(back.world)).toEqual(all);
     // Cut short in the middle of tipping them out, he has them still.
-    expect(hands(returnToCheckpoint(press(s, "tip", BY_THE_HEARTH).state).state.world).carter).toBe("shirt");
+    expect(hands(returnToCheckpoint(press(s, "tip", BY_THE_HEARTH).state).state.world).porter).toBe("coals");
   });
 
   it("has its door opened by her knock", () => {

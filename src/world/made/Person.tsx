@@ -12,7 +12,7 @@ import { layHeld } from "../../lib/figures/holds";
 import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
 import { reachOf } from "../../lib/figures/posture";
-import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
+import { GATHERED, LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
 import { shortSteps } from "../../lib/icePose";
 import { ICE } from "../../lib/traversal/ice";
 import { findPerson } from "../../lib/made/catalogue";
@@ -140,7 +140,7 @@ function standUp(person: Made) {
     pose(rig, performer.pose);
     if (stride < 0.99 && asked.speed > 0.1) shortSteps(rig.bones, AHEAD, stride);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
-    bearing.lay(rig, bears?.palms ?? null, dt, performer.bears, performer.tips, drawn, fresh);
+    bearing.lay(rig, bears?.palms ?? null, dt, performer.bears, performer.tips, drawn, fresh, Math.min(performer.pose[GATHERED]!, performer.pose[GATHERED + 1]!));
     bears?.lays(mesh, bearing.at);
     net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH], gatheredIn(rig, performer.pose));
     if (!waits) takeUp(rig, performer, person.held, held);

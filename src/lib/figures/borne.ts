@@ -22,7 +22,9 @@ const OFF = 0.024;
 const TAKES = 0.35;
 /** How near the right palm has to be to its place on what the left one has for a share in it, and how near for its whole share, in metres. */
 const [LOOSE, FIRM] = [0.16, 0.06];
-const [UP, ACROSS] = [new Vector3(0, 1, 0), new Vector3(1, 0, 0)];
+/** Hands nearer each other than this, in metres, lean what is in their cloth as if they were this far apart. */
+const NARROW = 0.12;
+const [UP, ACROSS, AHEAD] = [new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
 const large = new Vector3();
 const [chest, tipped, hand, parent] = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()];
 const [l, r, onL, onR, at, by, middle, elbow, wrist, shoulder, ahead] = Array.from({ length: 11 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
@@ -41,8 +43,10 @@ export class Bearing {
    * something else with those hands. `tip` is how far it is turned over ahead about the line between their
    * hands, in radians, and `size` how large they are drawn, so that the thing is as large as it was
    * made. Taken by somebody who already stands with it, as after a restore, it is right `atOnce`.
+   * `cloth` is how far they have the front of their own clothes gathered up under it, from 0 to 1: it
+   * lies in that, midway between their hands and leaning as the cloth does, however far those part.
    */
-  lay(rig: Rig, palms: Palms | null, dt: number, steady: boolean, tip = 0, size = 1, atOnce = false): void {
+  lay(rig: Rig, palms: Palms | null, dt: number, steady: boolean, tip = 0, size = 1, atOnce = false, cloth = 0): void {
     if (!palms && !this.firm) return void (this.firm = null);
     this.palms = palms ?? this.palms!;
     const to = steady && palms ? 1 : 0;
@@ -53,15 +57,20 @@ export class Bearing {
     rig.bones.get("spine_03")!.getWorldQuaternion(chest).multiply(hand.copy(rig.world.get("spine_03")!).invert());
     ahead.set(0, 0, 1).applyQuaternion(chest);
     chest.setFromAxisAngle(UP, Math.atan2(ahead.x, ahead.z));
+    inHand(rig, "l", l, OFF);
+    inHand(rig, "r", r, OFF);
+    if (cloth > 0 && firm < 1) {
+      by.copy(l).sub(r);
+      const wide = Math.max(NARROW, by.dot(ahead.copy(ACROSS).applyQuaternion(chest)));
+      chest.multiply(tipped.setFromAxisAngle(AHEAD, Math.atan2(by.y, wide) * cloth * (1 - firm)));
+    }
     if (tip) chest.multiply(tipped.setFromAxisAngle(ACROSS, tip));
     onL.set(...this.palms.l).divideScalar(size).applyQuaternion(chest);
     onR.set(...this.palms.r).divideScalar(size).applyQuaternion(chest);
-    inHand(rig, "l", l, OFF);
-    inHand(rig, "r", r, OFF);
-    // By their left hand, and by the right one too for as much as that is on it.
+    // By their left hand, and by the right one too for as much as that is on it, or has the cloth under it.
     at.copy(l).sub(onL);
     by.copy(r).sub(onR).sub(at);
-    const share = 1 - Math.min(1, Math.max(0, (by.length() - FIRM) / (LOOSE - FIRM)));
+    const share = Math.max(cloth, 1 - Math.min(1, Math.max(0, (by.length() - FIRM) / (LOOSE - FIRM))));
     middle.copy(at).addScaledVector(by, 0.5);
     at.addScaledVector(by, share / 2).lerp(middle, firm);
     this.at.compose(at, chest, large.setScalar(1 / size));
