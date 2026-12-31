@@ -1907,6 +1907,34 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: they lie loose on ground that is knocked on from below.
 
+### Light from a window on snow
+
+`window-light`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light from an open door on its porch and steps
+
+`door-light`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light from an open door on the snow before its steps
+
+`door-light-snow`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light through a doorway on a floor
+
+`floor-light`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
 ### Manor house
 
 `manor-house`. Pending Kaisa Langer's review.
@@ -1999,6 +2027,75 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
 - Changed: Much smaller than the ponds photographed, with its reeds at the back only, so that they hide nobody.
 - Guessed: That its banks rise and lean in like lips, how they give way, and the way over they leave. No picture shows it. The measures.
+
+### Poor farmhouse room, and the same mended
+
+`poor-room`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: Bare log walls with dark open joints between the logs, their faces pale, and wide floorboards with worn knots.
+- Sautare seest "Anomanulk", Vilo k, Taarka Kivisaare (ERM Fk 444:3), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653180) · Licence: CC BY 4.0. Taken from it: The bare room of a poor Seto house: an uneven earthen floor, and low walls of flattened logs.
+- Sautare väljast, Vilo k, Taarka Kivisaare (ERM Fk 444:1), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653178) · Licence: CC BY 4.0. Taken from it: How snow lies in the joints between the logs of a wall.
+- Changed: A quarter of the partition's boards stand as high as a man and the rest are broken off at 0.7 to 1 m, so that they don't hide the room from above. The gaps between the logs are 7 to 9 cm, wider than any such wall had, so that they show. The walls that face the camera are cut low.
+- Guessed: The partition, the rotten logs, the snow that has blown in, and all of how the room is mended, which is a wonder.
+
+### Loose shutter on a small window
+
+`loose-shutter`. Pending Kaisa Langer's review.
+
+- Leedri küla Roosi talu rehemaja aken (EVM F 27:2), K. Tihase, 1958. Eesti Vabaõhumuuseum. [Source](https://www.muis.ee/museaalview/2557938) · Licence: CC BY 4.0. Taken from it: A nearly square shutter of upright boards on two battens, on short iron hinges between two wide jambs let into the logs.
+- Aknaluuk. (MF _ 13:15 E 8:15), maker not stated, undated. Mõniste Talurahvamuuseum. [Source](https://www.muis.ee/museaalview/457160) · Licence: rights not determined. Taken from it: Three boards of unlike width, 3 cm thick.
+- Ukse kinnitamine. Pöör ukse ees (ERM EJ 6:11), Juhan Vasar, 1923. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/617492) · Licence: CC BY-NC 4.0. Taken from it: The turn-button from Vaslamäe in Setomaa: a thick block about 20 cm long with blunt ends, on a fat peg through its middle.
+- Changed: Smaller than either shutter, at a height for a child, and swinging into the room. The turn-button is a door's.
+- Guessed: That a window of a poor house here had a shutter and no glass, and that it hung inside.
+
+### Table for one, and for five
+
+`long-table`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The table: a top of a few lengthwise boards that stands out over an apron, on squared legs that thin towards the floor.
+- Changed: Lower and narrower than a farm table, so that a child sees over it. Three lengths of table slide out of the first, one out of another.
+- Guessed: The measures, and how it grows, which is a wonder.
+
+### Low bed of boards with straw and a sheepskin
+
+`bed-low`. Pending Kaisa Langer's review.
+
+- Sautare seest, ahju külg ja labasäng, Vilo k, Taarka Kivisaare t (ERM Fk 444:4), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653181) · Licence: CC BY 4.0. Taken from it: A low bunk of one thick hewn plank, with sacks and bundles on it for bedding.
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: A plank for the bed's side, between posts.
+- Changed: It stands by itself. In the photograph the bunk is built in beside the oven.
+- Guessed: The straw, the sheepskin and the measures.
+
+### Low shelf, open at one end
+
+`low-shelf`. Pending Kaisa Langer's review.
+
+- Sautare seest "Anomanulk", Vilo k, Taarka Kivisaare (ERM Fk 444:3), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653180) · Licence: CC BY 4.0. Taken from it: Plain boards for bowls, one over another, let into a broad board at the end.
+- Changed: It stands on the floor, low enough for a child, where the one in the photograph hangs on the wall.
+- Guessed: Its open end, and the measures.
+
+### Bench for a long table
+
+`long-bench`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Changed: Longer, for three who sit side by side with room between them.
+- Guessed: The measures.
+
+### Plank door with a wooden latch
+
+`latch-door`. Pending Kaisa Langer's review.
+
+- Hiidlaste rändpüügimaja, eluruumi- ja esikuvahelise ukse puust link ja käepide (EVM F 91:26), Olimpi Korzjukov, Juta Saron, 1967. Eesti Vabaõhumuuseum. [Source](https://www.muis.ee/museaalview/3065124) · Licence: CC BY 4.0. Taken from it: A flat wooden bar that turns on a round peg at its broad end, its free end held behind a bent staple, a small peg to lift it by, one under it to rest on, and an upright stick for a handle over it.
+- Changed: The latch sits at 1.05 m, where a child reaches it, and its bar is a third larger than the one in the photograph.
+- Guessed: That a Seto house's front door had such a latch: the photograph is of an inner door from Hiiumaa. The snow.
+
+### Panes for a house with two rooms, two of them lit
+
+`rich-windows`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: They fit the sashes of the catalogue's house, whose panes are open.
+- Guessed: How bright they are.
 
 ### Dark hump with a pair of eyes
 

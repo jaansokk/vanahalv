@@ -32,7 +32,7 @@ const FLOOR = 0.47;
 const CEILING = 2.92;
 /** The clear height of the outer doors and the inner ones, over the floor. */
 const DOOR = { outer: 1.9, inner: 1.75 } as const;
-const WINDOW = { wide: 0.84, bottom: FLOOR + 0.82, top: FLOOR + 1.98 } as const;
+export const WINDOW = { wide: 0.84, bottom: FLOOR + 0.82, top: FLOOR + 1.98 } as const;
 
 // The walls. The long ones start half a course higher than the ones they cross.
 
@@ -86,7 +86,7 @@ function houseWall(axis: Axis, at: number, from: number, to: number, ends: [bool
   };
 }
 
-const WALLS = {
+export const WALLS = {
   frontWest: houseWall("x", SIDE, -END, -MID, [true, false], [], [-7.1, -4.6]),
   frontHall: houseWall("x", SIDE, -MID, MID, [false, false], [ENTRANCE]),
   frontEast: houseWall("x", SIDE, MID, END, [false, true], [], [4.6, 7.1]),
@@ -180,6 +180,9 @@ function wallPart(name: string, walls: readonly HouseWall[], hung: List = []): B
   const list: List = [...walls.flatMap(onWall), ...hung];
   return { name, pieces: { walls: walls.map((w) => w.wall) }, draw: () => drawings(list), boxes: walls.flatMap(wallBoxes) };
 }
+
+/** What hangs on a wall, and blocks nothing. */
+const hung = (name: string, list: List, box: PartBox, hiddenFrom: readonly string[]): BuildingPart => ({ name, draw: () => drawings(list), boxes: [box], solid: false, hiddenFrom });
 
 /** What is fixed to a wall: the beam under it, its frames, and the ends of its logs. */
 function onWall(w: HouseWall): List {
@@ -501,6 +504,12 @@ const backHallHung: List = (() => {
   for (const x of [-2.3, -1.9, -1.55, -1.25]) list.push(["wood", tint(rod(new Vector3(x, FLOOR + 1.67, wall), new Vector3(x, FLOOR + 1.7, wall + 0.12), 0.014, 6), 0.9)]);
   list.push(["painted", cloth([-2.44, FLOOR + 1.62, wall + 0.09], [-2.06, FLOOR + 1.62, wall + 0.09], FLOOR + 0.72, 3, 0.035, "#4c463d")]);
   list.push(["painted", cloth([-1.36, FLOOR + 1.66, wall + 0.08], [-1.16, FLOOR + 1.66, wall + 0.08], FLOOR + 0.98, 2, 0.02, LINEN)]);
+  return list;
+})();
+
+const lantern: List = (() => {
+  const list: List = [];
+  const wall = -SIDE + R;
   // The lantern on its peg: a tin frame round a small flame.
   const [x, y, z] = LANTERN;
   list.push(["wood", tint(rod(new Vector3(x, y + 0.33, wall - 0.03), new Vector3(x, y + 0.35, z + 0.03), 0.014, 6), 0.9)]);
@@ -867,8 +876,12 @@ export const houseTwoRooms: WalkIn = {
     wallPart("wall-back-west", [WALLS.backWest]),
     wallPart("wall-back-hall", [WALLS.backHall], backHallHung),
     wallPart("wall-back-east", [WALLS.backEast]),
-    wallPart("wall-west", [WALLS.west], holyCorner),
-    wallPart("wall-east", [WALLS.east], eastHung),
+    wallPart("wall-west", [WALLS.west]),
+    wallPart("wall-east", [WALLS.east]),
+    // Parts of their own, so that a level can do without them.
+    hung("holy-corner", holyCorner, solidBox([-END + R, FLOOR + 1.08, SIDE - R - 0.95], [-END + R + 0.62, FLOOR + 2.24, SIDE - R]), []),
+    hung("east-corner", eastHung, solidBox([END - R - 0.24, FLOOR + 1.47, 2.2], [END - R, FLOOR + 1.86, 2.8]), ALL),
+    hung("hall-lantern", lantern, solidBox([LANTERN[0] - 0.12, LANTERN[1] - 0.12, -SIDE + R], [LANTERN[0] + 0.12, LANTERN[1] + 0.35, LANTERN[2] + 0.12]), []),
     wallPart("wall-inner-west", [WALLS.innerWest], innerWestHung),
     wallPart("wall-inner-east", [WALLS.innerEast], innerEastHung),
     ceilingPart("ceiling-west", -END, -MID, [-0.3, 1.5]),
