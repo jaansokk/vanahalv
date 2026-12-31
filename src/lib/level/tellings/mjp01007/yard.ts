@@ -90,6 +90,7 @@ const moments: MomentDef[] = [
       { seconds: 0.2, waits: 3, walk: { poor: LOWERS.lane }, elli: { face: { ...FORK, y: 1.6 }, leaves: { x: [LOWERS.lane.x - 0.5, LOWERS.lane.x + 0.5], z: [LOWERS.lane.z - 0.5, LOWERS.lane.z + 0.5] } } },
       { seconds: 0.4, face: { poor: itFrom(LOWERS.lane) } },
       { seconds: LOWERING.seconds, does: { poor: "lower-rail" }, face: { poor: itFrom(LOWERS.lane) }, objects: { rail: { state: "lowered" } }, elli: { face: { ...FORK, y: 1 } } },
+      { seconds: 0.4, objects: { rail: { state: "low-marked" } } },
     ],
   },
   {
