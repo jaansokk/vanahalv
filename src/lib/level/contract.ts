@@ -177,8 +177,10 @@ export interface LightSourceDef {
   states?: Readonly<Record<string, number>>;
   /** A window or a doorway: its light follows the time of day, full by day and none at night. */
   window?: boolean;
-  /** How long it takes to come up to its full strength, in seconds, from 1 to 20, as a fire that catches: about one by default, which is how long it always takes to go down. */
+  /** How long it takes to come up to its full strength, in seconds, from 1 to 20, as a fire that catches: about one by default. */
   rises?: number;
+  /** How long it takes to go down from its full strength, in seconds, from 1 to 20, as coals that lose their glow: about one by default. */
+  falls?: number;
   /** Whether it shines, as a lamp only once it is lit: always by default. Its context's `at` is null. */
   active?: (ctx: LevelContext) => boolean;
 }
@@ -688,11 +690,28 @@ export interface CompanionDef {
   hat?: { object: Id; worn: readonly string[]; brings?: Readonly<Record<string, string>>; full?: Readonly<Record<string, HatFill>> };
   /** Its stick, where that is an object of the level too, as one leant on a wall: it has it in its hand only while the object is in a state of `held`. */
   stick?: { object: Id; held: readonly string[] };
+  /** What it bears before it in both hands, where that is an object of the level too, as coals in a held-up shirt. A list, for one who bears different things at different times: one at a time. */
+  bears?: BearsDef | readonly BearsDef[];
   /** What it does as a playthrough starts: `following` by default. */
   starts?: CompanionDoing;
   /** Where it waits as a playthrough starts. Only for one that starts `waiting`. */
   waits?: Place;
 }
+
+/**
+ * What a companion bears in its two hands. While the object is in a state of `held`, the companion has it,
+ * and stands, walks, turns and waits with it by the movement that state names, one done with both arms and
+ * nothing else. The object then isn't where the world has it, and a light of its own shines from
+ * where it is in those hands. In any other state it lies where the world has it. Two companions may bear the
+ * same object, in different states. See ./README.md, Companions.
+ */
+export interface BearsDef {
+  object: Id;
+  held: Readonly<Record<string, string>>;
+}
+
+/** Everything a companion ever bears. */
+export const bearsOf = ({ bears }: Pick<CompanionDef, "bears">): readonly BearsDef[] => (bears === undefined ? [] : Array.isArray(bears) ? (bears as readonly BearsDef[]) : [bears as BearsDef]);
 
 /**
  * A basket that hangs by its handle in the crook of Elli's left elbow, an object of the level too, as one
@@ -1441,9 +1460,12 @@ export interface Outcome {
   end?: Id;
 }
 
-/** Checks a module's types where it is written, and returns it unchanged, but that a basket on Elli's arm isn't where it lies too. */
+/** Checks a module's types where it is written, and returns it unchanged, but that a basket on Elli's arm, or what a companion bears, isn't where it lies too. */
 export function defineLevel(module: LevelModule): LevelModule {
-  const { basket, objects } = module;
-  if (!basket || !Array.isArray(basket.hung)) return module;
-  return { ...module, objects: objects?.map((o) => (o.id === basket.object ? { ...o, hiddenIn: [...new Set([...(o.hiddenIn ?? []), ...basket.hung])] } : o)) };
+  const { basket, companions, objects } = module;
+  const away = new Map<Id, string[]>();
+  if (basket && Array.isArray(basket.hung)) away.set(basket.object, [...basket.hung]);
+  for (const c of Array.isArray(companions) ? companions : []) for (const b of c ? bearsOf(c) : []) if (b?.held) away.set(b.object, [...(away.get(b.object) ?? []), ...Object.keys(b.held)]);
+  if (away.size === 0) return module;
+  return { ...module, objects: objects?.map((o) => (away.has(o.id) ? { ...o, hiddenIn: [...new Set([...(o.hiddenIn ?? []), ...away.get(o.id)!])] } : o)) };
 }

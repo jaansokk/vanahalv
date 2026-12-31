@@ -112,6 +112,7 @@ import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { HandedThings } from "./world/HandedThings";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { Meltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
@@ -1505,6 +1506,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
             <LevelSweeps module={module} sweeps={sweeps} />
             {shaken && <Shaking key={shaken.n} module={module} blow={shaken} />}
             <LevelCompanions module={module} company={company} world={objectsWorld} />
+            <HandedThings module={module} world={objectsWorld} />
             <Meltwater module={module} melts={melts} ground={(x, z, near) => groundBelow(traversal.terrain, x, z, near + 0.5)} />
             <ElliPlayer
               view={view}

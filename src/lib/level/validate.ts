@@ -8,12 +8,13 @@ import { HAT_FILLS, type HatFill } from "../figures/held";
 import { layersOf, PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
 import { WALK_INS, type WalkIn } from "../walkIn";
-import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
+import { bearsOf, LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { swimsAt, wetsBasket } from "../traversal/step";
 import { bounds, groundBelow, roomFor, segmentBlocked, terrainOf, waterAt } from "../traversal/terrain";
+import { palmsOn, WIDEST } from "./bearing";
 import { bodyOf, BODY, figureParts, heights, nearest } from "./bodies";
-import { COMPANION_HEIGHT, companyGround, placesBeside } from "./companions";
+import { COMPANION_HEIGHT, companyGround, heightIn, placesBeside } from "./companions";
 import { TURN } from "./daylight";
 import { doorMiddle, nearestEdge, outsideDoor, standable } from "./doors";
 import { wallHiddenFrom } from "./fading";
@@ -116,6 +117,8 @@ interface MadeEntry {
   lies?: readonly string[];
   /** How high the seat is that a person who can `sit` sits down on, in metres. */
   seat?: number;
+  /** What it can bear something by: its movements done with both arms alone. */
+  bears?: readonly string[];
 }
 
 /** The models a module may name. */
@@ -132,7 +135,7 @@ export const LIBRARY_CATALOG: AssetCatalog = {
   library: new Map(ASSETS.map((a) => [a.id, { figure: a.category === "character" }])),
   made: new Map<string, MadeEntry>([
     ...THINGS.map((t) => [t.id, { figure: false }] as const),
-    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves), lies: Object.keys(p.moves).filter((m) => p.moves[m]!.lies), seat: p.moves.sit?.seat }] as const),
+    ...PEOPLE.map((p) => [p.id, { figure: true, moves: Object.keys(p.moves), lies: Object.keys(p.moves).filter((m) => p.moves[m]!.lies), seat: p.moves.sit?.seat, bears: Object.keys(p.moves).filter((m) => p.moves[m]!.arms) }] as const),
   ]),
 };
 
@@ -532,6 +535,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   };
 
   const objects = new Set<string>();
+  /** What a companion ever bears, which has places for hands whether or not Elli can carry it. */
+  const borne = new Set((Array.isArray(m.companions) ? (m.companions as unknown[]) : []).flatMap((c) => (isRecord(c) ? [c.bears].flat() : [])).map((b) => (isRecord(b) ? b.object : undefined)));
   /** The states of each object that says which it has. */
   const states = new Map<string, ReadonlySet<string>>();
   const stateOf = (id: string, state: string, path: string) => {
@@ -563,7 +568,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (o.hands !== undefined) {
       const at = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isNumber);
       if (!isRecord(o.hands) || !at(o.hands.l) || !at(o.hands.r)) add("bad-geometry", `${path}.hands`, "hands gives two places on the thing, l and r, each as [x, y, z].");
-      else if (o.carry !== true) add("malformed", `${path}.hands`, "Only something Elli can carry has places for her hands: give it carry: true, or leave hands out.");
+      else if (o.carry !== true && !borne.has(o.id)) add("malformed", `${path}.hands`, "Only something Elli can carry, or a companion bears, has places for hands: give it carry: true, or leave hands out.");
     }
     if (o.haft !== undefined) {
       const at = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every(isNumber);
@@ -741,6 +746,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   const movements = new Map<string, ReadonlySet<string>>();
   /** How tall each is. */
   const tall = new Map<string, number>();
+  /** Who has each object in its hands, by the object and its state. */
+  const inHands = new Map<string, string>();
   list("companions", false).forEach((c, i) => {
     const path = `companions[${i}]`;
     if (!isRecord(c)) return add("malformed", path, "A companion must be an object.");
@@ -785,6 +792,25 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
           if (!person?.moves?.includes(does as string)) add("unknown-reference", `${path}.hat.brings.${s}`, `${JSON.stringify(does)} isn't one of its movements.`);
         }
     }
+    // What it bears before it in both hands.
+    if (c.bears !== undefined)
+      (Array.isArray(c.bears) ? c.bears : [c.bears]).forEach((b: unknown, j) => {
+        const at = Array.isArray(c.bears) ? `${path}.bears[${j}]` : `${path}.bears`;
+        const own = isRecord(b) ? b : {};
+        if (!objects.has(own.object as string)) return add("unknown-reference", `${at}.object`, `There is no object ${JSON.stringify(own.object)}.`);
+        if (isRecord(c.hat) && c.hat.object === own.object) add("malformed", `${at}.object`, "Its hat is in its hands by the hat's own brings.");
+        if (isRecord(m.basket) && m.basket.object === own.object) add("malformed", `${at}.object`, "The basket hangs from Elli's arm, and nobody else bears it.");
+        if (!isRecord(own.held) || Object.keys(own.held).length === 0) return add("malformed", `${at}.held`, "held maps the object's states to what its bearer goes about with it by.");
+        for (const [s, does] of Object.entries(own.held)) {
+          if (!states.get(own.object as string)?.has(s)) add("unknown-reference", `${at}.held.${s}`, `${JSON.stringify(own.object)} has no state ${JSON.stringify(s)}.`);
+          if (!person?.moves?.includes(does as string)) add("unknown-reference", `${at}.held.${s}`, `${JSON.stringify(does)} isn't one of its movements.`);
+          else if (!person.bears?.includes(does as string)) add("malformed", `${at}.held.${s}`, `${JSON.stringify(does)} isn't done with both arms and nothing else, so nobody goes about with something in them by it.`);
+          const key = `${own.object as string}|${s}`;
+          const other = inHands.get(key);
+          if (other !== undefined) add("malformed", `${at}.held.${s}`, `${JSON.stringify(own.object)} is in ${JSON.stringify(other)}'s hands in that state.`);
+          else inHands.set(key, c.id as string);
+        }
+      });
     if (c.starts !== undefined && c.starts !== "following" && c.starts !== "waiting" && c.starts !== "away") add("bad-companion", `${path}.starts`, 'A companion starts "following", "waiting" or "away".');
     if (c.waits !== undefined && c.starts !== "waiting") add("bad-companion", `${path}.waits`, 'Only a companion that starts "waiting" has a place it waits at.');
     if (c.waits !== undefined) standsIn(isRecord(c.waits) ? c.waits.location : undefined, c.waits, `${path}.waits`);
@@ -1145,6 +1171,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (s.window !== undefined && typeof s.window !== "boolean") add("malformed", `${path}.window`, "window is true or false.");
     const [soon, slow] = ROOM_LIGHT.rises;
     if (s.rises !== undefined && !(isNumber(s.rises) && s.rises >= soon && s.rises <= slow)) add("malformed", `${path}.rises`, `A source comes up over ${soon} to ${slow} seconds.`);
+    if (s.falls !== undefined && !(isNumber(s.falls) && s.falls >= soon && s.falls <= slow)) add("malformed", `${path}.falls`, `A source goes down over ${soon} to ${slow} seconds.`);
     fn(s.active, `${path}.active`, false);
     if (s.object !== undefined && (typeof s.object !== "string" || !objects.has(s.object))) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(s.object)}.`);
     if (s.states !== undefined) {
@@ -1469,6 +1496,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // Behaviour, only once the data holds together: start a playthrough with each option of each
   // variation, and ask every check about it.
   if (problems.length === 0) checkQuotes(candidate as unknown as LevelModule, add);
+  if (problems.length === 0) checkBorne(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkDoors(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkBuildings(candidate as unknown as LevelModule, add);
   if (problems.length === 0) checkGuides(candidate as unknown as LevelModule, add);
@@ -1521,6 +1549,19 @@ function checkBooks(module: LevelModule, world: WorldState, add: (path: string, 
 
 /** How far a door's middle may lie from its room's edge: within the wall. */
 const IN_WALL = 0.3;
+
+/** Whether each companion can have both hands on what it bears. */
+function checkBorne(module: LevelModule, add: (code: ProblemCode, path: string, message: string) => void): void {
+  (module.companions ?? []).forEach((c, i) => {
+    const wide = WIDEST * heightIn(module, c.id);
+    for (const { object, held } of bearsOf(c)) {
+      const path = `companions[${i}].bears`;
+      const palms = Object.keys(held).map((state) => palmsOn(module.objects!.find((o) => o.id === object)!, state));
+      if (palms.some((p) => !p)) add("malformed", path, `Nothing says where hands go on "${object}": give it hands, or boxes.`);
+      else if (palms.some((p) => Math.hypot(...p!.l.map((v, k) => v - p!.r[k]!)) > wide)) add("bad-geometry", path, `Its hands would be more than ${wide.toFixed(2)} m apart on "${object}": give it hands that are nearer.`);
+    }
+  });
+}
 
 /**
  * Each door stands in its room's wall, and one between two rooms in a wall that shows from both, or

@@ -191,6 +191,8 @@ export interface MadeMove {
   lies?: Lying;
   /** How high the seat is that it ends on, in metres, as sitting does. */
   seat?: number;
+  /** It is done with both arms alone and nothing of its own in them, so a companion can bear something by it (../level/bearing.ts). */
+  arms?: true;
 }
 
 /** The box round a body on the ground, arms and what fell from the hands left out: from and to across, up and along, in shares of the person's height, from their place and facing +z. */

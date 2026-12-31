@@ -108,6 +108,32 @@ describe("ids and references", () => {
     expect(hats({ brings, full: { gone: "berries" } })).toEqual([["companions[0].hat.full.gone", "unknown-reference"]]);
   });
 
+  it("knows what a companion bears by its object, its states and a movement done with both arms alone", () => {
+    const bears = (b: unknown, more: object = {}) =>
+      validateLevel(
+        level((m) => {
+          m.companions = [{ id: "ann", name: "pail", asset: "made:man-plain", height: 1.74, bears: b, ...more }, { id: "bob", name: "pail", asset: "made:man-old", height: 1.62, bears: { object: "coals", held: { bobs: "carry" } } }];
+          (m.objects as object[]).push({ id: "coals", name: "pail", asset: "made:shirt-of-coals", location: "shed", at: { x: 1, z: 2 }, state: "lies", states: ["lies", "anns", "bobs"], boxes: [{ at: [0, 0.1, 0], size: [0.4, 0.2, 0.3], colour: "#000000" }] });
+          (m.objects as object[]).push({ id: "plank", name: "pail", location: "shed", at: { x: 1, z: 3 }, states: ["rest", "borne"], boxes: [{ at: [0, 0.1, 0], size: [2, 0.2, 0.3], colour: "#000000" }] });
+        }),
+      ).problems.map((p) => [p.path, p.code]);
+    const coals = { object: "coals", held: { anns: "carry" } };
+    expect(bears(coals)).toEqual([]);
+    expect(bears([coals])).toEqual([]);
+    expect(bears({ object: "sack", held: { anns: "carry" } })).toEqual([["companions[0].bears.object", "unknown-reference"]]);
+    expect(bears([coals, { object: "coals" }])).toEqual([["companions[0].bears[1].held", "malformed"]]);
+    expect(bears({ object: "coals", held: {} })).toEqual([["companions[0].bears.held", "malformed"]]);
+    expect(bears({ object: "coals", held: { full: "carry" } })).toEqual([["companions[0].bears.held.full", "unknown-reference"]]);
+    expect(bears({ object: "coals", held: { anns: "juggle" } })).toEqual([["companions[0].bears.held.anns", "unknown-reference"]]);
+    // Chopping has an axe in it, and drinking is done with the whole body.
+    for (const how of ["chop", "drink", "walk"]) expect(bears({ object: "coals", held: { anns: how } })).toEqual([["companions[0].bears.held.anns", "malformed"]]);
+    // In one state it is in one pair of hands.
+    expect(bears({ object: "coals", held: { anns: "carry", bobs: "carry" } })).toEqual([["companions[1].bears.held.bobs", "malformed"]]);
+    expect(bears({ object: "plank", held: { borne: "carry" } })).toEqual([["companions[0].bears", "bad-geometry"]]);
+    expect(bears(coals, { asset: "library:girl" })).toContainEqual(["companions[0].bears.held.anns", "unknown-reference"]);
+    expect(bears("coals")).toEqual([["companions[0].bears.object", "unknown-reference"]]);
+  });
+
   it("knows the basket on her arm by its object and its states", () => {
     const basket = (on: unknown, over: object = {}) =>
       validateLevel(level((m) => ((m.basket = on), void (m.objects as object[]).push({ id: "basket", name: "pail", asset: "made:berry-basket", location: "shed", at: { x: 1, z: 2 }, state: "half", states: ["half", "full"], ...over })))).problems.filter((p) => p.path.includes("basket")).map((p) => [p.path, p.code]);
@@ -244,7 +270,7 @@ describe("assets built in code", () => {
     const hands = { l: [0.1, 0, 0], r: [-0.1, 0, 0] };
     expect(messages((m) => Object.assign(pail(m), { hands }))).toEqual([]);
     expect(messages((m) => Object.assign(pail(m), { hands: { l: [0.1, 0], r: hands.r } }))).toEqual(["objects[0].hands: hands gives two places on the thing, l and r, each as [x, y, z]."]);
-    expect(messages((m) => Object.assign(pail(m), { hands, carry: undefined }))).toEqual(["objects[0].hands: Only something Elli can carry has places for her hands: give it carry: true, or leave hands out."]);
+    expect(messages((m) => Object.assign(pail(m), { hands, carry: undefined }))).toEqual(["objects[0].hands: Only something Elli can carry, or a companion bears, has places for hands: give it carry: true, or leave hands out."]);
   });
 
   it("do only what they can", () => {
@@ -676,7 +702,7 @@ describe("encounters, movers and kinds of failure", () => {
           fire({ id: "e", states: { lit: 1 } }),
           fire({ id: "f", at: undefined }),
           fire({ id: "g", object: "pail", states: { full: 2 } }),
-          fire({ id: "h", rises: 0.2 }),
+          fire({ id: "h", rises: 0.2, falls: 30 }),
         ];
       }),
     );
@@ -689,6 +715,7 @@ describe("encounters, movers and kinds of failure", () => {
       "bad-geometry sources[5]",
       "malformed sources[6].states",
       "malformed sources[7].rises",
+      "malformed sources[7].falls",
     ]);
   });
 

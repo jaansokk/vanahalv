@@ -7,6 +7,7 @@ import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
 import { figureClips } from "../lib/clips";
+import { inHandsOf, palmsOn } from "../lib/level/bearing";
 import { BODY } from "../lib/level/bodies";
 import { bodyAt, COMPANIONS, companionTurns, figureInFrame, gone, heightIn, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, Id, LevelModule, LevelState, WorldState } from "../lib/level/contract";
@@ -25,6 +26,7 @@ import { bankOf, bendOf, round, type Turns } from "../lib/turning";
 import { useDetail } from "./detail";
 import { elliNow, playerState } from "./input";
 import { Icing } from "./ice";
+import { bearers } from "./inHands";
 import { cameraNow, fade } from "./LevelGuidance";
 import { PUT } from "./LevelWorld";
 import { mutedFor, ownCopies, prepareModel } from "./libraryModel";
@@ -121,12 +123,27 @@ interface Has {
   bareheaded: boolean;
   handsFree: boolean;
   hat: PersonMotion["hat"];
+  bears: PersonMotion["bears"];
 }
-function hasOn({ hat, stick }: CompanionDef, world: WorldState): Has {
+function hasOn(module: LevelModule, def: CompanionDef, world: WorldState): Has {
+  const { hat, stick } = def;
   const of = (id: Id) => world.objects[id]!.state;
   const now = hat && of(hat.object);
   const by = hat?.brings?.[now!];
-  return { bareheaded: hat !== undefined && !hat.worn.includes(now!), handsFree: stick !== undefined && !stick.held.includes(of(stick.object)), hat: by === undefined ? undefined : { by, full: hat!.full?.[now!] } };
+  return { bareheaded: hat !== undefined && !hat.worn.includes(now!), handsFree: stick !== undefined && !stick.held.includes(of(stick.object)), hat: by === undefined ? undefined : { by, full: hat!.full?.[now!] }, bears: bearsNow(module, def, world) };
+}
+/** What it bears before it, if anything, and by what. Where that is each frame is for who draws it (./HandedThings.tsx). */
+function bearsNow(module: LevelModule, def: CompanionDef, world: WorldState): PersonMotion["bears"] {
+  const has = inHandsOf(def, world);
+  const palms = has && palmsOn(module.objects!.find((o) => o.id === has.object)!, world.objects[has.object]!.state);
+  if (!palms) return undefined;
+  const { object } = has;
+  const lays: NonNullable<PersonMotion["bears"]>["lays"] = (figure, at) => {
+    const b = bearers.get(def.id);
+    if (b) Object.assign(b, { object, figure, at });
+    else bearers.set(def.id, { object, figure, at, shown: 0 });
+  };
+  return { by: has.how, palms, lays };
 }
 /** What a person does now. How they do it with a hat in their hands is theirs (../lib/figures/performer.ts). */
 const doesNow = ({ seated, does }: Gait, moves: MadeFigure["moves"] | undefined): string => doesSeated(seated.sits, does, (id) => moves?.[id]?.seat !== undefined);
@@ -149,6 +166,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
   const seat = moves?.sit?.seat;
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
+  useEffect(() => () => void bearers.delete(def.id), [def.id]);
   useFrame((_, rawDt) => {
     const g = group.current;
     const b = body.current;
@@ -210,6 +228,8 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
       }
     }
     g.visible = l.shown > 0.01;
+    const bearer = bearers.get(def.id);
+    if (bearer) bearer.shown = g.visible ? l.shown : 0;
     l.draw?.(dt);
   });
   return (
@@ -221,7 +241,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat, bears: has.bears })} />
             </group>
           ) : (
             <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
@@ -232,12 +252,12 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
   );
 }
 
-/** The level's companions, each where the rules have it, with their hats as `world` shows them. Inside the physics, as bodies. */
+/** The level's companions, each where the rules have it, with their hats and what they bear as `world` shows them. Inside the physics, as bodies. */
 export function LevelCompanions({ module, company, world }: { module: LevelModule; company: MutableRefObject<Company>; world: WorldState }) {
   return (
     <>
       {(module.companions ?? []).map((def) => (
-        <LevelCompanion key={def.id} module={module} def={def} company={company} has={hasOn(def, world)} />
+        <LevelCompanion key={def.id} module={module} def={def} company={company} has={hasOn(module, def, world)} />
       ))}
     </>
   );

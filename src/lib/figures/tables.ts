@@ -48,7 +48,7 @@ export interface Manner {
 /** Someone who walks as most do. */
 export const PLAIN: Manner = { step: 1.2, lift: 0.4, swing: 0.75, armOut: 8, elbows: 0.45, sway: 0.012, roll: 2, apart: -0.01, toeOut: 7, lean: 2, chin: 4 };
 
-/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, how far a shaft is turned about its length, how far the stick is out of the hand and which way it lies then, how far a robe is gathered up, and how a long beard trails. */
+/** How many numbers a pose has: a turn for each bone, the hips' place, where the foot of a stick is, how far a shaft is turned about its length or what is borne is tipped, how far the stick is out of the hand and which way it lies then, how far a robe is gathered up, and how a long beard trails. */
 export const POSE = BONES.length * 4 + 14;
 const HIPS = BONES.length * 4;
 /** Where a pose has what is in the hands: the stick's foot, then the shaft's turn in radians, how much the stick lies by itself, from 0 to 1, and its way from its foot. */
@@ -192,7 +192,7 @@ function fromMove(move: Move, rig: Rig, build: Build): Table {
       poses[f * POSE + HELD + k] = mix(p?.[k] ?? 0, q?.[k] ?? 0, u) * reach.leg;
       poses[f * POSE + HELD + 5 + k] = mix(v?.[k] ?? 0, w?.[k] ?? 0, u);
     }
-    poses[f * POSE + HELD + 3] = mix(a.shaft ?? a.brim ?? 0, b.shaft ?? b.brim ?? 0, u) * DEG;
+    poses[f * POSE + HELD + 3] = mix(a.shaft ?? a.brim ?? a.tips ?? 0, b.shaft ?? b.brim ?? b.tips ?? 0, u) * DEG;
     poses[f * POSE + HELD + 4] = mix(a.laid ? 1 : 0, b.laid ? 1 : 0, u);
     poses[f * POSE + LIFTED_CLOTH] = mix(a.lifted ?? 0, b.lifted ?? 0, u);
     poses[f * POSE + TRAILING] = mix(a.beard?.pull ?? 0, b.beard?.pull ?? 0, u);

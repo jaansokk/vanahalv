@@ -65,6 +65,8 @@ export interface Posture {
   shaft?: number;
   /** How far round its brim to the front the left hand has the hat, from its left end, in degrees: the rest of the hat is as far behind it. */
   brim?: number;
+  /** How far what they bear before them in both hands (./borne.ts) is tipped over, its far side down, in degrees, as to pour it out. */
+  tips?: number;
   /** Both hands close round the haft of what is swung, one below the other, whatever `l` and `r` say, so that it goes the way it is written and not the way the arms happen to lie. */
   haft?: Haft;
 }

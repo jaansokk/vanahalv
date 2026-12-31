@@ -17,6 +17,7 @@ import ferryLanding from "./fixtures/ferry-landing.level";
 import figureYard from "./fixtures/figure-yard.level";
 import guidedWood from "./fixtures/guided-wood.level";
 import hangCrossing from "./fixtures/hang-crossing.level";
+import lanternBearer from "./fixtures/lantern-bearer.level";
 import madeYard from "./fixtures/made-yard.level";
 import mistCauseway from "./fixtures/mist-causeway.level";
 import practiceYard from "./fixtures/practice-yard.level";
@@ -57,6 +58,7 @@ const FIXTURES: readonly { module: LevelModule; first?: readonly { id: Id; at: P
   { module: mistCauseway },
   { module: madeYard },
   { module: workYard },
+  { module: lanternBearer },
   { module: starter },
 ];
 
@@ -183,8 +185,8 @@ function unfitted(fixtures: readonly Fixture[] = FIXTURES, scale = ELLI.scale): 
 }
 
 describe("the fixtures, fitted to Elli", () => {
-  it("covers all fourteen invented fixtures", () => {
-    expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["animal-meadow", "cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "hang-crossing", "made-yard", "mist-causeway", "practice-yard", "sluice-crossing", "starter", "traversal-course", "work-yard"]);
+  it("covers all fifteen invented fixtures", () => {
+    expect(FIXTURES.map((f) => f.module.id).sort()).toEqual(["animal-meadow", "cottage-yard", "encounter-trail", "ferry-landing", "figure-yard", "guided-wood", "hang-crossing", "lantern-bearer", "made-yard", "mist-causeway", "practice-yard", "sluice-crossing", "starter", "traversal-course", "work-yard"]);
   });
 
   it("offers her every interaction and every thing to pick up, with room to spare", () => {

@@ -10,6 +10,7 @@ import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../
 import { heldAt } from "../lib/level/gesture";
 import { landShapes } from "../lib/level/landscape/land";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
+import { everBorne } from "../lib/level/bearing";
 import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
@@ -453,24 +454,24 @@ function Carried({ children }: { children: ReactNode }) {
     return () => void g?.removeFromParent();
   }, []);
   useFrame(() => {
-    const g = ref.current;
-    if (!g) return;
-    glowWith(g);
-    if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) {
-      placed.current = true;
-      return;
-    }
-    // Put down, her hands are empty a frame or two before the world draws it where it rests: it
-    // stays where her hand left it.
-    if (!playerState.held && placed.current) return;
-    const p = playerState.position;
-    const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
-    g.position.set(h.x, h.y, h.z);
-    if (playerState.held && playerState.heldTurn) g.quaternion.copy(playerState.heldTurn);
-    else g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
-    placed.current = true;
+    if (ref.current) placed.current = carry(ref.current, placed.current);
   });
   return <group ref={ref}>{children}</group>;
+}
+
+/** Puts `g` where Elli's hands have it now, unless they are just empty and it was `placed` there before. Gives whether it has been. */
+export function carry(g: Group, placed: boolean): boolean {
+  glowWith(g);
+  if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) return true;
+  // Put down, her hands are empty a frame or two before the world draws it where it rests: it
+  // stays where her hand left it.
+  if (!playerState.held && placed) return true;
+  const p = playerState.position;
+  const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
+  g.position.set(h.x, h.y, h.z);
+  if (playerState.held && playerState.heldTurn) g.quaternion.copy(playerState.heldTurn);
+  else g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
+  return true;
 }
 
 /** An object's model or boxes. What Elli carries doesn't hide her: it is hers. */
@@ -525,8 +526,8 @@ function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; chi
 const tilted = new Vector3();
 const facesNow = new Quaternion();
 
-function LevelObject({ def, state, stands, door, glides }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean }) {
-  const shown = <ObjectShown def={def} state={state} door={door} />;
+function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
+  const shown = handed ? null : <ObjectShown def={def} state={state} door={door} />;
   return (
     <>
       {glides && typeof state.place === "object" ? <Gliding id={def.id} at={{ x: state.place.x, y: state.place.y ?? 0, z: state.place.z }} yaw={state.yaw}>{shown}</Gliding> : shown}
@@ -582,11 +583,13 @@ function ObjectSolid({ def, state }: { def: ObjectDef; state: ObjectState }) {
  */
 export function LevelObjects({ module, world, stands = world }: { module: LevelModule; world: WorldState; stands?: WorldState }) {
   const gliders = useMemo(() => glidersOf(module), [module]);
+  // What a companion ever bears is drawn apart, wherever it is (./HandedThings.tsx).
+  const handed = useMemo(() => everBorne(module), [module]);
   return (
     <>
       {(module.objects ?? []).map((def) => (
         // A thing built in code is never a leaf alone: the house it stands for would go with its door.
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} glides={gliders.has(def.id)} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} glides={gliders.has(def.id)} handed={handed.has(def.id)} />
       ))}
     </>
   );

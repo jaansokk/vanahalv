@@ -17,6 +17,8 @@ export interface Asked {
   leaps?: number;
   /** They have their hat in their hands: the movement they stand and go about with it by, and what it is full of, unless that is what this one carries by itself. */
   hat?: { by: string; full?: HatFill };
+  /** They have something else in both hands (../level/bearing.ts): the movement they stand, go about and sit with it by. */
+  bears?: { by: string };
   /** Held at one moment of the movement, from 0 to 1. */
   at?: number;
 }
@@ -46,6 +48,12 @@ export class Performer {
   planted = false;
   /** The tool is carried, by both arms alone, so both hands have it. */
   carried = false;
+  /** Their hands are at what they bear, and at nothing else. */
+  bears = false;
+  /** How far what they bear is tipped over ahead of them, in radians (./posture.ts `tips`). */
+  get tips(): number {
+    return this.pose[HELD + 3]!;
+  }
   /** How far the seat of a movement that has one is under them, from 0 to 1, and how high it is. */
   seated = 0;
   seat = 0;
@@ -84,14 +92,18 @@ export class Performer {
   step(dt: number, asked: Asked): void {
     const { tables } = this;
     const goes = asked.speed > STILL;
-    const wants = asked.hat ? this.withHat(asked.does, asked.hat.by, goes) : asked.does;
+    const bears = asked.bears?.by;
+    const wants = bears !== undefined ? this.withFull(asked.does, bears, goes) : asked.hat ? this.withFull(asked.does, asked.hat.by, goes, true) : asked.does;
     const known = wants in this.moves || wants === "walk" || wants === "run" ? wants : "stand";
     // Something done on the go, or that they go with in a way of its own.
     const load = this.moves[wants];
     const gait = load?.goes && (goes || load.goes.always) ? tables.going(wants) : null;
     const does = gait && !load!.goes!.always ? `${known} going` : gait ? known : goes ? "walk" : known;
     // What is carried on the way changes only the arms, so taking it up or putting it down is a change too.
-    const carries = goes && !gait && load?.arms ? wants : null;
+    // Seated, they have it before them too.
+    const seated = bears !== undefined && !goes && load?.seat !== undefined;
+    const carries = seated ? bears : goes && !gait && load?.arms ? wants : null;
+    this.bears = seated || (bears !== undefined && wants === bears);
     const doing = carries ? `${does} with ${carries}` : does;
     this.stood += dt;
     const began = doing !== this.doing;
@@ -126,7 +138,7 @@ export class Performer {
     if (carries) {
       const table = tables.get(carries)!;
       sample(table, (this.stood / table.seconds) % 1, this.other);
-      const arms = load!.arms === "left" ? LEFT_ARM : ARMS;
+      const arms = this.moves[carries]?.arms === "left" ? LEFT_ARM : ARMS;
       for (let i = 0; i < BONES.length; i++) if (arms[i]) for (let k = i * 4; k < i * 4 + 4; k++) this.next[k] = this.other[k]!;
       this.next[HELD + 3] = this.other[HELD + 3]!;
       stick = table.stick;
@@ -161,11 +173,11 @@ export class Performer {
     this.seated = move?.seat ? down : Math.max(0, this.seated - dt / ENTER);
   }
 
-  /** What they do with their hat in their hands: that movement as they can do it then, and `by` when they stand, or go and it is none to go with. */
-  private withHat(does: string, by: string, goes: boolean): string {
+  /** What they do with their hat, or something else, in their hands: that movement, as they can do it with a hat, and `by` when they stand, or go and it is none to go with. */
+  private withFull(does: string, by: string, goes: boolean, hat = false): string {
     const move = this.moves[does];
     if (!move) return does === "walk" || does === "run" ? does : by;
-    return goes && !move.arms && !move.goes ? by : (move.laden ?? does);
+    return goes && !move.arms && !move.goes ? by : hat ? (move.laden ?? does) : does;
   }
 
   /** A walk or a run at a speed, or in place at its own when there is none. Both are in step, so one goes over into the other. */
