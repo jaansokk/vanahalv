@@ -88,12 +88,9 @@ describe("the feast", () => {
     }
   });
 
-  it("goes on wherever she runs to meanwhile, once she is back", () => {
+  it("goes on wherever she runs to meanwhile, and she hasn't to come back for it", () => {
     const play = begins(beckoned);
     goTo(play.o, { x: STEP.x - 5, z: 1 }, RUN());
-    until(play, "none", 25);
-    goTo(play.o, { x: STEP.x, z: 2 }, RUN());
-    goTo(play.o, ASIDE, RUN());
     expect(until(play, "the-confidence", 60), JSON.stringify(play.happened)).toBe(true);
   });
 });
