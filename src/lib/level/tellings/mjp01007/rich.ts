@@ -20,7 +20,7 @@ const INSIDE = { x: D.x - 0.3, z: D.z - 1.1, y: D.floor } as const;
 /** Down the path a little way, where he stops and sees the fire. */
 const TURNED_AWAY = { x: D.x - 1.6, z: D.z + 4.6 } as const;
 /** Where the rich brother waits for her before his own door, clear of the latch, and where he tips out his shirt inside. */
-export const BEFORE_HIS_DOOR = { x: D.x + 0.6, z: D.z + 0.85, y: D.floor } as const;
+export const BEFORE_HIS_DOOR = { x: D.x + 0.38, z: D.z + 0.8, y: D.floor } as const;
 const TIPS_IT = { x: D.x - 0.42, z: D.z - 1.25, y: D.floor } as const;
 const FALLS_AT = { x: D.x + 0.12, z: D.z - 1.25, y: D.floor } as const;
 export const LATCH = { x: D.x + LATCH_AT[0], z: D.z + LATCH_AT[2], y: D.floor + LATCH_AT[1] } as const;
@@ -39,6 +39,7 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 const FROM_THE_LANE: AwayDef = { location: "lane", at: { x: ASH.x - 1.4, z: 0, y: 1.6 }, distance: 0.8 };
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
 const HIS_FRONT: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.4, z: -10, y: 1.7 }, distance: 0.8 };
+const HIS_PORCH: AwayDef = { location: HOLLOW, at: { x: EDGE.east + 0.05, z: -10, y: 1.5 }, distance: 0.45 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 const moments: MomentDef[] = [
   {
@@ -64,13 +65,13 @@ const moments: MomentDef[] = [
       { seconds: 1.8, elli: { face: { ...BEFORE_HIS_DOOR, y: D.floor + 1.5 } } },
     ],
   },
-  { id: "elbow", beats: [{ seconds: 3.6, does: { rich: "elbow-latch" }, face: { rich: LATCH }, elli: { face: LATCH } }] },
+  { id: "elbow", beats: [{ seconds: 1, away: HIS_PORCH, elli: { face: LATCH } }, { seconds: 3.6, does: { rich: "elbow-latch" }, face: { rich: LATCH }, elli: { face: LATCH } }] },
   {
     // In he goes sideways, and tips it out in the cold hall. The windows light up as they were, and his palm stays empty.
     id: "his-own-fire",
     beats: [
-      // She steps aside while it is still shut, or she would back into his hall.
-      { seconds: 0.6, waits: 2, objects: doorStands("latch-up"), elli: { leaves: { x: [D.x - 0.85, D.x + 1], z: [D.z, D.z + 1.3] }, face: LATCH } },
+      // She steps aside while it is still shut, to the left, where she hides nothing of him from the front.
+      { seconds: 0.6, waits: 2, objects: doorStands("latch-up"), elli: { leaves: { x: [D.x - 0.5, D.x + 1.2], z: [D.z, D.z + 2.6] }, face: LATCH } },
       { seconds: 1, objects: doorStands("open"), elli: { face: AT_THE_DOOR }, away: HIS_FRONT },
       { seconds: 0.6, waits: 2, walk: { rich: { x: D.x - 0.1, z: D.z + 0.55, y: D.floor } } },
       { seconds: 1.4, waits: 2, walk: { rich: TIPS_IT } },
@@ -91,8 +92,9 @@ const arrivals: ArrivalDef[] = [
     act: () => ({ companions: { poor: FOLLOWS } }),
   },
   {
+    // As she comes up to the porch, and not from the end of the lane, where she couldn't see what he does.
     id: "he-tries-the-latch",
-    area: { x: [EDGE.west, EDGE.east], z: [EDGE.north, EDGE.south] },
+    area: { x: [D.x - 5, D.x + 1.8], z: [D.z, D.z + 6] },
     active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.6),
     act: () => ({ stage: "elbow" }),
   },
@@ -169,7 +171,9 @@ export const richScene: Scene = {
       id: "lift-the-latch",
       target: { place: { location: PLACE, x: LATCH.x, z: LATCH.z, y: LATCH.y } },
       prompt: "latch",
-      reach: 1.3,
+      // From anywhere on the porch before the door, past him where he stands.
+      reach: 2.1,
+      from: { x: [D.x - 1, D.x + 1.2], z: [D.z, D.z + 2] },
       consequential: true,
       offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.8),
       act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" } }, end: "own-fire" }),

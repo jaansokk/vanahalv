@@ -81,7 +81,8 @@ const arrivals: ArrivalDef[] = [
     active: (ctx) => ctx.solved("rail-for-him") && !ctx.solved("second-gift") && near(ctx, "rich", BEFORE_THEM, 0.7),
     act: () => ({
       stage: "his-turn",
-      companions: { rich: waitsAt(BEFORE_HIS_DOOR), tall: waitsAt(TALL, { does: "shovel-rest" }), bent: waitsAt(BENT) },
+      // There he stands his ground, or he would make room for her right before the latch.
+      companions: { rich: waitsAt(BEFORE_HIS_DOOR, { does: "stand" }), tall: waitsAt(TALL, { does: "shovel-rest" }), bent: waitsAt(BENT) },
       objects: { "his-shirt": { state: "full" }, ...windowsAre("dark"), "ash-fire": { state: "banked" } },
       solve: "second-gift",
       checkpoint: "by-the-fire-again",
