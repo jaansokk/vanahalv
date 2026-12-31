@@ -174,9 +174,8 @@ const arrivals: ArrivalDef[] = [
   // While the choice is open he comes along as she sets off for the lane, and goes back as she does. It decides nothing.
   { id: "he-comes-along", area: { x: [ANYWHERE.x[0], FENCE + 5], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along !== true, act: () => ({ companions: { rich: waitsAt(COMES_ALONG) }, facts: { along: true } }) },
   { id: "he-goes-back", area: { x: [FENCE + 7.5, EDGE.east], z: ANYWHERE.z }, again: true, active: (ctx) => undecided(ctx) && f(ctx).along === true, act: () => ({ companions: { rich: waitsAt(HE_WAITS, { does: "try-fold" }) }, facts: { along: false } }) },
-  // His kin are through, and he comes in under it after them, turns and lets it down.
-  { id: "he-comes-in-after-them", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ ...letsDown("rich", LOWERS.house), facts: { "he-is-in": "lowers" } }) },
-  { id: "he-is-in", area: ANYWHERE, after: LOWERING.seconds, active: (ctx) => f(ctx)["he-is-in"] === "lowers", act: () => ({ objects: { rail: { state: "low-marked" } }, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
+  // They come in under it within a staged moment (./feast.ts), which leaves it down. Whoever left before he had let it down himself finds him here, before it, on their return.
+  { id: "he-is-in", area: ANYWHERE, active: (ctx) => guestsCome(ctx) && near(ctx, "rich", LOWERS.house, 0.25) && KIN.every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 1.6), act: () => ({ objects: SLIPS, companions: { rich: waitsAt(HE_WAITS) }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }) },
 ];
 function clear(ctx: LevelContext): boolean {
   const at = ctx.at;
