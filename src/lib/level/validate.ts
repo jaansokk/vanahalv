@@ -928,6 +928,10 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (a.hangs !== undefined) add("malformed", `${path}.after`, "How long she hangs before it happens is its hangsFor: leave after out.");
       else if (!(isNumber(a.after) && a.after > 0)) add("malformed", `${path}.after`, "after is how many seconds of play it waits, more than 0.");
     }
+    if (a.again !== undefined) {
+      if (a.again !== true) add("malformed", `${path}.again`, "again is true, or left out.");
+      else if (a.active === undefined) add("malformed", `${path}.again`, "What happens every time needs an active that its own outcome ends, or it happens again in the next frame.");
+    }
     if (a.hangsFor !== undefined) {
       if (a.hangs === undefined) add("malformed", `${path}.hangsFor`, "Only an arrival by hanging takes a time to hang: give it hangs, or leave hangsFor out.");
       else if (!(isNumber(a.hangsFor) && a.hangsFor > 0 && a.hangsFor <= MOMENTS.longest)) add("bad-geometry", `${path}.hangsFor`, `She hangs above 0 and at most ${MOMENTS.longest} seconds.`);

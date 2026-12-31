@@ -34,7 +34,7 @@ import { asideFor, awayIn, carriedIn, darkIn, doesIn, glidingIn, heldIn, holding
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { ELLI, hasHold } from "./lib/level/holding";
 import { goesUp, hoistedAt } from "./lib/level/hoisting";
-import { ONTO, hopOnto, upTo, type Hop } from "./lib/level/onto";
+import { ONTO, hopOnto, upTo, wayUpTo, type Hop } from "./lib/level/onto";
 import { eatsIn, tableBefore, wayBeside, wayTo, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
@@ -49,6 +49,7 @@ import { bookState, closeBook, openBook, planPage, pressReading, putBack, readin
 import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { basketNow, hoopOf } from "./lib/level/onArm";
 import { SETS, basketHanded, setsIn } from "./lib/level/setDown";
+import { groundOf } from "./lib/level/ground";
 import { groundDistance, locationAt } from "./lib/level/place";
 import { levelSources, loadLevel, loadStep, type LevelSource } from "./lib/level/registry";
 import { newPlaythrough, openPlaythrough, openStep, recordOf, sameState, writeSave, type Opened, type SavedPlaythrough } from "./lib/level/saves";
@@ -1026,7 +1027,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   // in water or at an edge, she keeps it and shows why. While she reads, it brings up the rest of the
   // page, turns it, and closes the book.
   const gate = useMemo(createPressGate, []);
-  const act = useCallback(() => {
+  const act = useCallback((beside = false): void => {
     if (pausedRef.current || showingRef.current || moment.current || performance.now() < holdUntil.current) return;
     if (reading.current) return takeReading(pressReading(reading.current));
     const mode = traversal.state.mode.kind;
@@ -1072,6 +1073,14 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       traversal.leaping = { to: { x: o.place.x, z: o.place.z }, at: -1 };
       return;
     }
+    // Up onto something first, from further off: she walks up to it, and the press counts once she stands beside it.
+    const onto = mode === "ground" && o.kind === "level" ? module.interactions?.find((i) => i.id === o.id)?.onto : undefined;
+    const way = onto ? wayUpTo(onto, groundOf(module, seen(stateRef.current), inPlay.height), feet, safe) : null;
+    if (way?.length) {
+      const going = beside ? null : setOff(way, feet, null);
+      if (going) traversal.comes = { going, then: () => act(true) };
+      return;
+    }
     const put = o.kind === "put" ? o.place : undefined;
     const step = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
     if (step.events.some((e) => e.kind === "ignored" || e.kind === "error")) {
@@ -1102,7 +1111,6 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const hoists = how === "hoist" ? hoistedAt(module, world, traversal.gesture.at) : null;
       if (hoists !== null) traversal.gesture = { ...traversal.gesture, hoists, ...(!goesUp(module, world, hoists, worldShown(world, step), stages?.staged) && { sinks: true }) };
       // Up onto what she needs under her first, and then to work.
-      const onto = module.interactions?.find((i) => i.id === o.id)?.onto;
       hop = onto ? upTo(onto, feet, o.place, sized(WORK_ARM[how] ?? 0)) : null;
       if (hop) traversal.gesture = { ...traversal.gesture, t: -ONTO.s - ONTO.lands };
     } else traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);

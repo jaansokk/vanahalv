@@ -648,6 +648,9 @@ export function applyOutcome(module: LevelModule, state: LevelState, outcome: Ou
 /** The state once the arrival `id` has happened. */
 const withArrival = (state: LevelState, id: Id): LevelState => ({ ...state, world: { ...state.world, arrived: [...(state.world.arrived ?? []), id] } });
 
+/** The same, but for one that happens every time. */
+const noted = (module: LevelModule, state: LevelState, id: Id): LevelState => (module.arrivals?.find((a) => a.id === id)?.again ? state : withArrival(state, id));
+
 /** What Elli hangs from: the shape, for how many seconds, and whether she keeps to one place on it. */
 export interface HangsFrom {
   shape: Id;
@@ -689,7 +692,7 @@ export function arrivalAt(module: LevelModule, state: LevelState, at: Place, sta
 
 /**
  * The arrival `id` happens, Elli's feet at `at`: its outcome applies and the world records it, so it
- * never happens again in this world. A restore from before it brings back the world without it. One
+ * never happens again in this world, unless it says `again`. A restore from before it brings back the world without it. One
  * that failed the attempt can happen again, since the checkpoint's world is from before it.
  */
 export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place, stands?: Stands): Step {
@@ -703,14 +706,14 @@ export function arrive(module: LevelModule, state: LevelState, id: Id, at: Place
     // It counts as happened, or it would throw again at every frame she stands there.
     return { state: freeze(withArrival(state, id)), events: [{ kind: "error", message: `${id} failed: ${String(e)}` }] };
   }
-  const step = applyOutcome(module, withArrival(state, id), outcome, at, id, stands);
+  const step = applyOutcome(module, noted(module, state, id), outcome, at, id, stands);
   const staged = step.events.find((e) => e.kind === "staged");
   return staged ? { state, events: [{ kind: "staged", staged: { ...staged.staged, arrival: id } }] } : step;
 }
 
 /** What a staged moment's outcome does as the moment ends, all of it at once. */
 export function commitStaged(module: LevelModule, state: LevelState, staged: Staged, stands?: Stands): Step {
-  const arrived = staged.arrival === undefined ? state : withArrival(state, staged.arrival);
+  const arrived = staged.arrival === undefined ? state : noted(module, state, staged.arrival);
   return applyOutcome(module, staged.book === undefined ? arrived : withRead(arrived, staged.book), staged.outcome, staged.at, staged.by, stands);
 }
 

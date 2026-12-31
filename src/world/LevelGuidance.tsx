@@ -104,6 +104,8 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
   const leaves = useRef<Group>(null);
   const specks = useRef<InstancedMesh>(null);
   const stirFade = useRef(0);
+  // How far a stir has gone from sight while play is held, as in a staged moment: it would hang in the air.
+  const hushed = useRef(0);
   const reduced = useMemo(prefersReducedMotion, []);
   const steps = useMemo(() => new Map((module.guidance?.steps ?? []).map((s) => [s.id, s])), [module]);
 
@@ -165,6 +167,11 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
     g.visible = !s.visible;
     if (s.visible) showSpecks(s, step, cue, reduced);
     else showStir(g, step, cue, reduced);
+    hushed.current = Math.min(1, Math.max(0, hushed.current + (life.watch.held.length > 0 ? dt : -dt) / 0.4));
+    if (hushed.current > 0) for (const m of [...(g.children as Mesh[]), s]) {
+      const material = m.material as MeshStandardMaterial;
+      material.opacity *= 1 - hushed.current;
+    }
   });
 
   if (!module.guidance) return null;

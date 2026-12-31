@@ -1387,6 +1387,9 @@ describe("companions, arrivals and staged moments", () => {
   it("refuses an arrival nowhere in the level, without an act, or that names what the level lacks", () => {
     expect(found((m) => (at(m, "arrivals").area = { x: [50, 52], z: [0, 4] }))).toEqual([["bad-geometry", "arrivals[0].area"]]);
     expect(found((m) => delete at(m, "arrivals").act)).toEqual([["malformed", "arrivals[0].act"]]);
+    // What happens every time has to say when it can, or it would never stop.
+    expect(found((m) => (at(m, "arrivals").again = true))).toEqual([["malformed", "arrivals[0].again"]]);
+    expect(found((m) => Object.assign(at(m, "arrivals"), { again: true, active: () => true }))).toEqual([]);
     for (const [outcome, what] of [
       [{ stage: "no-moment" }, /moment "no-moment"/],
       [{ companions: { oak: { doing: "away" } } }, /companion "oak"/],

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { body, type Vec3 } from "../traversal/body";
 import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { gather } from "./companions";
-import { hopOnto, ONTO, stepHop, upTo } from "./onto";
+import { groundOf } from "./ground";
+import { hopOnto, ONTO, stepHop, upTo, wayUpTo } from "./onto";
 
 const RAFT = { area: { x: [46, 48.4], z: [-1, 1] }, y: 0.2 } as const;
 
@@ -51,6 +52,20 @@ describe("getting up onto something", () => {
     expect(Math.hypot(hop.to.x - rail.x, hop.to.z - rail.z)).toBeGreaterThan(0.2);
     expect(hop.to.x).toBeGreaterThan(0);
     expect(upTo(top, { ...hop.to }, rail, 0.25)).toBeNull();
+  });
+
+  it("is walked up to for a press from further off, round what stands in the way, and hopped onto from beside it", () => {
+    const top = { area: { x: [2, 2.5], z: [0, 0.5] }, y: 0.45 } as const;
+    const wall = { id: "wall", at: [1, 1, 0.25], size: [0.2, 2, 3] } as const;
+    const m = walkLevel({ shapes: [...walkLevel().shapes!, wall] });
+    const ground = groundOf(m, started(m), body.height);
+    const way = wayUpTo(top, ground, { x: -0.5, y: 0, z: 0.25 }, () => true)!;
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - 2.25, p.z - 0.25);
+    expect(way.length).toBeGreaterThan(1);
+    expect(Math.max(...way.map((p) => Math.abs(p.z - 0.25)))).toBeGreaterThan(1.5);
+    expect(far(way.at(-1)!)).toBeLessThan(0.95);
+    expect(wayUpTo(top, ground, { ...way.at(-1)!, y: 0 }, () => true)).toEqual([]);
+    expect(wayUpTo(top, ground, { x: -0.5, y: 0, z: 0.25 }, (p) => p.x < 0.5)).toBeNull();
   });
 
   it("is done as the beat that asks for it begins, and once", () => {

@@ -103,6 +103,8 @@ export interface TraversalSetup {
    * again. Null otherwise.
    */
   leaping: { to: Flat; at: number } | null;
+  /** She walks up to what a press has her get up onto (../lib/level/onto.ts `wayUpTo`), and what she does once she is there. Any move of the player's own ends it. Null otherwise. */
+  comes: { going: Leaving; then: () => void } | null;
   /** Her body's answer to Interact: a reach, work with her whole body, or a hesitation over what she carries. */
   gesture: Gesture | null;
   /** What a staged moment has her do where she stands (../lib/level/gesture.ts `doingNow`), or null. */
@@ -190,6 +192,7 @@ export function createTraversal(
     held: null,
     approach: null,
     leaping: null,
+    comes: null,
     gesture: null,
     does: null,
     pending: null,
@@ -225,6 +228,7 @@ export function createTraversal(
       setup.held = null;
       setup.approach = null;
       setup.leaping = null;
+      setup.comes = null;
       setup.gesture = null;
       setup.does = null;
       setup.pending = null;
@@ -450,6 +454,15 @@ export function traverseFrame(f: Frame): void {
     const a = stepApproach(tr.approach, feet, dt);
     tr.approach = a.next;
     drive = { ...drive, velocity: { x: a.velocity.x, y: drive.velocity.y, z: a.velocity.z }, face: a.face ?? drive.face };
+  }
+  // The same for the few steps up to what she is to get up onto. Once she stands beside it, she does.
+  if (tr.comes && (still || intent.x !== 0 || intent.y !== 0 || state.mode.kind !== "ground")) tr.comes = null;
+  if (tr.comes) {
+    const { going, then } = tr.comes;
+    const { next, velocity, face } = stepLeaving(going, feet, f.anim.yaw, null, dt);
+    tr.comes = next && { going: next, then };
+    drive = { ...drive, velocity: { ...(velocity ?? { x: 0, z: 0 }), y: drive.velocity.y }, face };
+    if (!next) then();
   }
   // In the air she comes in under it, however far from it she jumped.
   if (tr.leaping && tr.leaping.at >= 0 && state.mode.kind === "air") {

@@ -807,6 +807,12 @@ export interface ArrivalDef {
    * moment, a book and a hidden page stop the time, and what she has just pressed for comes first.
    */
   after?: number;
+  /**
+   * That it happens every time and not only once, as somebody who comes along whenever she sets off one
+   * way and goes back whenever she turns round. It needs an `active` that its own outcome ends, by a
+   * fact or a state, or it would happen again in the next frame.
+   */
+  again?: true;
   /** Whether it can happen now. Always, by default. Its context's `at` is where she is. */
   active?: (ctx: LevelContext) => boolean;
   /** What happens. Reads the context and returns what changes. */
