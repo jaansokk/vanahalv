@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import { Euler, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
 import { kindsOf, layersOf, poseOf, shownState, statesOf, type Layer } from "../../lib/made/catalogue";
 import type { Before, MadeThing, Swarm } from "../../lib/made/contract";
-import { changeOf, cranked, during, placing, stirred, swarming, type Change, type Placing } from "../../lib/made/moving";
+import { changeOf, cranked, placing, stirred, swarming, under, type Change, type Placing } from "../../lib/made/moving";
 import { boredAt } from "../../lib/level/work";
 import { playerState } from "../input";
 import { castTogether, type Casting } from "../castTogether";
@@ -46,8 +46,6 @@ function put(g: Group, p: Placing): void {
   g.visible = p.shown;
 }
 
-const ease = (u: number) => u * u * (3 - 2 * u);
-
 function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; state: string; layers: readonly Layer[] }) {
   const ref = useRef<Group>(null);
   const shownIn = useRef(state);
@@ -71,14 +69,17 @@ function Part({ thing, part, state, layers }: { thing: MadeThing; part: string; 
       const now = crank ? lies.current : { at: g.position.clone(), turn: g.quaternion.clone(), scale: g.scale.clone(), shown: g.visible };
       const to = statesOf(thing)[state];
       const takes = performance.now() - playerState.restartedAt < RESTARTS ? 0.001 : Math.max(0.001, to?.takes?.[part] ?? to?.seconds ?? CHANGE);
-      change.current = { ...changeOf(now, poseOf(thing, shownIn.current, part), poseOf(thing, state, part)), seconds: 0, takes };
+      const [was, goes] = [shownIn.current, to?.goes?.[part]];
+      // A way of its own begins where the state before had it, so not in the middle of a change.
+      const way = goes && !change.current && goes(0, was) ? { goes: (u: number) => goes(u, was) } : {};
+      change.current = { ...changeOf(now, poseOf(thing, was, part), poseOf(thing, state, part)), ...way, seconds: 0, takes };
       shownIn.current = state;
     }
     const c = change.current;
     if (c) {
       c.seconds += Math.min(rawDt, 1 / 20);
       const u = Math.min(1, c.seconds / c.takes);
-      lies.current = during(c, ease(u));
+      lies.current = under(c, u);
       put(g, lies.current);
       if (u === 1) change.current = null;
       been.current = 0;
