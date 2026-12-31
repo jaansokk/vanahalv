@@ -104,6 +104,8 @@ export const SURFACES = {
   whiteCrustFloured: bread("whiteCrustFloured"),
   whiteCrumb: bread("whiteCrumb"),
   whiteCrumbWarm: bread("whiteCrumbWarm"),
+  /** Snow on a roof, the same as the made things' on the ground. */
+  snow: { kind: "surface", ...MADE.snowField },
   /** A window's pane with a lit room behind it. */
   paneLit: { kind: "plain", colour: "#ffab4c", roughness: 1, glow: 1.7 },
 } as const satisfies Record<string, SurfaceSpec>;

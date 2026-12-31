@@ -50,6 +50,7 @@ export const PLATES: readonly Plate[] = [
 export const LEVEL_PLATES: readonly Plate[] = [
   { id: "river-valley", label: "River valley", setting: "forest" },
   { id: "reed-shore", label: "Reed shore", setting: "water" },
+  { id: "snowy-fields", label: "Snowy fields", setting: "field" },
 ];
 
 export const DREAM_PLATE = "night-sky";

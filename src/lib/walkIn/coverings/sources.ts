@@ -43,3 +43,12 @@ export const COVERING_ABOUT: Readonly<Record<Covering, CoveringAbout>> = {
     guessed: ["The two boards along each hip, where the boards of both slopes end."],
   },
 };
+
+/** What the snow on any of them follows (../roofSnow.ts). */
+export const SNOW_ABOUT: CoveringAbout = {
+  references: [
+    { title: "File:Piiri kõrts talvel.JPG, an old inn at Vastseliina", creator: "Ivo Kruusamägi, 2008, Wikimedia Commons", licence: "CC BY-SA 3.0", url: "https://commons.wikimedia.org/wiki/File:Piiri_k%C3%B5rts_talvel.JPG", took: "how thin snow goes first along the ridge and high up, and holds in ragged patches lower down." },
+    { title: "File:Võõpsu alevik 1921.jpg", creator: "Maker not stated, 1921, Wikimedia Commons", licence: "Public domain", url: "https://commons.wikimedia.org/wiki/File:V%C3%B5%C3%B5psu_alevik_1921.jpg", took: "roofs evenly white to their edges over dark walls." },
+  ],
+  guessed: ["How it lies on thatch, how deep it is and its edge at the eaves: no photo of a thatched roof under snow was found."],
+};

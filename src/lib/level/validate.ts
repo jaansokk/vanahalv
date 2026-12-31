@@ -7,7 +7,7 @@ import { ASSETS } from "../casting";
 import { HAT_FILLS, type HatFill } from "../figures/held";
 import { layersOf, PEOPLE, THINGS } from "../made/catalogue";
 import { isTimeOfDay, isWeather } from "../timeOfDay";
-import { WALK_INS, type WalkIn } from "../walkIn";
+import { SNOW_LOADS, WALK_INS, type WalkIn } from "../walkIn";
 import { LEVEL_FORMAT, type Area, type BuildingDef, type Id, type LevelModule, type LevelState, type ObjectBox, type ObjectDef, type Place, type ShapeDef, type Spot, type SweepDef, type WorldState } from "./contract";
 import { body, sized } from "../traversal/body";
 import { iceOf, isOn, MIRRORS } from "../traversal/ice";
@@ -496,6 +496,11 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     }
     const found = (catalog.buildings ?? WALK_INS).find((x) => x.id === b.building);
     if (found && b.covering !== undefined && !(found.coverings as readonly unknown[] | undefined)?.includes(b.covering)) add("bad-building", `${path}.covering`, `${b.building} doesn't take ${JSON.stringify(b.covering)} on its roof: it takes ${found.coverings?.join(", ") ?? "only its own thatch"}.`);
+    if (b.snow !== undefined) {
+      const thawed = isRecord(b.snow) ? (b.snow.thawed ?? []) : null;
+      const placed = Array.isArray(thawed) && thawed.every((t) => isRecord(t) && isNumber(t.x) && isNumber(t.z) && isNumber(t.radius) && t.radius > 0);
+      if (!isRecord(b.snow) || !(SNOW_LOADS as readonly unknown[]).includes(b.snow.lies) || !placed) add("malformed", `${path}.snow`, `Snow on a roof is { lies, thawed? }: lies is ${SNOW_LOADS.join(" or ")}, and thawed a list of { x, z, radius } in the building's own frame.`);
+    }
     if (!found) add("missing-asset", `${path}.building`, `The catalogue has no building ${JSON.stringify(b.building)} to walk into. Hold its place with rough boxes, and say what it is in proposed.`);
     else if (known) buildings.set(b.id as string, found);
   });

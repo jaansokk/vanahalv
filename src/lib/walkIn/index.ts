@@ -41,5 +41,6 @@ export const WALK_INS: readonly WalkIn[] = [
 
 export * from "./building";
 export * from "./coverings";
+export { SNOW_LOADS, type RoofSnow, type SnowLoad } from "./roofSnow";
 export { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "./surfaces";
 export type { DoorLook } from "./door";

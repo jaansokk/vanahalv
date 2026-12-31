@@ -16,6 +16,7 @@ import { hidesFrom, quarterOf, writeOut } from "../lib/level/building";
 import { hash3 } from "../lib/random";
 import { NO_PIECES, type BuildingPart, type WalkIn } from "../lib/walkIn/building";
 import { COVERINGS, type Covering, type Drawing } from "../lib/walkIn/coverings";
+import { roofSnow, type RoofSnow } from "../lib/walkIn/roofSnow";
 import { box, merged, polygons, rod } from "../lib/walkIn/shapes";
 import { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "../lib/walkIn/surfaces";
 import { BoxesMesh } from "./BoxesMesh";
@@ -121,13 +122,16 @@ function gableBoards(roof: Building["roof"]): BufferGeometry[] {
   return gables.length ? [polygons(gables)] : [];
 }
 
-/** One part of a building to walk into: its pieces, and what it draws itself, under `covering`, the building's usual one by default. */
-export function partGeometry(b: WalkIn, part: BuildingPart, covering: Covering = b.coverings?.[0] ?? "thatch"): Parts {
+/** What of `parts` there is, each geometry with its surface. */
+const drawingsOf = (parts: Parts): Drawing[] => SURFACE_NAMES.flatMap((surface) => (parts[surface] ? [{ surface, geometry: parts[surface] }] : []));
+
+/** One part of a building to walk into: its pieces, and what it draws itself, under `covering`, the building's usual one by default, with `snow` on that if it is a roof. */
+export function partGeometry(b: WalkIn, part: BuildingPart, covering: Covering = b.coverings?.[0] ?? "thatch", snow?: RoofSnow): Parts {
   const logGable = b.parts.some((p) => p.pieces?.walls?.some((w) => w.gable));
   const parts = buildParts({ ...NO_PIECES, ...part.pieces, log: b.log, trim: b.roof, logGable, covering });
   const drawn = part.draw?.(covering) ?? [];
-  if (!drawn.length) return parts;
-  return gathered([...SURFACE_NAMES.flatMap((surface) => (parts[surface] ? [{ surface, geometry: parts[surface] }] : [])), ...drawn]);
+  const all = drawn.length ? gathered([...drawingsOf(parts), ...drawn]) : parts;
+  return snow ? { ...all, snow: roofSnow(drawingsOf(all), snow) } : all;
 }
 
 function materialOf(spec: SurfaceSpec): MeshStandardMaterial {
@@ -146,13 +150,13 @@ function materialOf(spec: SurfaceSpec): MeshStandardMaterial {
   return m;
 }
 
-/** Each geometry in its surface. What is dark or glows casts no shadow. */
+/** Each geometry in its surface. What is dark or glows casts no shadow, nor does snow, which lies on what does. */
 function Surfaces({ parts }: { parts: Parts }) {
   // Materials of its own for each part, since a part fades by its materials.
   const shown = useMemo(() => {
     const pieces = SURFACE_NAMES.flatMap((name) => {
       const spec: SurfaceSpec = SURFACES[name];
-      return parts[name] ? [{ name, geometry: parts[name], material: materialOf(spec), casts: name !== "dark" && !(spec.kind === "plain" && spec.glow) }] : [];
+      return parts[name] ? [{ name, geometry: parts[name], material: materialOf(spec), casts: name !== "dark" && name !== "snow" && !(spec.kind === "plain" && spec.glow) }] : [];
     });
     const casting = castTogether(pieces);
     return pieces.map((p, i) => ({ ...p, casting: casting[i]! }));
@@ -161,15 +165,15 @@ function Surfaces({ parts }: { parts: Parts }) {
   return (
     <>
       {shown.map(({ name, casts, casting, material }) => (
-        <mesh key={name} {...casting} material={material} receiveShadow={casts} />
+        <mesh key={name} {...casting} material={material} receiveShadow={casts || name === "snow"} />
       ))}
     </>
   );
 }
 
 /** One part of a building to walk into, in the building's own frame, without colliders: the level's shapes are its. */
-export function HeritagePart({ building, part, covering }: { building: WalkIn; part: BuildingPart; covering?: Covering }) {
-  const parts = useMemo(() => partGeometry(building, part, covering), [building, part, covering]);
+export function HeritagePart({ building, part, covering, snow }: { building: WalkIn; part: BuildingPart; covering?: Covering; snow?: RoofSnow }) {
+  const parts = useMemo(() => partGeometry(building, part, covering, snow), [building, part, covering, snow]);
   return (
     <>
       <Surfaces parts={parts} />
