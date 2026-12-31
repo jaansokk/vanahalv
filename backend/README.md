@@ -14,6 +14,7 @@ What a player does in a scene becomes a query, and the query picks the next reco
 | [`service/`](service/) | The FastAPI service: sessions, the opening dream, prefetching, logs and the limits on visitors and model calls. |
 | [`prototype/`](prototype/) | The contract between the service and its clients: JSON Schemas for [scenes](prototype/schemas/scene-spec.v1.schema.json) and [signals](prototype/schemas/signals.v1.schema.json), with an invented example of each. |
 | [`client/`](client/README.md) | The text version of the game, in React. |
+| [`analytics/`](analytics/) | A small service of its own that stores what players of the 3D game do, for those who agree to it, and the report on it. It needs no tales. See [analytics](../_specs/analytics.md). |
 | [`tests/`](tests/) | Tests on invented tales. |
 
 ## Run the tests
