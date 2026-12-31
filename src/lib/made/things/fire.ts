@@ -161,6 +161,11 @@ export function lick(at: V3, high: number, wide: number, lean: V2, seed: number)
   return [...both(1, 0).map((geometry): Drawn => ({ surface: "flameEdge", part: "flames", geometry })), ...both(0.62, 0.004).map((geometry): Drawn => ({ surface: "flame", part: "flames", geometry }))];
 }
 
+/** The end of the stick that catches first. */
+const RUNS: V3 = [-0.31, 0.1, 0.165];
+/** Its flames before they have run along it, and after. */
+const NOT_YET: PartPose = { scale: [0.03, 0.4, 0.4], about: RUNS, hidden: true };
+
 function hearth(): Drawn[] {
   const random = mulberry32(5);
   const out: Drawn[] = [];
@@ -212,6 +217,8 @@ function hearth(): Drawn[] {
   // One stick laid across, from the ash to the low stones at the side.
   add("woodGrey", bent([[-0.33, 0.09, 0.17], [-0.12, 0.128, 0.12], [0.12, 0.165, 0.1], [0.34, 0.205, 0.08], [0.5, 0.224, 0.07]], (t) => 0.021 - 0.007 * t + 0.002 * Math.sin(t * 17), 8, 22), "stick");
   add("woodGrey", bent([[0.1, 0.165, 0.1], [0.15, 0.205, 0.13], [0.2, 0.232, 0.17]], (t) => 0.011 - 0.005 * t, 6, 6), "stick");
+  // Small flames that run along it from the ash, once it has caught.
+  for (const [x, y, z, high, seed] of [[...RUNS, 0.1, 81], [-0.16, 0.13, 0.125, 0.13, 82], [0.02, 0.155, 0.108, 0.15, 83], [0.19, 0.185, 0.095, 0.13, 84], [0.35, 0.21, 0.08, 0.1, 85]] as const) out.push(...lick([x, y - 0.012, z], high, 0.075, [0.012, -0.01], seed).map((d) => ({ ...d, part: "run" })));
 
   // Lit: sticks leaned together over embers, burnt black where they meet.
   const top: V3 = [0.0, 0.2, -0.01];
@@ -382,11 +389,12 @@ const things: MadeThing[] = [
     settings: ["house", "sauna", "underworld"],
     draw: hearth,
     states: {
-      cold: { label: "Cold", parts: { stick: HIDDEN, wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
-      stick: { label: "A stick laid across", parts: { wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
-      lit: { label: "Lit", seconds: 1.2, parts: { ends: HIDDEN, stick: HIDDEN } },
+      cold: { label: "Cold", parts: { run: NOT_YET, stick: HIDDEN, wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
+      stick: { label: "A stick laid across", parts: { run: NOT_YET, wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
+      caught: { label: "The stick burning from end to end", seconds: 1.8, parts: { wood: HIDDEN, hot: HIDDEN, flames: HIDDEN } },
+      lit: { label: "Lit", seconds: 1.2, parts: { run: HIDDEN, ends: HIDDEN, stick: HIDDEN } },
     },
-    flickers: ["flames"],
+    flickers: ["flames", "run"],
     body: [
       { at: [0, 0.19, -0.345], size: [1.1, 0.38, 0.21] },
       { at: [-0.45, 0.14, 0.04], size: [0.2, 0.28, 0.56] },
