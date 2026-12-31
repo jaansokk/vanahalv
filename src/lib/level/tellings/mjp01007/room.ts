@@ -456,12 +456,12 @@ export const roomScene: Scene = {
     },
     { id: "take-the-top-one", target: { object: "top-bowl" }, prompt: "take-top", offered: (ctx) => ctx.world.carrying === null && onShelf(ctx, "top-bowl", ONE_BOWL), act: () => ({ objects: { "top-bowl": { place: "carried" } } }) },
     { id: "take-them-all", target: { object: "nest" }, prompt: "take-all", offered: (ctx) => ctx.world.carrying === null && onShelf(ctx, "nest", NEST), act: () => ({ objects: { nest: { place: "carried" } } }) },
-    // From anywhere round them within 2.4 m of her, who reaches less far than a grown body. She sets it down right there, and what comes of that is an arrival's (`itsFull`).
+    // From anywhere round them within 2.3 m of her, who reaches less far than a grown body: from further along behind the table, leaning on it, she has no straight way round its corner. She sets it down right there, and what comes of that is an arrival's (`itsFull`).
     ...LOADS.map((load): InteractionDef => ({
       id: SETS[load],
       target: { place: inRoom(COALS.x, COALS.z, FLOOR + 0.05) },
       prompt: "into-coals",
-      reach: 2.62,
+      reach: 2.52,
       walksUp: true,
       // Not out of the nook beside the hearth, or from between it and the bed: the hearth is before her there.
       from: { x: [by(COALS.x - 2, 0).x, by(COALS.x + 3, 0).x], z: [by(0, HEARTH.z + 0.35).z, by(0, COALS.z + 3).z] },
