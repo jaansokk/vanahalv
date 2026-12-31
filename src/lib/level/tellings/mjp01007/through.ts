@@ -4,9 +4,8 @@
 
 import type { LevelModule } from "@vanahalv/level";
 import { playthrough, type Passed, type Playthrough } from "../../playTesting";
-import { HE_WAITS } from "./feast";
 import { COALS, HEARTH, TABLE } from "./room";
-import { by, FENCE, FIRE, RICH_DOOR, STEP } from "./way";
+import { by, FENCE, FIRE, HE_WAITS, RICH_DOOR, STEP } from "./way";
 
 type Spot = readonly [x: number, z: number];
 const spot = (x: number, z: number): Spot => [by(x, z).x, by(x, z).z];

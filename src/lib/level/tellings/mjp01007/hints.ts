@@ -5,9 +5,8 @@
 // fits through the gap by the fence just as Elli does. The choice at the end gets no hint.
 
 import type { GuideDef, GuidanceStepDef, LevelContext, Scene, Spot, StirDef } from "@vanahalv/level";
-import { HE_WAITS } from "./feast";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, TABLE } from "./room";
-import { by, FENCE, FIRE, GAP, POOR_DOOR, RAIL, RICH_DOOR, SEAM, STEP, STUMP } from "./way";
+import { by, FENCE, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SEAM, STEP, STUMP } from "./way";
 
 const ASHES = "#b9b2a8";
 const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow" });
