@@ -4,7 +4,7 @@ import type { BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import { BUILDINGS } from "../lib/buildings";
 import { SNOW_LOADS, WALK_INS, type SurfaceName } from "../lib/walkIn";
-import { buildParts, partGeometry } from "./HeritageBuildings";
+import { buildParts, partGeometry, snowOver } from "./HeritageBuildings";
 
 const farmhouse = WALK_INS.find((b) => b.id === "heritage_farmhouse")!;
 /** The surfaces the farmhouse is drawn in. */
@@ -64,8 +64,7 @@ describe("snow on a roof", () => {
     for (const lies of SNOW_LOADS) {
       let triangles = 0;
       for (const part of b.parts) {
-        const snow = partGeometry(b, part, covering, { lies }).snow;
-        expect(partGeometry(b, part, covering).snow).toBeNull();
+        const snow = snowOver(partGeometry(b, part, covering), { lies });
         if (!snow) continue;
         expect(part.name).toMatch(/roof|sty/);
         triangles += snow.index!.count / 3;
@@ -82,21 +81,21 @@ describe("snow on a roof", () => {
   const places = [-4, -2, 0, 2, 4].flatMap((x) => [-3, -1.5, 1.5, 3].map((z) => [x, z] as const));
 
   it("covers all of it where it lies thick, and shows patches of it where it lies thin", () => {
-    const lying = (lies: "thin" | "thick") => places.filter(([x, z]) => (over(partGeometry(farmhouse, roof, undefined, { lies }).snow!, x, z) ?? -Infinity) > over(bare, x, z)!).length;
+    const lying = (lies: "thin" | "thick") => places.filter(([x, z]) => (over(snowOver(partGeometry(farmhouse, roof), { lies })!, x, z) ?? -Infinity) > over(bare, x, z)!).length;
     expect(lying("thick")).toBe(places.length);
     expect(lying("thin")).toBeGreaterThan(places.length / 4);
     expect(lying("thin")).toBeLessThan(places.length);
   });
 
   it("is gone where a level says it has thawed", () => {
-    const snow = partGeometry(farmhouse, roof, undefined, { lies: "thick", thawed: [{ x: 2, z: 1.5, radius: 1 }] }).snow!;
+    const snow = snowOver(partGeometry(farmhouse, roof), { lies: "thick", thawed: [{ x: 2, z: 1.5, radius: 1 }] })!;
     expect(over(snow, 2, 1.5) ?? -Infinity).toBeLessThan(over(bare, 2, 1.5)!);
     expect(over(snow, -2, 1.5)).toBeGreaterThan(over(bare, -2, 1.5)!);
   });
 
   it("leaves a chimney standing out of it", () => {
     const house = WALK_INS.find((b) => b.id === "house_two_rooms")!;
-    const snow = partGeometry(house, house.parts.find((p) => p.name === "roof")!, undefined, { lies: "thick" }).snow!;
+    const snow = snowOver(partGeometry(house, house.parts.find((p) => p.name === "roof")!), { lies: "thick" })!;
     expect(over(snow, 4.42, -1.28)).toBeNull();
     expect(over(snow, 1, -1.28)).not.toBeNull();
   });

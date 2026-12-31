@@ -125,14 +125,16 @@ function gableBoards(roof: Building["roof"]): BufferGeometry[] {
 /** What of `parts` there is, each geometry with its surface. */
 const drawingsOf = (parts: Parts): Drawing[] => SURFACE_NAMES.flatMap((surface) => (parts[surface] ? [{ surface, geometry: parts[surface] }] : []));
 
-/** One part of a building to walk into: its pieces, and what it draws itself, under `covering`, the building's usual one by default, with `snow` on that if it is a roof. */
-export function partGeometry(b: WalkIn, part: BuildingPart, covering: Covering = b.coverings?.[0] ?? "thatch", snow?: RoofSnow): Parts {
+/** One part of a building to walk into: its pieces, and what it draws itself, under `covering`, the building's usual one by default. */
+export function partGeometry(b: WalkIn, part: BuildingPart, covering: Covering = b.coverings?.[0] ?? "thatch"): Parts {
   const logGable = b.parts.some((p) => p.pieces?.walls?.some((w) => w.gable));
   const parts = buildParts({ ...NO_PIECES, ...part.pieces, log: b.log, trim: b.roof, logGable, covering });
   const drawn = part.draw?.(covering) ?? [];
-  const all = drawn.length ? gathered([...drawingsOf(parts), ...drawn]) : parts;
-  return snow ? { ...all, snow: roofSnow(drawingsOf(all), snow) } : all;
+  return drawn.length ? gathered([...drawingsOf(parts), ...drawn]) : parts;
 }
+
+/** The snow on a part, or none if it is no roof. */
+export const snowOver = (parts: Parts, snow: RoofSnow): BufferGeometry | null => roofSnow(drawingsOf(parts), snow);
 
 function materialOf(spec: SurfaceSpec): MeshStandardMaterial {
   if (spec.kind === "stone") return surfaces.stone({ vertexColors: true });
@@ -171,12 +173,21 @@ function Surfaces({ parts }: { parts: Parts }) {
   );
 }
 
-/** One part of a building to walk into, in the building's own frame, without colliders: the level's shapes are its. */
-export function HeritagePart({ building, part, covering, snow }: { building: WalkIn; part: BuildingPart; covering?: Covering; snow?: RoofSnow }) {
-  const parts = useMemo(() => partGeometry(building, part, covering, snow), [building, part, covering, snow]);
+/** Nothing on any surface. */
+const NO_PARTS = Object.fromEntries(SURFACE_NAMES.map((name) => [name, null])) as Parts;
+
+/** One part of a building to walk into, in the building's own frame, without colliders: the level's shapes are its. `snows` is every way snow ever lies on it, and `lying` the one that shows: all are there from the start, so that none is worked out during play. */
+export function HeritagePart({ building, part, covering, snows, lying }: { building: WalkIn; part: BuildingPart; covering?: Covering; snows?: readonly RoofSnow[]; lying?: RoofSnow }) {
+  const parts = useMemo(() => partGeometry(building, part, covering), [building, part, covering]);
+  const quilts = useMemo(() => (snows ?? []).map((snow) => ({ snow, parts: { ...NO_PARTS, snow: snowOver(parts, snow) } })).filter((q) => q.parts.snow), [parts, snows]);
   return (
     <>
       <Surfaces parts={parts} />
+      {quilts.map(({ snow, parts }, i) => (
+        <group key={i} visible={snow === lying}>
+          <Surfaces parts={parts} />
+        </group>
+      ))}
       {part.smoke && <ChimneySmoke outlet={part.smoke} />}
     </>
   );
