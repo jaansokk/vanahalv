@@ -141,7 +141,7 @@ export function Mist({ count = 70, follow, indoors }: { count?: number; follow?:
   }, [count]);
 
   const dir = useMemo(() => new Vector3(), []);
-  const outside = useRef<number>(null);
+  const outside = useRef<number | null>(null);
   useFrame((state, dt) => {
     const u = material.uniforms;
     u.uTime!.value = state.clock.elapsedTime;
