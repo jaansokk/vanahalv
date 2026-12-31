@@ -203,6 +203,8 @@ export interface MadeMove {
   seat?: number;
   /** It is done with both arms alone and nothing of its own in them, so a companion can bear something by it (../level/bearing.ts). */
   arms?: true;
+  /** It is done with the arms alone and something of its own in the hand, so it goes on while the person walks. */
+  onTheGo?: true;
 }
 
 /** The box round a body on the ground, arms and what fell from the hands left out: from and to across, up and along, in shares of the person's height, from their place and facing +z. */

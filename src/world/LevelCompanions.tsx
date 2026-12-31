@@ -209,7 +209,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
       l.onSeat = at !== w;
       l.on = true;
       l.shown = w.shown;
-      l.does = w.does && l.speed < 0.1 ? w.does : null;
+      l.does = w.does && (l.speed < 0.1 || moves?.[w.does]?.onTheGo) ? w.does : null;
       l.holds = w.holds?.now;
       l.water = waterOf(w.clear, w.melt);
       l.short = onIce(module, w);

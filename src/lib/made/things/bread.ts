@@ -136,7 +136,7 @@ const breadLoaf: MadeThing = {
 /** Half of a loaf broken in two: how many pieces round its crust and down it, how many of them are the corner that is torn off, and how far its own middle is from the whole loaf's. */
 const HALF = { sides: 30, rows: 16, corner: 8, out: 0.062 } as const;
 
-/** A half, its broken side towards -x. Turned round, another fits it. The corner towards +z comes off. */
+/** A half, its broken side towards -x. Turned round, another fits it. The corner towards -z comes off. */
 function half(): Drawn[] {
   const { sides, rows, corner, out } = HALF;
   const { waist } = LOAF;
@@ -150,7 +150,7 @@ function half(): Drawn[] {
     const p = crust(i / rows, (j / sides - 0.5) * Math.PI);
     return { at: [p.at[0] - out, p.at[1], p.at[2]] as V3, tone: p.tone };
   };
-  for (const [part, from, to] of [[undefined, 0, sides - corner], ["corner", sides - corner, sides]] as const) {
+  for (const [part, from, to] of [[undefined, corner, sides], ["corner", 0, corner]] as const) {
     const g = into("breadFloured", part);
     const [first, w] = [g.tones.length, to - from + 1];
     for (let i = 0; i <= rows; i++) for (let j = from; j <= to; j++) {
@@ -190,10 +190,10 @@ function half(): Drawn[] {
     for (const [k0, k1] of [[0.05, 0.3], [0.3, 0.62], [0.62, 0.999]] as const) strip(crumb, (p) => rough(inside(p, k0), k0), (p) => rough(inside(p, k1), k1), 1.3);
   };
   // Its broken side is in two, to either side of the loaf's middle, and the corner has two of its own.
-  broken(0, undefined, -1);
-  broken(sides, "corner", 1);
-  broken(sides - corner, undefined, 1);
-  broken(sides - corner, "corner", -1);
+  broken(0, "corner", -1);
+  broken(sides, undefined, 1);
+  broken(corner, "corner", 1);
+  broken(corner, undefined, -1);
   return [...groups.values()].map(({ surface, part, points, faces, tones }, i) => ({ surface, part, geometry: skin(points, faces, tones, i) }));
 }
 

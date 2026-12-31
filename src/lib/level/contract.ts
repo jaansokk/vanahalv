@@ -870,6 +870,7 @@ export interface BeatDef {
   /**
    * What each does where it stands, by the name of one of its movements, as `kneel`: a made person
    * that has it, once it is where it walks, until it walks, leaps or sits down, or is given another.
+   * One with something in the hand that takes the arms alone, as `bring-bread`, goes on as it walks.
    */
   does?: Readonly<Record<Id, string>>;
   /** Who goes clear as ice over the beat, from the feet up, and moves no more. It stays so until play goes on, and on under a failure. */

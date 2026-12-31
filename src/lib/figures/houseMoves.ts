@@ -201,21 +201,26 @@ const takeBread: Move = {
     { t: 1, head: [8, 0, -14] },
   ],
 };
-/** One hand on the half loaf before his breast, and the other. */
-const loafIn = (out: number, up: number, turn: number): Hold => ({ at: [out, up, 0.62], from: "level", elbow: [1, -0.6, -0.3], palm: [-1, 0.2 + turn, 0.1], along: [-0.35, 0.2, 1], grip: 0.6 });
+/** With half a loaf on the table before him, 0.5 m ahead and 0.2 m to his left: the left hand holds it down, and the right one has its near corner. The corner comes off at 0.5 of the time, and is in his hand from there on. */
+const holdsDown = (grip: number): Hold => hand(0.21, 0.755, 0.42, { elbow: [1, 0.1, -0.5], palm: [0, -1, 0.1], along: [0.05, -0.3, 1], grip });
+const atCorner = (up: number, ahead: number, out: number, grip: number): Hold => hand(out, up, ahead, { elbow: [1, 0, -0.5], palm: [-0.35, -0.85, 0.2], along: [-0.35, -0.45, 1], grip });
 const tearBread: Move = {
   label: "Tear a piece off a loaf",
   loops: false,
-  seconds: 2.2,
-  tool: "loaf",
+  seconds: 2.6,
+  seat: SEAT,
+  seated: true,
+  tool: "bread",
+  takes: 0.5,
   keys: [
-    { t: 0, ...FEET, head: [16, 0, 0], l: loafIn(-0.13, -0.5, 0.4), r: loafIn(-0.13, -0.48, 0), load: 0 },
-    { t: 0.25, back: [6, 0, 0], head: [22, 0, 0], l: loafIn(-0.15, -0.5, 0.5), r: loafIn(-0.15, -0.46, -0.4) },
+    { ...atTable, ...REST },
+    { t: 0.24, lean: [18, 0, 6], back: [18, 0, 4], head: [6, 0, 8], l: holdsDown(0.2), r: atCorner(0.76, 0.42, -0.02, 0.15) },
+    { t: 0.32, l: holdsDown(0.45), r: atCorner(0.72, 0.45, -0.05, 0.6) },
+    { t: 0.42, back: [18, 0, -2], r: { ...atCorner(0.735, 0.44, -0.04, 0.65), palm: [-0.8, -0.5, 0.2] } },
     // It gives, at last, all at once.
-    { t: 0.44, back: [8, 0, 3], l: loafIn(-0.13, -0.52, 0.7), r: loafIn(-0.13, -0.42, -0.7), load: 0 },
-    { t: 0.46, load: 1 },
-    { t: 0.58, ease: "out", back: [2, 0, 0], l: loafIn(-0.02, -0.52, 0.8), r: loafIn(0.08, -0.36, 0.2) },
-    { t: 1, head: [10, 0, -6], l: loafIn(-0.05, -0.52, 0.8), r: loafIn(0.02, -0.42, 0.6) },
+    { t: 0.5, ease: "in", back: [16, 0, -4], r: { ...atCorner(0.75, 0.42, -0.02, 0.65), palm: [-0.9, 0, 0.2] } },
+    { t: 0.62, ease: "out", lean: [12, 0, 0], back: [14, 0, -6], r: hand(0.1, 0.9, 0.32, { elbow: [0.9, -0.5, -0.4], palm: [-0.6, 0.7, 0], along: [-0.3, 0.2, 1], grip: 0.6 }) },
+    { ...atTable, t: 1, head: [10, 0, -4], l: REST.both!, r: hand(0.1, 0.92, 0.26, { elbow: [0.9, -0.5, -0.4], palm: [-0.4, 0.9, 0], along: [-0.35, 0.15, 1], grip: 0.6 }) },
   ],
 };
 const offered: Hold = { at: [-0.02, -0.52, 0.86], from: "level", elbow: [0.7, -1, -0.2], palm: [-0.2, 1, 0], along: [-0.1, 0.1, 1], grip: 0.45 };
@@ -330,16 +335,17 @@ const oneFinger: Move = {
     { t: 1, head: [-5, 0, 0], r: { at: [0.1, 0.04, 0.6], from: "level", elbow: [0.5, -1, 0], palm: [-0.5, 0, 0.85], along: [0, 1, 0.12], grip: 0.95 } },
   ],
 };
-/** To the ear of a man who stands close by on his left, a little ahead. */
+/** To the ear of a taller man who stands 0.5 m to his left and faces the same way: up on his toes he leans over to it, the right hand beside his mouth. */
+const toHisEar = (t: number, nods: number): Key => ({
+  t, hips: [0.06, 1.01, 0.03], lean: [1, 9, 8], back: [nods * 0.6, 10, 14], head: [-8 + nods, 8, 34],
+  left: { at: [0.05, 0.035, 0.05], out: 12, down: 16 }, right: { at: [0.03, 0.035, -0.03], out: 14, down: 16 },
+  r: { at: [0.06, -0.12, 0.36], from: "head", elbow: [1, -0.8, 0], palm: [-1, 0, -0.35], along: [-0.1, 1, 0.12], grip: 0.12 },
+});
 const whisper: Move = {
   label: "Whisper",
   loops: false,
-  seconds: 4,
-  keys: [
-    { t: 0 },
-    ...[0.2, 0.34, 0.48, 0.62, 0.74].map((t, i): Key => ({ t, ...STEP, hips: [0.05, 0.965, 0.03], lean: [6, 8, 26], back: [8, 8, 14], head: [2 + (i % 2) * 4, 4, 12], r: { at: [0.26, -0.12, 0.4], from: "head", elbow: [0.8, -1, 0.2], palm: [-0.8, 0, -0.5], along: [-0.35, 1, 0.1], grip: 0.12 } })),
-    { t: 1, ...STAND },
-  ],
+  seconds: 3.4,
+  keys: [{ t: 0 }, toHisEar(0.22, 0), toHisEar(0.36, 4), toHisEar(0.5, 0), toHisEar(0.64, 5), toHisEar(0.8, 1), { t: 1, ...STAND }],
 };
 
 // With the front of the shirt.

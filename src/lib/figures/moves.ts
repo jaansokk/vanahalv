@@ -157,10 +157,10 @@ const STAMP: Move = {
   keys: [{ t: 0 }, ...(["left", "left", "right", "right"] as const).flatMap((s, i) => [stamps(0.12 + i * 0.22, 1, s), stamps(0.2 + i * 0.22, 0, s)]), { ...STAND, t: 1 }],
 };
 
-/** At a table 0.75 m high he has a bowl by its rim with the left hand and eats out of it with a spoon. Its middle is 0.36 m ahead of their place. */
+/** At a table 0.6 m high, 0.15 m over the seat, they have a bowl by its rim with the left hand and eat out of it with a spoon. Its middle is 0.47 m ahead of their place. */
 const SPOON: Move = (() => {
   const { t: _, ...sits } = sitting({}, 0.08).keys[2]!;
-  const rim: Hold = { at: [0.2, 1.07, 0.32], from: "place", elbow: [1, -0.2, -0.5], palm: [-0.7, -0.7, 0], along: [-0.35, -0.1, 1], grip: 0.4 };
+  const rim: Hold = { at: [0.2, 0.9, 0.46], from: "place", elbow: [1, -0.2, -0.5], palm: [-0.7, -0.7, 0], along: [-0.35, -0.1, 1], grip: 0.4 };
   const dips = (out: number, up: number, ahead: number): Hold => ({ at: [out, up, ahead], from: "place", elbow: [1, -0.1, -0.4], palm: [-0.75, -0.5, -0.2], along: [-0.45, -0.75, 0.75], grip: 0.8 });
   const tastes: Hold = { at: [0.27, -0.09, 0.47], from: "head", elbow: [1, -0.4, 0.2], palm: [0, -0.25, -1], along: [-1, 0.1, -0.2], grip: 0.8 };
   return {
@@ -171,15 +171,15 @@ const SPOON: Move = (() => {
     seat: 0.45,
     tool: "spoon",
     keys: [
-      { t: 0, ...sits, lean: [12, 0, 0], back: [16, 0, 0], head: [10, 0, 0], l: rim, r: dips(0.2, 1.24, 0.32) },
-      { t: 0.1, r: dips(0.2, 1.17, 0.35) },
-      { t: 0.18, r: dips(0.17, 1.18, 0.38) },
-      { t: 0.26, r: { ...dips(0.18, 1.27, 0.32), along: [-0.7, -0.3, 0.6], palm: [-0.4, -0.6, -0.6] } },
-      { t: 0.44, lean: [9, 0, 0], back: [16, 0, 0], head: [8, 0, 0], r: tastes },
+      { t: 0, ...sits, lean: [20, 0, 0], back: [20, 0, 0], head: [6, 0, 0], l: rim, r: dips(0.2, 1.05, 0.46) },
+      { t: 0.1, r: dips(0.2, 0.98, 0.49) },
+      { t: 0.18, r: dips(0.17, 0.99, 0.52) },
+      { t: 0.26, r: { ...dips(0.18, 1.08, 0.46), along: [-0.7, -0.3, 0.6], palm: [-0.4, -0.6, -0.6] } },
+      { t: 0.44, lean: [12, 0, 0], back: [18, 0, 0], head: [8, 0, 0], r: tastes },
       { t: 0.5, head: [13, 0, 0] },
       { t: 0.58, head: [6, 0, 0] },
-      { t: 0.7, head: [0, 0, 6], r: { ...dips(0.2, 1.3, 0.31), along: [-0.7, -0.3, 0.6], palm: [-0.4, -0.6, -0.6] } },
-      { t: 1, ...sits, lean: [12, 0, 0], back: [16, 0, 0], head: [10, 0, 0], l: rim, r: dips(0.2, 1.24, 0.32) },
+      { t: 0.7, head: [0, 0, 6], r: { ...dips(0.2, 1.11, 0.45), along: [-0.7, -0.3, 0.6], palm: [-0.4, -0.6, -0.6] } },
+      { t: 1, ...sits, lean: [20, 0, 0], back: [20, 0, 0], head: [6, 0, 0], l: rim, r: dips(0.2, 1.05, 0.46) },
     ],
   };
 })();
