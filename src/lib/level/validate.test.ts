@@ -1617,6 +1617,10 @@ describe("companions, arrivals and staged moments", () => {
     expect(jumps({})).toEqual([]);
     expect(jumps({ gesture: "heave" })).toContain("malformed interactions[0].jumps");
     expect(jumps({ target: { object: "any" } })).toContain("malformed interactions[0].jumps");
+    // She walks up to a spot for a reach, and not for work or a jump.
+    const walksUp = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: undefined, walksUp: true }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(walksUp({})).toEqual([]);
+    for (const over of [{ walksUp: 1 }, { gesture: "heave" }]) expect(walksUp(over)).toEqual(["malformed interactions[0].walksUp"]);
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
     for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick", "knock", "hem", "beckon", "hoist"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);

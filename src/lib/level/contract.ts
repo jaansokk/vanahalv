@@ -504,6 +504,13 @@ export interface InteractionDef {
    */
   jumps?: boolean;
   /**
+   * That she walks all the way up to it before she does it, and not only the last half metre: for a spot
+   * that is offered from several steps off (`reach`), since the player means it from there, but where a
+   * hand has to be right at it, as to set something down in the middle of a hearth. With the ground clear
+   * between them she is there in under two seconds. Otherwise she keeps what she has.
+   */
+  walksUp?: boolean;
+  /**
    * For a target that is a sweep: that its prompt stays in sight for as long as Elli is in the sweep's
    * location and `offered` holds. It is dim while the sweep moves or is out of her reach, and lights up
    * when a press will do it. For what can be done only for a moment at a time, so that the player knows

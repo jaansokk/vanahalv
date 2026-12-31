@@ -386,14 +386,15 @@ const STEP_SAMPLE = 0.02;
  * reaches it from where she stands or the step isn't safe: never through anything solid, into water
  * she isn't already in, onto a hazard, over an edge or a step, or out of every location. In a side
  * view she steps along the lane only (`alongX`). The physics still keeps her out of anything solid.
- * She steps to `arm` from it, her arm's length unless what she does there takes her nearer.
+ * She steps to `arm` from it, her arm's length unless what she does there takes her nearer, and no
+ * further than `most`.
  */
-export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false, arm = sized(ARM)): Flat | null {
+export function stepToward(module: LevelModule, terrain: Terrain, feet: Vec3, target: Spot, safe: Safe, alongX = false, arm = sized(ARM), most = STEP_MAX): Flat | null {
   const dx = target.x - feet.x;
   const dz = alongX ? 0 : target.z - feet.z;
   const d = Math.hypot(dx, dz);
   if (d <= arm) return null;
-  const travel = Math.min(STEP_MAX, d - arm + 0.05);
+  const travel = Math.min(most, d - arm + 0.05);
   const dir = { x: dx / d, z: dz / d };
   const wet = waterAt(terrain, feet) !== null;
   const rise = sized(STEP_RISE);

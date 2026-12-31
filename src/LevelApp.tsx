@@ -18,7 +18,7 @@ import type { QuotesId } from "./lib/language/quotes";
 import { plain } from "./lib/language/text";
 import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
-import { APPROACH_S, approach, beckoned, busy, createPressGate, doingNow, handover, hesitate, reachFor, readingWay, STEP_SPEED, workFor, type Handover } from "./lib/level/gesture";
+import { APPROACH_S, approach, beckoned, busy, createPressGate, doingNow, handover, hesitate, reachFor, readingWay, STEP_SPEED, walkUp, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { GLOWS_MS, keepControls, knownControls, PASSED_AFTER_MS } from "./lib/level/firstControls";
 import { joltAt } from "./lib/level/bursts";
@@ -46,7 +46,7 @@ import { booksTurn, canTurn, experienced, newlyExperienced, pagePhrases, passage
 import { failureTimeline, type Phase as ShowPhase, type Timeline } from "./lib/level/presentation";
 import { bookRoom, layoutBook, wordsIn, type BookLayout, type BookLeaf, type BookRoom } from "./lib/level/bookLayout";
 import { bookState, closeBook, openBook, planPage, pressReading, putBack, readingPrompt, sameShown, setAnew, shownOf, stepReading, taken, wordsUp, type PagePlan, type Pages, type Reading, type ReadingShown, type ReadingStep } from "./lib/level/reading";
-import { PUT_AHEAD, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
+import { ARM, PUT_AHEAD, STEP_MAX, carriedOf, preventsOf, reachPoint, stepToward, worldTerrain } from "./lib/level/reach";
 import { basketNow, hoopOf } from "./lib/level/onArm";
 import { SETS, basketHanded, setsIn } from "./lib/level/setDown";
 import { groundDistance, locationAt } from "./lib/level/place";
@@ -1119,6 +1119,23 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       return;
     }
     if (mode !== "ground") return;
+    // All the way up to what a hand has to be right at, and only then the reach. With no clear way there, or somebody in it, she keeps what she has.
+    const place = o.place;
+    const beyond = (from: { x: number; z: number }) => groundDistance(from, place) > sized(ARM) + STEP_MAX;
+    if (o.kind === "level" && module.interactions?.find((i) => i.id === o.id)?.walksUp && beyond(feet)) {
+      const near = stepToward(module, before, feet, place, safe, alongX, undefined, Infinity);
+      const does = traversal.pending;
+      if (!near) {
+        dropReach(traversal);
+        traversal.gesture = hesitate(null, "keep", reachPoint(place));
+        return;
+      }
+      const up = walkUp(feet, place, near);
+      traversal.pending = () => (beyond(feetPlace(module, locationRef.current)) ? dropReach(traversal) : does());
+      traversal.gesture = { ...traversal.gesture, t: -up.before };
+      traversal.approach = up.approach;
+      return;
+    }
     // Work she puts her weight to has her come nearer, where there is room.
     const arm = works ? WORK_ARM[how] : handed ? SETS.arm : undefined;
     const nearer = arm === undefined ? null : stepToward(module, before, feet, o.place, safe, alongX, sized(arm));

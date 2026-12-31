@@ -491,6 +491,12 @@ export function approach(feet: Flat, target: Flat, to: Flat | null): Approach {
   return { to, face: d < 1e-3 ? { x: 0, z: 0 } : { x: dx / d, z: dz / d }, left: APPROACH_S };
 }
 
+/** Somewhere further off she walks all the way to before her hands do anything: the approach, and how long before its hand arrives the gesture then begins, in seconds. */
+export function walkUp(feet: Flat, target: Flat, to: Flat): { approach: Approach; before: number } {
+  const before = Math.hypot(to.x - feet.x, to.z - feet.z) / paced(STEP_SPEED);
+  return { approach: { ...approach(feet, target, to), left: APPROACH_S + before }, before };
+}
+
 /**
  * One frame of an approach, her feet at `feet`: the velocity on the ground that steps her on without
  * passing its end, the way to face, and the approach that is left, or null once it is done.
