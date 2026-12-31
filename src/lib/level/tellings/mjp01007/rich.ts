@@ -184,7 +184,7 @@ export const richScene: Scene = {
   checkpoints: [{ id: "in-the-rich-yard", location: PLACE, at: { x: D.x + 1, z: D.z + 4 }, yaw: 60 }],
   endings: [{ id: "own-fire", text: "ending-own-fire" }],
   land: {
-    ground: [{ shapes: ["rich-yard-ground", "hollow-ground"], of: "meadow" }],
+    ground: [{ shapes: ["rich-yard-ground", "hollow-ground"], of: "snow" }],
     bounds: ["beyond-the-hollow", "behind-the-house", "porch-rail-west", "porch-rail-east", "over-the-porch", "rich-yard-west", "rich-yard-north", "rich-yard-south", "rich-yard-east-north", "rich-yard-east-south"],
     places: { [PLACE]: { ...AIR, light: 3 }, [HOLLOW]: { ...AIR, light: 3 } },
   },

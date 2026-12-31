@@ -1,0 +1,184 @@
+// Where everything stands in the two brothers' houses, as the level writes it. The poor one is the
+// catalogue's farmhouse, its inside drawn by made assets: a small old room until it is mended, which
+// then runs on through the whole house. The rich one is the catalogue's house with two rooms, seen only
+// from outside, by night.
+//
+// Places are given in the house's own frame, and written out for wherever the house is put.
+
+import { placeBuilding, placeMade, without, type BeatDef, type Id, type LightSourceDef, type LocationDef, type Placing, type ShapeDef, type Spot } from "@vanahalv/level";
+import { BUILDINGS, wallTop } from "../../../buildings";
+import { LIT, PANES } from "../../../made/things/richHouse";
+import { BED, BENCH, OPENING, ROOM, SILL, TABLE, TABLE_LONG } from "../../../made/things/poorHouse";
+
+const house = BUILDINGS.heritage_farmhouse;
+const TOP = wallTop(house.walls[0]!, house.log);
+
+/** What the level leaves out of the house: its stand-in inside, and the left end wall, which the made room draws with the shutter's window in it. */
+const LEFT_OUT = ["wall-west", "stand-in-floor", "stand-in-sill-west", "stand-in-partition", "stand-in-bench"] as const;
+
+/** Where things stand on the floor, in the house's own frame. */
+export const POOR = {
+  hearth: { x: -3.4, z: -2.31 },
+  /** Where coals lie on the floor, with a metre clear round them. */
+  coals: { x: -3.3, z: -0.85 },
+  shutter: { x: ROOM.left, z: OPENING.z },
+  bed: { x: -1.53, z: -2.36 },
+  /** The middle of the table's first end, the only one there is while it is short. */
+  table: { x: -0.89, z: -0.95 },
+  /** Its two ends, short and long, and how high it is over the floor. */
+  tableFrom: -0.89 - TABLE.first / 2,
+  tableTo: { short: -0.89 + TABLE.first / 2, long: -0.89 - TABLE.first / 2 + TABLE_LONG },
+  tableHigh: TABLE.high,
+  bench: { x: 0.75, z: -1.85 },
+  /** The guest's stool, pushed in under the table's near end, and drawn out from it. */
+  guest: { in: { x: -1.14, z: -0.95 }, out: { x: -1.92, z: -0.95 } },
+  host: { x: 2.72, z: -0.95 },
+  shelf: { x: 3.55, z: -2.55 },
+} as const;
+
+/** What stands on the table in both states, never moved by it: the bowl at the near end, and the book beyond it. */
+export const ON_TABLE = { bowl: { x: -1.1, z: -0.9 }, book: { x: -0.72, z: -0.98 } } as const;
+/** Bowls on the long table, one before each place. */
+export const BOWLS = [ON_TABLE.bowl, { x: 0.05, z: -1.07 }, { x: 0.75, z: -1.07 }, { x: 1.45, z: -1.07 }, { x: 1.9, z: -0.95 }] as const;
+
+/**
+ * Where people sit, and which way they face: `y` is over the floor. A companion's seat is as high
+ * as its movement's, 0.45 m, and it walks to `from` first, where there is room for it: beside a stool, and behind the bench.
+ */
+export const SEATS = {
+  guest: { x: POOR.guest.out.x + 0.165, z: POOR.guest.out.z, y: 0.42, yaw: 90, from: { x: POOR.guest.out.x + 0.1, z: POOR.guest.out.z + 0.55 } },
+  host: { x: POOR.host.x - 0.165, z: POOR.host.z, y: 0.42, yaw: 270, from: { x: POOR.host.x - 0.1, z: POOR.host.z + 0.55 } },
+  bench: [0.05, 0.75, 1.45].map((x) => ({ x, z: POOR.bench.z + BENCH.deep / 2, y: BENCH.high, yaw: 0, from: { x, z: -2.39 } })),
+  bed: { x: -2.2, z: POOR.bed.z + BED.deep / 2, y: BED.high, yaw: 0, from: { x: -2.2, z: -1.6 } },
+} as const;
+/** Where a grown man lies on the bed, his head by the hearth, and which way he is turned. */
+export const LIES = { x: -1.5, z: POOR.bed.z, y: BED.high + 0.01, yaw: 90 } as const;
+
+/** The ids of what the room is made of, for a level's outcomes and beats. */
+export const POOR_IDS = { room: "poor-inside", shutter: "loose-shutter", hearth: "hearth", bed: "poor-bed", table: "poor-table", bench: "long-bench", guest: "guest-stool", host: "host-stool", shelf: "low-shelf" } as const;
+
+/** Everything in the poor house, for a house put at `at`, unturned. `names` are the keys of the names the player reads. */
+export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; at: Spot; room: Id; outside: Id; door: Id; names: Record<keyof typeof POOR_IDS, string> }) {
+  const placed = placeBuilding("heritage_farmhouse", { id, at, outside, rooms: { room: { id: room, name: names.room, view: "iso", distance: 0.8 } }, doors: { entrance: { id: door, name: door } } });
+  const base = at.y ?? 0;
+  const spot = (p: { x: number; z: number }, over = 0): Spot => ({ x: at.x + p.x, z: at.z + p.z, y: base + ROOM.floor + over });
+  const put = (made: string, key: keyof typeof POOR_IDS, p: { x: number; z: number }, more: Partial<Placing> = {}, over = 0) => placeMade(made, { id: POOR_IDS[key], name: names[key], location: room, at: spot(p, over), ...more }).object;
+  /** Drawn by the made room, and only stood on or walked into here. */
+  const plain = (name: string, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number]): ShapeDef => ({
+    id: `${id}-${name}`,
+    at: [at.x + (x[0] + x[1]) / 2, base + (y[0] + y[1]) / 2, at.z + (z[0] + z[1]) / 2],
+    size: [x[1] - x[0], y[1] - y[0], z[1] - z[0]],
+    undrawn: true,
+    of: { building: id },
+  });
+  const { left, right, front, back, floor } = ROOM;
+  return {
+    ...placed,
+    // The house's own lights are a bare room's.
+    sources: [
+      // The evening through the gaps and the shutter. It goes as they close.
+      { id: "gaps-light", at: { ...spot({ x: -2.3, z: -0.9 }), y: base + floor + 2.2 }, object: POOR_IDS.room, states: { old: 1, new: 0 }, colour: "#7f9fdc", strength: 15, reach: 9 },
+      { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
+      // The long room is warm to its far end.
+      { id: "table-light", at: { ...spot({ x: 0.2, z: -0.1 }), y: base + floor + 1.9 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 9, reach: 8, rises: 4 },
+      { id: "far-light", at: { ...spot({ x: 3.6, z: -1.2 }), y: base + floor + 1.6 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 5, reach: 5, rises: 5 },
+    ] as LightSourceDef[],
+    shapes: [
+      ...without(placed.shapes, ...LEFT_OUT),
+      plain("floor", [left, right], [house.plinths[0]!.max[1], floor], [back, front]),
+      plain("left-wall", [left - 0.12, left + 0.12], [0.4, TOP], [house.walls[2]!.from, house.walls[2]!.to]),
+      plain("front-left", [left, -3.6], [floor, TOP], [front - 0.05, front + 0.05]),
+      plain("front-right", [-0.8, right], [floor, TOP], [front - 0.05, front + 0.05]),
+    ],
+    objects: [
+      ...placed.objects,
+      put("poor-room", "room", { x: 0, z: 0 }),
+      put("loose-shutter", "shutter", POOR.shutter, { yaw: 90, glowsWith: "hearth-light" }, SILL),
+      put("open-hearth", "hearth", POOR.hearth),
+      put("bed-low", "bed", POOR.bed),
+      put("long-table", "table", POOR.table),
+      put("long-bench", "bench", POOR.bench, { state: "below" }),
+      put("plain-stool", "guest", POOR.guest.in, { state: "there" }),
+      put("plain-stool", "host", POOR.host, { state: "below" }),
+      put("low-shelf", "shelf", POOR.shelf, { state: "below" }),
+    ],
+  };
+}
+
+const inState = (state: Record<string, string>): NonNullable<BeatDef["objects"]> => Object.fromEntries(Object.entries(state).map(([k, s]) => [k, { state: s }]));
+const LONG_ROOM = { [POOR_IDS.table]: "long", [POOR_IDS.bench]: "there", [POOR_IDS.host]: "there", [POOR_IDS.shelf]: "there" };
+/** What the mending leaves, for the outcome that stages it. */
+export const MENDED = inState({ [POOR_IDS.room]: "new", ...LONG_ROOM });
+/** The mending, as the beats of a staged moment. The room mends, and once the partition has gone the table runs out over the last of the new boards. */
+export const MENDING: readonly BeatDef[] = [
+  { seconds: 4.6, objects: inState({ [POOR_IDS.room]: "new", [POOR_IDS.table]: "short", [POOR_IDS.bench]: "below", [POOR_IDS.host]: "below", [POOR_IDS.shelf]: "below" }) },
+  { seconds: 2.8, objects: MENDED },
+];
+
+// ---- The rich brother's house.
+
+/** What the level leaves out: what no one sees by night, all that shines by itself, and whatever could show the holy corner, whose room stays dark and shut. */
+const RICH_LEFT_OUT = ["holy-corner", "east-corner", "hall-lantern", "things-west", "things-east", "oven-west", "oven-east", "loom", "ceiling-west", "ceiling-east"] as const;
+
+/** Places before and in the house, in its own frame, its front wall at z 3. */
+export const RICH = {
+  floor: 0.47,
+  door: { x: 0, z: 3 },
+  /** Where a man stands in the open doorway so that he shows from above, and where he tips out coals inside. */
+  man: { x: -0.12, z: 2.72 },
+  coals: { x: -0.4, z: 1.9 },
+  block: { x: 0, z: 6.6 },
+  windows: LIT,
+} as const;
+
+/** The ids of what the house has, for a level's outcomes and beats: each `state` of the door is given to its light too (`doorStands`). */
+export const RICH_IDS = { door: "rich-door", windows: "rich-windows", porchLight: "door-light", snowLight: "door-light-snow", fire: "oven-light" } as const;
+
+/** The door in one of its states, its light with it. */
+export const doorStands = (state: "shut" | "shaken" | "latch-up" | "open"): NonNullable<BeatDef["objects"]> => {
+  const light = state === "open" ? "open" : "shut";
+  return inState({ [RICH_IDS.door]: state, [RICH_IDS.porchLight]: light, [RICH_IDS.snowLight]: light });
+};
+/** Both windows, and with them all the light that comes out of the house. */
+export const windowsAre = (state: "lit" | "dark"): NonNullable<BeatDef["objects"]> => inState({ [RICH_IDS.windows]: state });
+
+/**
+ * Everything of the rich house, for a house put at `at`, unturned, in the location `outside`. `snow` is how high the snow lies before it, and `eastOf`
+ * another location that begins at an x before its front. Without its `porch`'s roof and posts, whoever stands
+ * in the open doorway shows from above down from the chest at the least; with them, a post and the eave hide most of him.
+ */
+export function richHousePlan({ id, at, outside, hall, snow = 0, porch = true, eastOf, names }: { id: Id; at: Spot; outside: Id; hall: Id; snow?: number; porch?: boolean; eastOf?: { x: number; location: Id }; names: { door: string; light: string; hall: string } }) {
+  const placed = placeBuilding("house_two_rooms", { id, at, outside });
+  const base = at.y ?? 0;
+  const spot = (x: number, z: number, y: number): Spot => ({ x: at.x + x, z: at.z + z, y: base + y });
+  const put = (made: string, key: string, name: string, where: Spot, more: Partial<Placing> = {}) => placeMade(made, { id: key, name, location: eastOf && where.x > eastOf.x ? eastOf.location : outside, at: where, ...more }).object;
+  /** Light blocks nobody. */
+  const LIGHT = { glowsWith: RICH_IDS.fire, solidIn: [] } as const;
+  const { floor, door } = RICH;
+  const lies = snow + 0.03;
+  const locations: LocationDef[] = [
+    // The hall is a place of its own only so that neither the evening nor the light on the snow gets into it.
+    { id: hall, name: names.hall, kind: "interior", view: "iso", area: { x: [at.x - 2.76, at.x + 2.76], z: [at.z - 2.86, at.z + 2.86] }, ceiling: base + 2.92 },
+  ];
+  return {
+    ...placed,
+    locations,
+    shapes: without(placed.shapes, ...RICH_LEFT_OUT, ...(porch ? [] : ["porch-roof"])),
+    sources: [
+      // The oven's fire, as it falls through the two windows. All light from the house goes with it.
+      { id: RICH_IDS.fire, at: spot((LIT[0]! + LIT[1]!) / 2, 4.6, 1.5), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9d4d", strength: 3, reach: 5 },
+      { id: "door-fire", at: spot(0.1, 4.0, 1.2), object: RICH_IDS.door, states: { shut: 0, shaken: 0, "latch-up": 0, open: 1 }, active: (ctx) => ctx.world.objects[RICH_IDS.windows]?.state !== "dark", colour: "#ff9d4d", strength: 3, reach: 4.5 },
+      // Black, so it lights nothing: with no light of its own at all a room is given one, and this hall is to be dark once the fire is out.
+      { id: "hall-dark", at: spot(0, 0, 1.5), colour: "#000000", strength: 4, reach: 0.5 },
+      { id: "hall-fire", at: spot(1.7, 1.5, 1.9), object: RICH_IDS.windows, states: { lit: 1, dark: 0 }, colour: "#ff9444", strength: 6, reach: 4 },
+    ] as LightSourceDef[],
+    objects: [
+      put("latch-door", RICH_IDS.door, names.door, spot(door.x, door.z, floor)),
+      put("rich-windows", RICH_IDS.windows, names.light, spot(0, 0, PANES), { solidIn: [] }),
+      ...LIT.map((x, i) => put("window-light", `window-light-${i + 1}`, names.light, spot(x, door.z, lies), LIGHT)),
+      put("door-light", RICH_IDS.porchLight, names.light, spot(door.x, door.z, floor), LIGHT),
+      put("door-light-snow", RICH_IDS.snowLight, names.light, spot(door.x, door.z, lies), LIGHT),
+      put("floor-light", "hall-floor-light", names.light, spot(2.7, 0.78, floor + 0.004), { ...LIGHT, yaw: 270 }),
+    ],
+  };
+}

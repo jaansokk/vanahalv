@@ -32,7 +32,7 @@ export default defineLevel({
   companions: COMPANIONS,
   ...lists,
   encounters: ORDER.map((id) => lists.encounters!.find((e) => e.id === id)!),
-  landscape: { seed: 7, around: "meadow", ...land },
+  landscape: { seed: 7, around: "snow", ...land },
   detail: true,
   start: "at-the-start",
 });

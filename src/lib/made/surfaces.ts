@@ -11,6 +11,8 @@ export interface SurfaceRecipe extends Omit<SurfaceOptions, "space"> {
   metal?: number;
   /** It gives off light of its own, this colour, `strength` times as bright: embers and flames. It lights nothing round it. */
   glow?: { colour: string; strength: number };
+  /** It is only light, `glow`'s, laid over whatever lies behind it, as a window's on the snow: its pieces' tone says how much falls where. Each part's state can dim it (./contract.ts `PartPose.light`), and so can a level's light source (`ObjectDef.glowsWith`). */
+  lightens?: true;
   /** How much shows through it, from 0, nothing, to 1. */
   clear?: number;
   /** Seen from both sides, as thin cloth and leaves are. */
@@ -25,6 +27,9 @@ const wood = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {
 const cloth = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 14, bump: 0.002, accent: 0.12, accentScale: 1.6, detail: 0.6, roughness: [0.88, 1], ...more });
 const metal = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 16, bump: 0.0015, accent: 0.14, accentScale: 5, detail: 0.5, roughness: [0.45, 0.8], metal: 0.55, ...more });
 const earth = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 4, bump: 0.02, accent: 0.2, accentScale: 1.1, roughness: [0.9, 1], ...more });
+
+/** Light by itself, of one colour. Its grain does nothing. */
+const light = (colour: string, strength: number): SurfaceRecipe => ({ colors: [colour, colour, colour], scale: 1, bump: 0, glow: { colour, strength }, lightens: true });
 
 const recipes = {
   // Wood. Its grain runs along each piece's own length.
@@ -351,6 +356,11 @@ const recipes = {
   /** A window's pane by day, with a dark room behind it, and by night, with a candle in that room. */
   paneDark: { colors: ["#1f2322", "#191d1c", "#2a2e2c"], scale: 1.4, bump: 0.0012, accent: 0.1, accentScale: 0.9, detail: 0.1, roughness: [0.24, 0.42] },
   paneLit: { colors: ["#c98a3f", "#b97a34", "#d79c52"], scale: 0.5, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#e2933a", strength: 0.95 } },
+  /** Light from a fire behind it: through a window's panes, and where it falls on snow or a floor. */
+  paneGlow: light("#ff8a2a", 0.95),
+  lightFallen: light("#ff9a48", 0.4),
+  /** The blue of a winter evening, seen through a gap in a wall. */
+  gapBlue: light("#6f9ae0", 0.5),
   /** The day, seen from far down through a hole, and its light where it falls through dust. */
   daylight: { colors: ["#aab4b8", "#9eaab0", "#b6bfc1"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.6 } },
   daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.3 }, clear: 0.965, bothSides: true },
