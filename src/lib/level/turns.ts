@@ -128,6 +128,8 @@ export function bandOf(shot: Shot): Band | null {
   const fromSide = from.view === "side";
   const toSide = to.view === "side";
   if (fromSide && toSide) return { center: from.lane + (to.lane - from.lane) * blend, half: 0 };
+  // At its wide end, all turned, nothing holds her any more: held to the edge of the turn's ground, she could never step over it.
+  if ((toSide && blend <= 0) || (fromSide && blend >= 1)) return null;
   if (toSide) return blend >= 1 ? { center: to.lane, half: 0 } : { center: to.lane, half: (1 - blend) * shot.span };
   if (fromSide) return blend <= 0 ? { center: from.lane, half: 0 } : { center: from.lane, half: blend * shot.span };
   return null;
