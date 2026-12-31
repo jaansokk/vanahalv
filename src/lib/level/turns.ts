@@ -201,11 +201,18 @@ export function shotAway(module: LevelModule, away: AwayDef): Shot {
   return { from: lens, to: lens, blend: 0, turn: null, progress: 0, span: 0, places: { from: away.location, to: away.location } };
 }
 
-/** Where the camera wants to be for `away`: looking at its spot, at the height it gives. */
-export function awayPose(module: LevelModule, away: AwayDef): Pose {
+/**
+ * Where the camera wants to be for `away`: looking at its spot, at the height it gives, and along the
+ * same sightline from far enough to see as `wide` as it asks in a picture `aspect` times as wide as high.
+ */
+export function awayPose(module: LevelModule, away: AwayDef, aspect = Infinity): Pose {
   const { position, target, fov } = shotPose(shotAway(module, away), { x: away.at.x, y: 0, z: away.at.z });
   const up = away.at.y === undefined ? 0 : away.at.y - target.y;
-  return { position: { ...position, y: position.y + up }, target: { ...target, y: target.y + up }, fov };
+  const from = { x: position.x - target.x, y: position.y - target.y, z: position.z - target.z };
+  const sees = 2 * Math.hypot(from.x, from.y, from.z) * Math.tan((fov * Math.PI) / 360) * aspect;
+  const back = Math.max(1, (away.wide ?? 0) / sees);
+  const at = { ...target, y: target.y + up };
+  return { position: { x: at.x + from.x * back, y: at.y + from.y * back, z: at.z + from.z * back }, target: at, fov };
 }
 
 /** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */

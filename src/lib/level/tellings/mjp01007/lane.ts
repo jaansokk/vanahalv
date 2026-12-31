@@ -17,7 +17,7 @@ const THE_FIRE = { x: FIRE.x, z: FIRE.z, y: 0.3 } as const;
 /** On the lane, level with the fire: from here on either side she is with them. */
 const BY_THEM = { x: [FIRE.x - 2.7, FIRE.x + 2.9], z: [-1.4, 1.4] } as const;
 /** The shirt and both windows, at once: also on a phone held upright, where 4.6 m of the lane show, and 8.5 m of the house behind it. */
-const SHIRT_AND_WINDOWS: AwayDef = { location: PLACE, at: { x: -25.7, z: 0, y: 1.35 }, distance: 1.25 };
+const SHIRT_AND_WINDOWS: AwayDef = { location: PLACE, at: { x: -25.7, z: 0, y: 1.35 }, distance: 1.25, wide: 11 };
 const NEARER: AwayDef = { location: PLACE, at: { x: FIRE.x - 0.1, z: 0, y: 0.95 }, distance: 0.45 };
 
 /** The coals in a brother's shirt. Elli never carries them. */

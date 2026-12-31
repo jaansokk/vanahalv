@@ -440,9 +440,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   );
   // The camera: the location's view, or through a turn a blend of two, following how far along Elli is.
   const cameraAt = useCallback(
-    (p: Vec3) => {
+    (p: Vec3, aspect?: number) => {
       const away = awayNow();
-      if (away) return awayPose(module, away);
+      if (away) return awayPose(module, away, aspect);
       const pose = shotPose(shotAt(module, locationRef.current, p), p);
       return reading.current && bookState(reading.current) === "open" ? readingPose(pose, p.y) : pose;
     },
