@@ -9,10 +9,13 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import type { WebGLRenderer } from "three";
+import { analytics, useAnswer } from "./analytics";
+import type { FrameSample } from "./lib/analytics/events";
 import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, type Preset } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
-import { campAddress } from "./lib/journey/address";
+import { campAddress, spokenAddress } from "./lib/journey/address";
+import { readKept } from "./lib/journey/dream";
 import { levelEnds, levelOpens } from "./lib/journey/follow";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, keepQuotes, localStore, startLanguage, startQuotes } from "./lib/language/preference";
@@ -96,6 +99,7 @@ import { body as inPlay, paced, sized } from "./lib/traversal/body";
 import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { phoneUpright, wantsTouch } from "./lib/touch";
+import { AskFirst } from "./ui/AskFirst";
 import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
@@ -109,6 +113,7 @@ import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
+import { FrameSamples } from "./world/FrameSamples";
 import { Landscape } from "./world/landscape/Landscape";
 import { DayClock } from "./world/DayClock";
 import { setDetail } from "./world/detail";
@@ -202,6 +207,8 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
         return setPhase({ phase: "problems", id, message: null, problems: validation.problems });
       }
       const module = loaded.module as LevelModule;
+      // Before the dream tells that it began.
+      analytics?.at({ id: module.id, revision: module.revision });
       // Before anybody in it is drawn.
       setDetail(options.detail ?? module.detail === true);
       // On the dev server, ?step opens it at a step of its way through, and leaves what the device keeps alone.
@@ -295,6 +302,13 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const unsavedRef = useRef(false);
   // What play is doing, for guidance and checks to follow.
   const life = useMemo(createLifecycle, []);
+  // So does what is recorded of play, for a player who agreed to it: before anything begins. The dream is
+  // read once, since the last level's end is the dream's as well.
+  useEffect(() => {
+    const dream = onCamp ? (readKept(store).dream?.id ?? null) : null;
+    analytics?.open({ screen: "level", touch, language: firstLanguage }, { id: module.id, revision: module.revision }, () => dream);
+    return analytics?.follow(life);
+  }, [life, module, firstLanguage, onCamp]);
   // Guidance follows it: the cues that lead towards the current step, which it schedules itself.
   const guidance = useMemo(() => createGuidance(module), [module]);
   // The movers' rounds since they last restarted, which go on only while play runs.
@@ -384,16 +398,27 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const [upright, setUpright] = useState(isUpright);
   const asksToTurn = upright && menu === null;
   const asksRef = useRef(asksToTurn);
-  const paused = menu !== null || asksToTurn;
-  const still = menu !== null || (asksToTurn && open);
+  // Whether to record what happens in play is asked at the camp, and here of who comes straight to the
+  // level. Play waits for the answer from before the level is shown, so that all of it can be told.
+  const { answer, taken: collects, asks, putOff } = useAnswer(true);
+  const [records, setRecords] = useState(false);
+  const asking = menu === null && !asksToTurn && (asks || records);
+  // The question leads to the language settings, and back from them is the question again.
+  const fromQuestion = useRef(false);
+  const backToList = useCallback(() => {
+    setMenu(fromQuestion.current ? null : "list");
+    fromQuestion.current = false;
+  }, []);
+  const paused = menu !== null || asksToTurn || asking;
+  const still = menu !== null || ((asksToTurn || asking) && open);
   // Whether the player has had the level before them, open and with the phone the right way round.
   const [met, setMet] = useState(false);
   const metRef = useRef(false);
   useEffect(() => {
-    if (!open || asksToTurn) return;
+    if (!open || asksToTurn || asking) return;
     metRef.current = true;
     setMet(true);
-  }, [open, asksToTurn]);
+  }, [open, asksToTurn, asking]);
   const pausedRef = useRef(false);
   const covered = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -840,6 +865,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const text = first.say.at(-1);
       moment.current = { held, staging: first.staging, line: text === undefined ? null : { key: showLine(text, false), left: LINE_MS } };
       setStaged(true);
+      analytics?.tell("staged", { moment: held.moment });
       showBeat(first.staging);
       life.emit({ kind: "hold", why: "moment" });
     },
@@ -1092,6 +1118,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       // She stops for a book, so only with her feet on the ground.
       if (!book || !standsNow(traversal)) return;
       reading.current = openBook(book, stateRef.current, setBook(book.object));
+      analytics?.tell("acted", { act: o.id });
       laid.current = null;
       life.emit({ kind: "hold", why: "reading" });
       showPage();
@@ -1110,6 +1137,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const clear = [0.25, 0.5, 0.75, 1].every((k) => safe({ x: feet.x + (o.place!.x - feet.x) * k, y: feet.y, z: feet.z + (o.place!.z - feet.z) * k }));
       traversal.approach = { ...approach(feet, o.place, clear ? { x: o.place.x, z: o.place.z } : null), left: APPROACH_S + far / paced(STEP_SPEED) };
       traversal.leaping = { to: { x: o.place.x, z: o.place.z }, at: -1 };
+      analytics?.tell("acted", { act: o.id });
       return;
     }
     // Up onto something first, or where she stands for it, from further off: she walks there, and the press counts once she has.
@@ -1129,7 +1157,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     }
     // What a moment has her take hold of with somebody she walks up to, and reaches for once she is there.
     const stages = step.events.find((e) => e.kind === "staged");
-    if (stages && mode === "ground" && module.moments?.find((m) => m.id === stages.staged.moment)?.beats[0]?.holds?.elli) return apply(step);
+    if (stages && mode === "ground" && module.moments?.find((m) => m.id === stages.staged.moment)?.beats[0]?.holds?.elli) {
+      analytics?.tell("acted", { act: o.id });
+      return apply(step);
+    }
     // What changes hands is told from the world she will see: a failure's, not the checkpoint's it restores.
     const world = stateRef.current.world;
     const handed = basketHanded(module, world, worldShown(world, step));
@@ -1163,6 +1194,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     traversal.pending = () => {
       const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
       if (now.events.some((e) => e.kind === "ignored" || e.kind === "error")) dropReach(traversal);
+      else analytics?.tell("acted", { act: o.id });
       if (o.prompt === PUT_TO_READ) laid.current = o.object ?? null;
       apply(now);
     };
@@ -1221,6 +1253,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const onOffer = useCallback((o: Offer | null) => {
     offerRef.current = o;
     if (o?.kind !== "read") laid.current = null;
+    // Putting down what she carries is offered anywhere, so it says nothing.
+    if (o && o.kind !== "put") analytics?.offered(o.id);
     setOffer(o);
   }, []);
   // The way to a book was offered, and she has gone on without it.
@@ -1259,6 +1293,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const step = arrive(module, stateRef.current, id, at, standsOf(module, company.current));
       const hangs = def?.hangs !== undefined;
       if (step.events.some((e) => e.kind === "staged") && !hangs && !standsNow(traversal)) return;
+      if (!step.events.some((e) => e.kind === "ignored" || e.kind === "error")) analytics?.tell("arrived", { arrival: id });
       apply(step);
     },
     [apply, module, traversal],
@@ -1356,7 +1391,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       e.preventDefault();
       if (action === "close-overlay") overlays.closeNewest();
       else if (action === "resume") setMenu(null);
-      else setMenu("list");
+      else backToList();
     };
     const onFullscreen = () => {
       const on = isFullscreen();
@@ -1369,7 +1404,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("fullscreenchange", onFullscreen);
     };
-  }, [menu]);
+  }, [menu, backToList]);
   const toggleFullscreen = () => {
     const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     change.catch((e: unknown) => console.error("Could not change fullscreen", e));
@@ -1387,6 +1422,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     portrait?.addEventListener("change", onTurn);
     return () => portrait?.removeEventListener("change", onTurn);
   }, []);
+
+  // Loading isn't play, though the playthrough has begun: it is told as a stop of its own.
+  useEffect(() => analytics?.tell(open ? "release" : "hold", { why: "loading" }), [open]);
 
   // The menu holds play while it is open, and so does the question to turn the phone.
   useEffect(() => {
@@ -1422,9 +1460,14 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     };
   }, [life, persist]);
 
+  // Frames count from when the level is there to be seen, and not while the picture stands still.
+  const sampledAt = useCallback(() => (metRef.current && !pausedRef.current && document.visibilityState === "visible" && analytics?.answer === "yes" ? locationRef.current : null), []);
+  const onSample = useCallback((sample: FrameSample) => analytics?.tell("frames", sample), []);
+
   const chooseLanguage = (m: ModeId) => {
     setLanguage(m);
     keepLanguage(store, m);
+    window.history.replaceState(window.history.state, "", spokenAddress(m, window.location));
   };
   const chooseQuotes = (q: QuotesId) => {
     setQuotes(q);
@@ -1676,6 +1719,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
           <Effects />
           <WorldClock redraw={still} />
+          {analytics && <FrameSamples location={sampledAt} onSample={onSample} />}
           <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
@@ -1736,6 +1780,24 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
         <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} onTurned={onLineTurned} />
       </div>
       {asksToTurn && <TurnPhone mode={language} />}
+      {asking && open && (
+        <AskFirst
+          whole={records}
+          answer={answer}
+          session={analytics?.session}
+          language={language}
+          onLanguage={chooseLanguage}
+          onSettings={() => {
+            fromQuestion.current = true;
+            setMenu("language");
+          }}
+          onAnswer={(said) => {
+            setRecords(false);
+            analytics?.say(said);
+          }}
+          onClose={() => (records ? setRecords(false) : putOff())}
+        />
+      )}
       {menu && (
         <Menu
           title={t(module.title)}
@@ -1750,7 +1812,15 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           controls={<ControlsCard input={input} mode={language} turns={linesTurn} />}
           readings={module.passages?.length ? <LevelReadings views={experienced(module, state).map((p) => passageView(p, language))} mode={language} /> : undefined}
           onCheckpoint={ended ? undefined : backToCheckpoint}
-          onView={setMenu}
+          onView={(v) => (v === "list" ? backToList() : setMenu(v))}
+          onRecords={
+            collects
+              ? () => {
+                  setMenu(null);
+                  setRecords(true);
+                }
+              : undefined
+          }
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}
           onLeave={again}

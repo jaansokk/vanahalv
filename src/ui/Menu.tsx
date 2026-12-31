@@ -31,6 +31,8 @@ interface MenuProps {
   onCheckpoint?: () => void;
   /** Goes back to the camp from a level played in a dream, which keeps its place, or undefined anywhere else. */
   onCamp?: () => void;
+  /** Opens what is recorded of play, to change the answer, or undefined where nothing ever is. */
+  onRecords?: () => void;
   onView: (view: MenuView) => void;
   onResume: () => void;
   onFullscreen: () => void;
@@ -124,7 +126,7 @@ function Choice<T extends string>({ title, mode, options, chosen, first = false,
  * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onCamp, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onCamp, onRecords, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
@@ -163,6 +165,7 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
     else if (item === "fullscreen") onFullscreen();
     else if (item === "checkpoint") onCheckpoint?.();
     else if (item === "camp") onCamp?.();
+    else if (item === "records") onRecords?.();
     else if (leave === "walk" || leave === "level") onView("leave");
     else onLeave();
   };
@@ -189,7 +192,7 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
             <Ui k="menu.title" mode={language} />
           </h2>
           <ul>
-            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined, camp: onCamp !== undefined }).map((item) => (
+            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined, camp: onCamp !== undefined, records: onRecords !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
                   <Name text={uiPlain(language, label(item, leave, fullscreen))}>

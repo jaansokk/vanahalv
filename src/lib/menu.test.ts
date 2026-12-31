@@ -107,6 +107,7 @@ describe("menuItems", () => {
     // Once it has ended, the ending offers the next playthrough instead.
     expect(menuItems(null, false, { controls: false, readings: true, checkpoint: false })).toEqual(["resume", "readings", "language"]);
     // In a dream, last, the way back to the camp.
+    expect(menuItems(null, false, { controls: false, readings: false, records: true })).toEqual(["resume", "language", "records"]);
     expect(menuItems("level", false, { controls: true, readings: false, checkpoint: true, camp: true })).toEqual(["resume", "checkpoint", "controls", "language", "leave", "camp"]);
   });
 });

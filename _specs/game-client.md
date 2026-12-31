@@ -78,7 +78,7 @@ Scene spots share a layout per view, mirrored and offset deterministically per e
 
 **Esc**, **P** and the menu button open the pause menu. Escape closes overlays newest first. The gallery handles its own close, and scene transitions suppress menu input. Leaving fullscreen opens the menu. Switching tabs or windows opens it during a scene.
 
-The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Language settings, Fullscreen where available, and Dream again during a walk. Dream again asks for confirmation before ending an active walk.
+The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Language settings, Fullscreen where available, and Dream again during a walk. Where [what happens in play is recorded](analytics.md), it also offers Your play data, to read the notice and change the answer. Dream again asks for confirmation before ending an active walk.
 
 Menu buttons support arrows, Home, End, Tab, Enter and Space. Focus stays within the menu and returns to the appropriate control or the playing area when it closes. Text fields keep their input keys. First-scene hints show movement and menu controls, then run and jump, and yield to dialogue.
 
@@ -89,7 +89,7 @@ See [menu rules](../src/lib/menu.ts), [overlay order](../src/lib/overlays.ts) an
 The game has three language modes. **English** and **Estonian** are offered, each showing a Seto original with its reading in that language unless the player chooses to see one of them alone. **Entirely Seto** is prepared and not offered: its interface needs a Seto language specialist's advice first. The dev server previews it with `?lang=seto`, and a build never offers it. English is the default, so the game looks the same until a player chooses another.
 
 - **Reach.** The language covers the menu, the hints and everything the level runtime shows. In the walk, the scene text the service composes stays in English, as do its dream's line, the scene panel, the dialogue, the ending and the error messages. A player who switches the walk to Estonian sees an Estonian menu and hints beside English scenes.
-- **Choosing.** The menu's Language settings list the offered modes by their own names, under The game. Choosing one applies at once, including in the middle of a level, and changes nothing else. The card stays open, so that the player sees the change and can go on to the next setting. A bullet stands before what is chosen. Here and in the menu's list, what the pointer or the keyboard is on turns bold, and nothing moves for it. The choice is kept in the browser's local storage under `vanahalv:language`, apart from any save. `?lang=et` overrides it for the page.
+- **Choosing.** The menu's Language settings list the offered modes by their own names, under The game. Choosing one applies at once, including in the middle of a level, and changes nothing else. The card stays open, so that the player sees the change and can go on to the next setting. A bullet stands before what is chosen. Here and in the menu's list, what the pointer or the keyboard is on turns bold, and nothing moves for it. The choice is kept in the browser's local storage under `vanahalv:language`, apart from any save. `?lang=et` overrides it for the page, and goes along from the camp to the levels and back. The landing page's links have it when that page is in Estonian. A language chosen in the game's menu takes its place in the address.
 - **Quotes from the tale.** In a level the same card also asks how the telling's own words appear. By the owner's decision of 29 December 2026 it is one setting with three choices, kept under `vanahalv:quotes` and overridden for the page by `?quotes`:
 
   | Choice | `?quotes` | A quote | A book |
@@ -164,7 +164,7 @@ These URL options also work without `?dev`.
 
 ## Hosting
 
-`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set.
+`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service.
 
 The deployment serves the 3D game at the root and the text client at `/proto/`. Legacy `/game/` links redirect to the root and keep their query. Legacy text links with `session`, `seed`, `cohort` or an episode-form `start` go to `/proto/`. Update the redirects before reusing those names in the 3D client. Its `start=x,z` sets a position.
 

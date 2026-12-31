@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,12 +10,21 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from "vite";
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
 // The dev server serves the whole repository, so it has to refuse the backend's private files: the
-// tales with their annotations, and the session logs. Git ignores both folders. Setting this list
+// tales with their annotations, the session logs and what players did. Git ignores them. Setting this list
 // replaces Vite's own, so it starts with Vite's four patterns.
 const DENIED = [
   ".env", ".env.*", "*.{crt,pem}", "**/.git/**",
-  "**/backend/dataset/**", "**/backend/prototype/local/**",
+  "**/backend/dataset/**", "**/backend/prototype/local/**", "**/backend/analytics/local/**",
 ];
+
+/** The commit the game is built from, for what it tells the analytics service, or `dev` outside a repository. */
+function release(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "dev";
+  }
+}
 
 /** The module through which the app finds private levels: see src/lib/level/README.md. */
 const PRIVATE_LEVELS = "virtual:vanahalv-private-levels";
@@ -84,11 +94,13 @@ export default defineConfig(({ command }) => {
     // VANAHALV_BASE builds it for a path instead, such as /game/.
     base: process.env.VANAHALV_BASE ?? "/",
     publicDir: false,
+    define: { "import.meta.env.VITE_RELEASE": JSON.stringify(command === "build" ? release() : "dev") },
     // The selection prototype's service, on localhost only. VANAHALV_SERVICE points elsewhere, such
     // as http://127.0.0.1:8001 for the service run with --defaults.
     server: {
       host: "127.0.0.1",
-      proxy: { "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
+      // What players do goes to a service of its own (backend/analytics), on port 8010.
+      proxy: { "/api/analytics": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
       // Vite's own allow list, and the private levels' folder when one is named.
       fs: { deny: DENIED, ...(privateDir ? { allow: [searchForWorkspaceRoot(ROOT), privateDir] } : {}) },
     },

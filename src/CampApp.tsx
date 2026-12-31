@@ -7,10 +7,11 @@ import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { analytics, useAnswer } from "./analytics";
 import { DREAM, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE } from "./lib/backdrops";
 import { isTyping } from "./lib/controls";
-import { levelAddress } from "./lib/journey/address";
+import { levelAddress, spokenAddress } from "./lib/journey/address";
 import { beginDream, leaveDream, playAgain, readKept, type Changed } from "./lib/journey/dream";
 import { commit, dreamId } from "./lib/journey/follow";
 import type { Path, Telling } from "./lib/journey/paths";
@@ -23,6 +24,7 @@ import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { MOVE_FADE_MS } from "./lib/move";
 import { wantsTouch } from "./lib/touch";
+import { AskFirst } from "./ui/AskFirst";
 import { CampHud } from "./ui/CampHud";
 import { ControlsCard } from "./ui/FirstControls";
 import { Menu } from "./ui/Menu";
@@ -76,11 +78,22 @@ export default function CampApp() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
+  // A first-time player is asked before anything is recorded, and anybody can change the answer from the menu.
+  const { answer, taken, asks, putOff } = useAnswer(open && asleep === null);
+  const [records, setRecords] = useState(false);
+  const asking = menu === null && (asks || records);
+  // The question leads to the language settings, and back from them is the question again.
+  const fromQuestion = useRef(false);
+  const backToList = useCallback(() => {
+    setMenu(fromQuestion.current ? null : "list");
+    fromQuestion.current = false;
+  }, []);
+  useEffect(() => analytics?.open({ screen: "camp", touch, language }, null, () => readKept(store).dream?.id ?? null), []);
   const covered = useRef<HTMLDivElement>(null);
   // Before a closing menu gives the focus back to the page.
   useLayoutEffect(() => {
-    if (covered.current) covered.current.inert = menu !== null || asleep !== null;
-  }, [menu, asleep]);
+    if (covered.current) covered.current.inert = menu !== null || asleep !== null || asking;
+  }, [menu, asleep, asking]);
   useEffect(() => stepLive(live, DREAM, 1), []);
 
   const change = (changed: Changed) => {
@@ -119,7 +132,7 @@ export default function CampApp() {
       e.preventDefault();
       if (action === "close-overlay") overlays.closeNewest();
       else if (action === "resume") setMenu(null);
-      else setMenu("list");
+      else backToList();
     };
     const onFullscreen = () => setFullscreen(isFullscreen());
     window.addEventListener("keydown", onKey);
@@ -128,7 +141,12 @@ export default function CampApp() {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("fullscreenchange", onFullscreen);
     };
-  }, [menu, asleep]);
+  }, [menu, asleep, backToList]);
+  const chooseLanguage = (m: ModeId) => {
+    setLanguage(m);
+    keepLanguage(store, m);
+    window.history.replaceState(window.history.state, "", spokenAddress(m, window.location));
+  };
   const toggleFullscreen = () => {
     const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     change.catch((e: unknown) => console.error("Could not change fullscreen", e));
@@ -170,17 +188,22 @@ export default function CampApp() {
           leave={under ? "walk" : null}
           fullscreen={canFullscreen ? fullscreen : null}
           language={language}
-          onLanguage={(m) => {
-            setLanguage(m);
-            keepLanguage(store, m);
-          }}
+          onLanguage={chooseLanguage}
+          onRecords={
+            taken
+              ? () => {
+                  setMenu(null);
+                  setRecords(true);
+                }
+              : undefined
+          }
           quotes={quotes}
           onQuotes={(q) => {
             setQuotes(q);
             keepQuotes(store, q);
           }}
           controls={<ControlsCard input={touch ? "touch" : "keys"} mode={language} turns />}
-          onView={setMenu}
+          onView={(v) => (v === "list" ? backToList() : setMenu(v))}
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}
           onLeave={() => {
@@ -188,6 +211,24 @@ export default function CampApp() {
             change(leaveDream(kept));
           }}
           restoreFocus
+        />
+      )}
+      {asking && (
+        <AskFirst
+          whole={records}
+          answer={answer}
+          session={analytics?.session}
+          language={language}
+          onLanguage={chooseLanguage}
+          onSettings={() => {
+            fromQuestion.current = true;
+            setMenu("language");
+          }}
+          onAnswer={(said) => {
+            setRecords(false);
+            analytics?.say(said);
+          }}
+          onClose={() => (records ? setRecords(false) : putOff())}
         />
       )}
       <div className="move" data-on={asleep !== null} style={{ transitionDuration: `${MOVE_FADE_MS}ms` }}>

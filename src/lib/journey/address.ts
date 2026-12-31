@@ -31,6 +31,13 @@ function along(search: string, first: readonly string[]): string {
   return all.length > 0 ? `?${all.join("&")}` : "";
 }
 
+/**
+ * The page's address once the player has chosen a language on it. One that asks for a language, as the
+ * landing page's links do, asks for the chosen one from then on, so that a reload and the next level
+ * don't bring back the other.
+ */
+export const spokenAddress = (language: string, { pathname, search, hash }: Pick<Location, "pathname" | "search" | "hash">): string => `${pathname}${search.replace(/([?&]lang)(=[^&]*)?(?=&|$)/, `$1=${language}`)}${hash}`;
+
 /** Where a level is played in the dream, from the camp at `path` with `search`. */
 export const levelAddress = (level: Id, { pathname, search }: Pick<Location, "pathname" | "search">): string => `${pathname}${along(search, [`level=${encodeURIComponent(level)}`, "dream"])}`;
 
