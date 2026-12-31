@@ -1620,6 +1620,11 @@ describe("companions, arrivals and staged moments", () => {
     // She walks up to a spot for a reach, and not for work or a jump.
     const walksUp = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: undefined, walksUp: true }, over)).map(([code, path]) => `${code} ${path}`);
     expect(walksUp({})).toEqual([]);
+    const holdsOn = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: undefined }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(holdsOn({ stays: 0.6 })).toEqual([]);
+    for (const over of [{ stays: 0 }, { stays: 3 }, { stays: 0.6, gesture: "heave" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].stays"]);
+    expect(holdsOn({ gesture: "eat", bite: "bread-piece" })).toEqual([]);
+    for (const over of [{ gesture: "eat", bite: "nothing-such" }, { bite: "bread-piece" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].bite"]);
     for (const over of [{ walksUp: 1 }, { gesture: "heave" }]) expect(walksUp(over)).toEqual(["malformed interactions[0].walksUp"]);
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
     for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick", "knock", "hem", "beckon", "hoist"]) expect(by(gesture)).toEqual([]);

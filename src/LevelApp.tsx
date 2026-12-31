@@ -114,6 +114,7 @@ import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { Bite } from "./world/Bite";
 import { HandedThings } from "./world/HandedThings";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { Meltwater, type Melts } from "./world/Meltwater";
@@ -1097,6 +1098,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const swept = module.sweeps?.find((x) => x.id === o.sweep);
       const top = target ? topOf(target, world.objects[target.id]!.state) : swept ? gripOf(swept, groundDistance(swept.root, o.place)) : 0;
       traversal.gesture = workFor(how, { x: o.place.x, y: (o.place.y ?? 0) + top, z: o.place.z }, carried && how === "strike" ? toolOf(carried, world.objects[carried.id]!.state) : null, hands);
+      const bite = module.interactions?.find((i) => i.id === o.id)?.bite;
+      if (bite) traversal.gesture = { ...traversal.gesture, bite };
       const calls = how === "beckon" ? beckoned(world, worldShown(world, step), standsOf(module, company.current)) : null;
       if (calls) traversal.gesture = { ...traversal.gesture, at: { x: calls.x, y: traversal.gesture.at.y, z: calls.z } };
       const hoists = how === "hoist" ? hoistedAt(module, world, traversal.gesture.at) : null;
@@ -1105,7 +1108,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const onto = module.interactions?.find((i) => i.id === o.id)?.onto;
       hop = onto ? upTo(onto, feet, o.place, sized(WORK_ARM[how] ?? 0)) : null;
       if (hop) traversal.gesture = { ...traversal.gesture, t: -ONTO.s - ONTO.lands };
-    } else traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
+    } else {
+      const { stays } = (o.kind === "level" && module.interactions?.find((i) => i.id === o.id)) || {};
+      traversal.gesture = { ...reachFor(point, mode === "ground" ? feet : null, hands), ...(stays !== undefined && { stays }) };
+    }
     gripped.current = o.sweep ?? null;
     traversal.pending = () => {
       const now = interact(module, stateRef.current, o.id, at, put, standsOf(module, company.current), sweeps.current);
@@ -1552,6 +1558,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
             {shaken && <Shaking key={shaken.n} module={module} blow={shaken} />}
             <LevelCompanions module={module} company={company} world={objectsWorld} />
             <HandedThings module={module} world={objectsWorld} />
+            <Bite module={module} gesture={() => traversal.gesture} />
             <Meltwater module={module} melts={melts} ground={(x, z, near) => groundBelow(traversal.terrain, x, z, near + 0.5)} />
             <ElliPlayer
               view={view}

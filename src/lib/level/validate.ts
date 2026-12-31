@@ -766,6 +766,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (x.jumps !== undefined && typeof x.jumps !== "boolean") add("malformed", `${path}.jumps`, "jumps is true or false.");
     if (x.jumps === true && x.gesture !== undefined) add("malformed", `${path}.jumps`, "She jumps with empty hands: leave gesture out.");
     if (x.walksUp !== undefined && typeof x.walksUp !== "boolean") add("malformed", `${path}.walksUp`, "walksUp is true or false.");
+    if (x.stays !== undefined && (!isNumber(x.stays) || x.stays <= 0 || x.stays > 1.5 || x.gesture !== undefined || x.jumps === true)) add("malformed", `${path}.stays`, "Her hand stays on it for more than 0 seconds and up to 1.5, on a reach: leave gesture and jumps out.");
+    if (x.bite !== undefined && (typeof x.bite !== "string" || !findThing(x.bite) || x.gesture !== "eat")) add("malformed", `${path}.bite`, "A bite is a made thing by its id, with the gesture eat.");
     if (x.walksUp === true && (x.gesture !== undefined || x.jumps === true)) add("malformed", `${path}.walksUp`, "She walks up to it for a reach: leave gesture and jumps out.");
     if (x.waits !== undefined && typeof x.waits !== "boolean") add("malformed", `${path}.waits`, "waits is true or false.");
     if (x.waits === true && !(isRecord(x.target) && "sweep" in x.target)) add("malformed", `${path}.waits`, "Only what is done to a sweep waits for its moment: give it target: { sweep }.");

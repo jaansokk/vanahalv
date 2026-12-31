@@ -65,9 +65,10 @@ export interface Handover {
 /**
  * What her body is doing for Interact: reaching for what she acts on, at `at`, squatting `low` of the
  * way for it, or risen `toes` of the way onto her toes for it, with what changes hands, working at it
- * with her whole body (`Work`), or hesitating over what she carries, `t` seconds in.
+ * with her whole body (`Work`), or hesitating over what she carries, `t` seconds in. A hand that
+ * `stays` is on it that much longer, in seconds.
  */
-export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
+export type Gesture = { kind: "reach"; at: Vec3; t: number; low: number; toes?: number; stays?: number; hands: Handover | null } | Work | { kind: "hesitate"; why: Refusal; at: Vec3 | null; t: number };
 
 /** She strikes, heaves, bores, eats, scoops, picks, knocks, shows her hem, beckons or hoists at `at`, a point of the level, with `tool` in her hands or with nothing (./work.ts). */
 export interface Work {
@@ -82,6 +83,8 @@ export interface Work {
   /** What she hoists by its end (./hoisting.ts), and that it is too high for her, so that she lets it down again. */
   hoists?: string;
   sinks?: true;
+  /** The made thing that is in her hand as she eats, by its id. */
+  bite?: string;
 }
 
 /**
@@ -143,7 +146,7 @@ export function workFor(how: GestureKind, at: Vec3, tool: Tool | null = null, ha
 }
 
 /** The movement a gesture for Interact makes: a squat for something low, else a reach, or the work's own. */
-const movementOf = (g: { low: number; hands: Handover | null } | Work) => ("how" in g ? spanOf(g) : g.hands?.basket ? (g.hands.way === "put" ? MOVE.sets : MOVE.takes) : g.low > 0 ? MOVE.squat : MOVE.reach);
+const movementOf = (g: { low: number; stays?: number; hands: Handover | null } | Work): { s: number; contact: number } => ("how" in g ? spanOf(g) : g.hands?.basket ? (g.hands.way === "put" ? MOVE.sets : MOVE.takes) : g.low > 0 ? MOVE.squat : g.stays ? { ...MOVE.reach, s: MOVE.reach.s + g.stays } : MOVE.reach);
 
 /** Whether her hand arrives, so the thing changes hands, or her work takes effect, within the next `dt` seconds of `g`. */
 export function handsMeet(g: Gesture | null, dt: number): boolean {

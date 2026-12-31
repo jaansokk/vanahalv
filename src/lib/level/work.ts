@@ -92,6 +92,8 @@ export const WORK: Readonly<Record<GestureKind, { s: number; contact: number; ou
 const SINKS = { s: 2.95, contact: WORK.hoist.contact, out: 2.55, free: 2.55 } as const;
 /** How long the work `how` takes, and when it does what, a rail coming down again if it `sinks`. */
 export const spanOf = ({ how, sinks }: { how: GestureKind; sinks?: true }): (typeof WORK)[GestureKind] => (how === "hoist" && sinks ? SINKS : WORK[how]);
+/** From when until when the piece she eats is in her hand, in seconds: from as she breaks it off until it is in her mouth. */
+export const BITES = [WORK.eat.contact, 1.16] as const;
 /** How far into showing her hem she is while a staged moment has her go on holding it. */
 export const HELD_UP = 1.5;
 

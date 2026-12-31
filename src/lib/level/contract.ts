@@ -510,6 +510,10 @@ export interface InteractionDef {
    * between them she is there in under two seconds. Otherwise she keeps what she has.
    */
   walksUp?: boolean;
+  /** How long her hand stays on it past a reach's own time, in seconds, up to 1.5: for what it turns or swings, whose change of state goes on that long under it. */
+  stays?: number;
+  /** With `eat`, the made thing that is in her hand from where she breaks it off to her mouth, by its id, as `bread-piece`: 12 cm at most. */
+  bite?: Id;
   /**
    * For a target that is a sweep: that its prompt stays in sight for as long as Elli is in the sweep's
    * location and `offered` holds. It is dim while the sweep moves or is out of her reach, and lights up

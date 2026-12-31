@@ -52,6 +52,18 @@ describe("one action a press", () => {
 });
 
 describe("a reach and a hesitation", () => {
+  it("keeps her hand on what goes on turning under it, and arrives no later for it", () => {
+    const short = reachFor({ x: 0, y: 0.6, z: 0.4 });
+    const long = { ...short, stays: 0.6 } as Gesture;
+    const at = (g: Gesture | null, t: number) => gesturePose(g && { ...g, t }).reach;
+    expect(at(long, MOVE.reach.contact)).toBe(1);
+    expect(at(short, REACH_S)).toBe(0);
+    expect(at(long, REACH_S)).toBe(1);
+    expect(at(long, REACH_S + 0.6)).toBe(0);
+    expect(stepGesture({ ...long, t: REACH_S }, 0.1)).not.toBeNull();
+    expect(stepGesture({ ...long, t: REACH_S + 0.55 }, 0.1)).toBeNull();
+  });
+
   it("reaches for a moment, during which further presses wait", () => {
     let g: Gesture | null = reachFor({ x: 1, y: 1, z: 0 });
     expect(busy(g)).toBe(true);
