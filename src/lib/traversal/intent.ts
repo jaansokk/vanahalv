@@ -56,9 +56,14 @@ export function combine(keys: Intent, stick: { x: number; y: number }, touchJump
 /**
  * The way the intent moves Elli on the ground, and how far it is pushed, from 0 to 1. In the
  * isometric view up moves away from the camera, as with the keys. In the side view only left and
- * right move her, so the push is the stick's sideways part.
+ * right move her, so the push is the stick's sideways part. But where she may leave her lane, as in a
+ * turn of the camera, `across` is true, and there up moves away from the camera too, off the lane.
  */
-export function groundIntent(intent: Intent, view: View): { dir: Flat; push: number } {
+export function groundIntent(intent: Intent, view: View, across = false): { dir: Flat; push: number } {
+  if (view === "side" && across) {
+    const push = Math.min(1, Math.hypot(intent.x, intent.y));
+    return push === 0 ? { dir: { x: 0, z: 0 }, push: 0 } : { dir: { x: intent.x / Math.hypot(intent.x, intent.y), z: -intent.y / Math.hypot(intent.x, intent.y) }, push };
+  }
   if (view === "side") {
     const push = Math.min(1, Math.abs(intent.x));
     return push === 0 ? { dir: { x: 0, z: 0 }, push: 0 } : { dir: { x: Math.sign(intent.x), z: 0 }, push };
@@ -92,6 +97,8 @@ export interface Held {
   y: number;
   source: Intent["source"];
   view: View;
+  /** Whether it could take her off her lane in a side view. */
+  across?: boolean;
 }
 
 /** How far a stick may wander from the direction it was holding and still hold it, in degrees. */
@@ -113,14 +120,14 @@ export function holds(held: Pick<Held, "x" | "y" | "source">, intent: Intent): b
  * never asks for up or down in a side view, so it can't dive or drop. Returns the intent to move by
  * and the direction to remember.
  */
-export function carryHeld(held: Held | null, intent: Intent, view: View): { intent: Intent; held: Held | null } {
+export function carryHeld(held: Held | null, intent: Intent, view: View, across = false): { intent: Intent; held: Held | null } {
   if (intent.x === 0 && intent.y === 0) return { intent, held: null };
-  if (!held || !holds(held, intent)) return { intent, held: { x: intent.x, y: intent.y, source: intent.source, view } };
+  if (!held || !holds(held, intent)) return { intent, held: { x: intent.x, y: intent.y, source: intent.source, view, across } };
   // In the view it was taken in, the stick may wander as it likes: remember where it last took her,
   // so that is the way that carries on.
-  if (held.view === view) return { intent, held: { ...held, x: intent.x, y: intent.y } };
+  if (held.view === view) return { intent, held: { ...held, x: intent.x, y: intent.y, across } };
   const push = Math.min(1, Math.hypot(intent.x, intent.y));
-  const { dir } = groundIntent({ ...intent, x: held.x, y: held.y }, held.view);
+  const { dir } = groundIntent({ ...intent, x: held.x, y: held.y }, held.view, held.across);
   if (view === "side") return { intent: { ...intent, x: Math.sign(dir.x) * push, y: 0 }, held };
   // In the isometric view, the screen direction whose ground direction is `dir`.
   const len = Math.hypot(ISO_OFFSET.x, ISO_OFFSET.z);

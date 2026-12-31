@@ -4,6 +4,7 @@ import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { comes, does, offered, resumed, stopsOn } from "../../playTesting";
 import type { Stands } from "../../state";
+import { bandOf, bandVelocity, movementView, shotAt } from "../../turns";
 import { STANDS, through } from "./through";
 import { FENCE, RICH_DOOR } from "./way";
 
@@ -17,6 +18,22 @@ const knocks = (s: LevelState, stands?: Stands): { shows: string | undefined; af
   const [stop] = stopsOn(level, () => (after = does(level, s, "knock-at-the-rich-door", DOOR, undefined, stands)));
   return { shows: stop?.staged?.moment, after };
 };
+
+describe("the way up to his porch", () => {
+  it("can be taken from the lane as soon as the fence ends, by pushing up", () => {
+    for (const x of [-32, -33, -34, -34.4, -35]) {
+      let [z, view] = [0, "side"];
+      for (let i = 0; i < 240 && view === "side"; i++) {
+        const shot = shotAt(level, "lane", { x, y: 0, z });
+        view = movementView(shot);
+        z += bandVelocity(bandOf(shot), z, -1.6, 1 / 60) / 60;
+      }
+      // Seen from above she is free to go on.
+      expect([x, view]).toEqual([x, "iso"]);
+      expect(z).toBeGreaterThan(-4);
+    }
+  });
+});
 
 describe("the rich brother's door", () => {
   it("opens for his brother beside her, and is shut again", () => {

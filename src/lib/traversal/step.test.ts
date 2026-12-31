@@ -34,6 +34,15 @@ describe("walking, running and jumping", () => {
     expect(w.s.mode.kind).toBe("ground");
   });
 
+  it("leaves her lane with up only where she may", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }, "side"), keys("KeyW"), 30);
+    expect(w.v).toMatchObject({ x: 0, z: 0 });
+    w.across = true;
+    play(w, keys("KeyW"), 30);
+    expect(w.v.x).toBeCloseTo(0);
+    expect(w.v.z).toBeCloseTo(-SPEED.walk);
+  });
+
   it("jumps once for a held key, and lands", () => {
     const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }), keys("Space"), 1);
     expect(last(w)).toMatchObject({ jumped: true, velocity: { y: JUMP } });

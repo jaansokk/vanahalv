@@ -55,6 +55,8 @@ export interface Sim {
   lands?: (feet: Vec3) => boolean;
   /** Whether another character is in the way of her body, going from one place to the next. */
   blocked?: (from: Vec3, to: Vec3) => boolean;
+  /** Whether she may leave her lane here, as where the camera turns. */
+  across?: boolean;
 }
 
 /** Elli standing at `feet` on `t`, in `view`. */
@@ -107,14 +109,14 @@ export function play(w: Sim, intent: Intent | ((i: number) => Intent), frames: n
     const g = groundAt(w);
     const grounded = w.feet.y - g <= 0.03 && w.v.y <= 0.5;
     const it = typeof intent === "function" ? intent(i) : intent;
-    const { state, drive } = stepTraverse(w.t, w.s, it, { feet: w.feet, velocity: w.v, grounded, view: w.view, pace: w.pace, facing: w.facing, prevents: w.prevents, laden: w.laden, basket: w.basket, busy: w.busy, lands: w.lands?.(w.feet), blocked: w.blocked }, w.safe, Math.min(frame, 1 / 20));
+    const { state, drive } = stepTraverse(w.t, w.s, it, { feet: w.feet, velocity: w.v, grounded, view: w.view, across: w.across, pace: w.pace, facing: w.facing, prevents: w.prevents, laden: w.laden, basket: w.basket, busy: w.busy, lands: w.lands?.(w.feet), blocked: w.blocked }, w.safe, Math.min(frame, 1 / 20));
     w.s = state;
     w.drives.push(drive);
     if (drive.place) {
       w.feet = { ...drive.place };
       w.v = { x: drive.velocity.x, y: drive.velocity.y ?? 0, z: drive.velocity.z };
     } else {
-      w.v = { x: drive.velocity.x, y: drive.velocity.y ?? w.v.y, z: w.view === "side" ? 0 : drive.velocity.z };
+      w.v = { x: drive.velocity.x, y: drive.velocity.y ?? w.v.y, z: w.view === "side" && !w.across ? 0 : drive.velocity.z };
       for (let step = 0; step < steps; step++) moveOn(w, drive.gravity);
     }
     const f = drive.face ?? (Math.hypot(w.v.x, w.v.z) > 0.01 ? { x: w.v.x / Math.hypot(w.v.x, w.v.z), z: w.v.z / Math.hypot(w.v.x, w.v.z) } : w.facing);
