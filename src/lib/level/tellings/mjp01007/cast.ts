@@ -31,6 +31,10 @@ export const KEEPS_THE_FIRE = {
   bent: { does: "warm-hands", yaw: towardsIt(BY_THE_FIRE.bent) },
 } as const;
 
+/** The same for a beat of a staged moment. */
+export const THE_FIRE = { x: FIRE.x, z: FIRE.z, y: 0.3 } as const;
+export const KEEPING = { does: { tall: KEEPS_THE_FIRE.tall.does, bent: KEEPS_THE_FIRE.bent.does }, face: { tall: THE_FIRE, bent: THE_FIRE } } as const;
+
 export const COMPANIONS: readonly CompanionDef[] = [
   { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", ...beforeIt(IN_BED) }, stays: { sit: seatAt(IN_BED), does: "sleep-cold" }, bears: [inHisShirt("shirt"), { object: "bowl", held: { brought: "carry" } }] },
   { ...cast("rich"), bears: inHisShirt("his-shirt") },

@@ -6,7 +6,7 @@
 // Pending review: that he takes the bread and stays isn't in the telling.
 
 import { type ArrivalDef, type AwayDef, type CompanionChange, type LevelContext, type MomentDef, type Scene } from "@vanahalv/level";
-import { BY_THE_FIRE, KEEPS_THE_FIRE, waitsAt } from "./cast";
+import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, waitsAt } from "./cast";
 import { SEATS } from "./houses";
 import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
@@ -61,7 +61,7 @@ const moments: MomentDef[] = [
       { seconds: 0.8, waits: 3, walk: { poor: THE_HOST, rich: HE_WAITS }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [THE_HOST.x - 0.5, HE_WAITS.x + 1.5], z: [HE_WAITS.z - 0.6, THE_HOST.z + 1.5] } }, away: THE_TWO },
       { seconds: 2.2, does: { poor: "whisper" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
-      { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent } },
+      { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
       { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },

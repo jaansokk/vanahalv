@@ -13,8 +13,9 @@ const corner = (out: number, up: number, ahead: number, more: Partial<Hold> = {}
 const lowCorner = (out: number, up: number, ahead: number, more: Partial<Hold> = {}): Hold => ({ ...corner(out, up, ahead), from: "place", ...more });
 const HELD = { l: 1, r: 1 } as const;
 
-/** The fold level before his waist, the elbows bent and a little out. `by` lifts it, and `left` swings it to his left. */
-const borne = (by = 0, left = 0): Pick<Key, "l" | "r"> => ({ l: corner(0.085 + left, -0.62 + by, 0.43), r: corner(0.085 - left, -0.62 + by, 0.43) });
+/** The fold level before his waist, the elbows bent and near his sides, so that the cloth hangs out before him and isn't one round heap with his arms. `by` lifts it, and `left` swings it to his left. */
+const NEAR: Partial<Hold> = { elbow: [0.4, -1, -0.7] };
+const borne = (by = 0, left = 0): Pick<Key, "l" | "r"> => ({ l: corner(0.085 + left, -0.62 + by, 0.43, NEAR), r: corner(0.085 - left, -0.62 + by, 0.43, NEAR) });
 /** Standing with it, leaning back a little from the load. */
 export const BEARS: Omit<Key, "t"> = { hips: [0, 0.98, 0.01], lean: [-1, 0, 0], back: [-2, 0, 0], head: [14, 0, 0], ...borne(), gathered: HELD, left: { at: [0.05, 0, 0.03], out: 12 }, right: { at: [0.05, 0, -0.02], out: 12 } };
 

@@ -3,7 +3,7 @@
 // The light from the door comes just as far as the chopping block both times.
 
 import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
-import { AWAY, BY_THE_FIRE, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
+import { AWAY, BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
 import { LATCH_AT } from "../../../made/things/richHouse";
@@ -97,7 +97,7 @@ const moments: MomentDef[] = [
       { seconds: 1.1, objects: doorLightIs("shut"), does: { rich: "pull-shut" }, face: { rich: ASKS }, walk: { poor: TURNED_AWAY } },
       { seconds: 0.8, vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
       // Far down the lane a second light has come up.
-      { seconds: 2.4, away: FROM_THE_LANE, objects: { "ash-fire": { state: "burning" } } },
+      { seconds: 2.4, away: FROM_THE_LANE, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, ...KEEPING },
     ],
   },
   ...(["shaken", "shaken-again"] as const).flatMap((state): MomentDef[] => [

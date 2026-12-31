@@ -4,7 +4,7 @@
 // both are in one steady picture from before he asks until he turns for home.
 
 import { bound, flat, placeMade, type ArrivalDef, type AwayDef, type LightSourceDef, type MomentDef, type ObjectDef, type Scene } from "@vanahalv/level";
-import { BY_THE_FIRE, KEEPS_THE_FIRE, waitsAt } from "./cast";
+import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, THE_FIRE, waitsAt } from "./cast";
 import { ASH, BEFORE_THEM, FIRE, LONG_ICE, near, SEAM } from "./way";
 import { BEFORE_THE_RAIL } from "./yard";
 import { RICH_IDS, windowsAre } from "./houses";
@@ -12,12 +12,8 @@ import { BEFORE_HIS_DOOR } from "./rich";
 
 const PLACE = "lane";
 const { tall: TALL, bent: BENT, asks: ASKS } = BY_THE_FIRE;
-/** The fire as somebody looks at it. */
-const THE_FIRE = { x: FIRE.x, z: FIRE.z, y: 0.3 } as const;
-const KEEPING = { tall: KEEPS_THE_FIRE.tall.does, bent: KEEPS_THE_FIRE.bent.does } as const;
-const KEPT = { tall: THE_FIRE, bent: THE_FIRE } as const;
 /** Where she stands on the lane to hold out her hem, and where she turns with it: her side to us and a little of her front, so that the cloth between her hands is seen. */
-const HOLDS_IT_OUT = { x: ASKS.x - 0.75, z: 0 } as const;
+const HOLDS_IT_OUT = { x: ASKS.x - 0.85, z: 0 } as const;
 const BEFORE_HER = { x: HOLDS_IT_OUT.x + 1.2, z: 0.45, y: 0.6 } as const;
 const HER_HEM = { x: HOLDS_IT_OUT.x + 0.2, z: 0 } as const;
 /** On the lane, level with the fire: from here on either side she is with them. */
@@ -31,15 +27,15 @@ const coalsOf = (id: string): ObjectDef => {
   const { carry: _, hands: __, ...rest } = placeMade("coals-in-shirt", { id, name: "shirt", location: PLACE, at: { ...ASKS, y: 0.8 }, yaw: 90, state: "worn", hiddenIn: ["worn", "spilt"], solidIn: [] }).object;
   return rest;
 };
-const shirtLight = (object: string): LightSourceDef => ({ id: `${object}-light`, object, colour: "#ff7a30", strength: 8, reach: 4.8, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
+const shirtLight = (object: string): LightSourceDef => ({ id: `${object}-light`, object, colour: "#ff7a30", strength: 6, reach: 4.8, states: { empty: 0, spilt: 0, worn: 0, tipped: 0 } });
 
 const moments: MomentDef[] = [
   {
     // He comes up to them and asks for one ember. The tall one lifts a whole shovelful, and he snatches his shirt away.
     id: "asks",
     beats: [
-      { seconds: 1, waits: 3, walk: { poor: ASKS }, does: KEEPING, face: KEPT, elli: { face: THE_FIRE }, away: NEARER },
-      { seconds: 5.8, quote: "angels", does: KEEPING, face: { ...KEPT, poor: TALL, tall: ASKS } },
+      { seconds: 1, waits: 3, walk: { poor: ASKS }, ...KEEPING, elli: { face: THE_FIRE }, away: NEARER },
+      { seconds: 5.8, quote: "angels", does: KEEPING.does, face: { ...KEEPING.face, poor: TALL, tall: ASKS } },
       { seconds: 3.4, quote: "one-ember", does: { poor: "one-finger", tall: "scoop" }, face: { poor: TALL, tall: THE_FIRE, bent: ASKS } },
       // The shovel sinks to the fire again, so that the other one is seen as he shows how to hold the hem.
       { seconds: 0.8, does: { poor: "one-finger", tall: "hold-shovel" }, face: { poor: TALL, tall: ASKS, bent: ASKS } },
