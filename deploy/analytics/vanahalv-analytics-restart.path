@@ -1,0 +1,9 @@
+# Restarts the service once deploy.sh has written to this file, so that a deploy needs no sudo.
+[Unit]
+Description=Watches for a new release of Vanahalv analytics
+
+[Path]
+PathChanged=/srv/vanahalv-analytics/deployed
+
+[Install]
+WantedBy=multi-user.target
