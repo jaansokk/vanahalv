@@ -5,7 +5,7 @@
 //
 // Pending review: that he takes the bread and stays isn't in the telling.
 
-import { type ArrivalDef, type AwayDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Place, type Scene } from "@vanahalv/level";
+import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Place, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, waitsAt } from "./cast";
 import { POOR as HOUSE, SEATS } from "./houses";
 import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
@@ -54,6 +54,14 @@ const KIN = { kinsman: seated(FAR!, "spoon"), kinswoman: seated(BY_THE_END!, "sp
 /** Their bowls, which have no spoon in them once they have that in their hands. */
 const THEIRS = { kinsman: "at-fourth", kinswoman: "at-second" } as const;
 
+/** The ground from inside the door out to him, so wide that the nearest way off it for her is in at the door. */
+const BEFORE_THE_HOUSE = { x: [POOR_DOOR.x - 3, STEP.x + 3], z: [POOR_DOOR.z - 0.75, STEP.z + 3] } as const;
+/** He goes to his stool, with her out of his way, and sits down on it. */
+const sitsDown = (waits: number): BeatDef[] => [
+  { seconds: 0.6, waits, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [POOR_DOOR.x - 0.75, GUESTS_SEAT.x + 2.4], z: [GUESTS_SEAT.z - 0.4, POOR_DOOR.z + 0.2] } } },
+  { seconds: 2.4, sit: { rich: GUESTS_SEAT }, away: AT_HIS_END },
+];
+
 const moments: MomentDef[] = [
   {
     // The one who shut his door holds the rail for the others.
@@ -96,11 +104,12 @@ const moments: MomentDef[] = [
   {
     // By his stool he lets go of his shirt, and sits.
     id: "his-stool",
-    beats: [
-      { seconds: 0.1, waits: 2, elli: { leaves: { x: [BY_HIS_PLACE.x - 0.45, BY_HIS_PLACE.x + 0.45], z: [BY_HIS_PLACE.z - 0.45, BY_HIS_PLACE.z + 0.45] } } },
-      { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [POOR_DOOR.x - 0.75, GUESTS_SEAT.x + 2.4], z: [GUESTS_SEAT.z - 0.4, POOR_DOOR.z + 0.2] } } },
-      { seconds: 2.4, sit: { rich: GUESTS_SEAT }, away: AT_HIS_END },
-    ],
+    beats: [{ seconds: 0.1, waits: 2, elli: { leaves: { x: [BY_HIS_PLACE.x - 0.45, BY_HIS_PLACE.x + 0.45], z: [BY_HIS_PLACE.z - 0.45, BY_HIS_PLACE.z + 0.45] } } }, ...sitsDown(3)],
+  },
+  {
+    // She stands in the door and looks out for him. She backs in before him, and he comes after her.
+    id: "his-stool-past-her",
+    beats: [{ seconds: 0.6, waits: 4, elli: { face: { x: HE_WAITS.x, z: HE_WAITS.z + 2, y: 1.2 }, leaves: BEFORE_THE_HOUSE } }, ...sitsDown(8)],
   },
   {
     // His brother tears a piece off his half, and comes round the table with it. He sets the bowl down, and takes it from his hand.
@@ -119,6 +128,7 @@ const moments: MomentDef[] = [
   },
 ];
 
+const HE_SITS = { companions: { rich: seated(SEATS.guest) }, facts: { "he-sits": true } } as const;
 const arrivals: ArrivalDef[] = [
   // Once they are past him he comes in under it himself, and it falls behind the last of them.
   {
@@ -170,7 +180,15 @@ const arrivals: ArrivalDef[] = [
     id: "he-comes-to-the-table",
     area: IN_THE_HOUSE,
     active: (ctx) => f(ctx).chosen === "the-stool" && !f(ctx)["he-sits"] && ctx.companion("rich")?.location === ROOM,
-    act: () => ({ stage: "his-stool", companions: { rich: seated(SEATS.guest) }, facts: { "he-sits": true } }),
+    act: () => ({ stage: "his-stool", ...HE_SITS }),
+  },
+  // Outside he waits for as long as she stands in his way, as she may to see whether he comes. So it goes on by itself, and where he has got by her too.
+  {
+    id: "he-comes-past-her",
+    area: THE_WAY_IN,
+    after: 3,
+    active: (ctx) => f(ctx).chosen === "the-stool" && !f(ctx)["he-sits"] && (ctx.companion("rich")?.location === ROOM || near(ctx, "rich", STEP, 3)),
+    act: () => ({ stage: "his-stool-past-her", ...HE_SITS }),
   },
   { id: "the-bread-goes-round", area: IN_THE_HOUSE, active: (ctx) => f(ctx)["he-sits"] === true, act: () => ({ stage: "the-bread", objects: { "host-bread": { state: "torn" } }, end: "shared-table" }) },
 ];

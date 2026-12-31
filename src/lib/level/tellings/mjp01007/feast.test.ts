@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 import type { Id, LevelState, Place, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { gather, join, standsOf } from "../../companions";
-import { DT, frame, goTo, outing, RUN, type Outing } from "../../companionsTesting";
+import { actOut, DT, frame, goTo, outing, RUN, type Outing } from "../../companionsTesting";
 import { locationAt } from "../../place";
-import { resumed } from "../../playTesting";
+import { does, resumed } from "../../playTesting";
 import { arrivalAt, arrive, commitStaged, dueFor, type Due } from "../../state";
-import { through } from "./through";
-import { by, HE_WAITS, POOR_DOOR, STEP } from "./way";
+import { SEATS } from "./houses";
+import { ROOM } from "./room";
+import { STANDS, through } from "./through";
+import { beforeIt, by, HE_WAITS, POOR_DOOR, STEP } from "./way";
 
 const beckoned = through(level).find((s) => s.name === "the-guests-come")!.state;
 /** Out in the yard, clear of everybody's way, and in it. */
@@ -91,5 +93,40 @@ describe("the feast", () => {
     goTo(play.o, { x: STEP.x, z: 2 }, RUN());
     goTo(play.o, ASIDE, RUN());
     expect(until(play, "the-confidence", 60), JSON.stringify(play.happened)).toBe(true);
+  });
+});
+
+describe("his stool, pulled out for him", () => {
+  const BY_HIS_STOOL = beforeIt(SEATS.guest);
+  const choice = through(level).find((s) => s.name === "the-choice")!.state;
+  const pulled = does(level, choice, "pull-out-the-stool", { location: ROOM, x: STANDS.byTheStool[0], z: STANDS.byTheStool[1], y: 0.45 });
+
+  /** She has just pulled it out, and is at the door before him. */
+  const waits = (at: Spot): Play => {
+    const play = begins(choice, at);
+    play.o.state = pulled;
+    return play;
+  };
+
+  it.each([
+    ["in the doorway", { x: -2.27, z: -4.35, y: 0.45 }],
+    ["on the threshold", { x: POOR_DOOR.x, z: POOR_DOOR.z, y: 0.45 }],
+    ["on the gallery", { x: POOR_DOOR.x + 0.3, z: POOR_DOOR.z + 0.75, y: 0.45 }],
+    ["on the stone before it", { x: STEP.x, z: STEP.z + 0.05, y: 0.2 }],
+  ])("has him come in past her after a few seconds where she stands %s, and the ending goes on", (_, at) => {
+    const play = waits(at);
+    expect(until(play, "none", 2.9), JSON.stringify(play.happened)).toBe(false);
+    expect(play.happened).toEqual([]);
+    const [before, company] = [play.o.state, play.o.company];
+    expect(until(play, "he-comes-past-her", 5), JSON.stringify(play.happened)).toBe(true);
+    // She goes in before him, and out of his way, and he gets to it and sits.
+    const over = actOut(level, before, company, "his-stool-past-her", { location: locationAt(level.locations, at)!, ...at });
+    expect(locationAt(level.locations, over.feet)).toBe(ROOM);
+    const rich = over.company.walkers.find((w) => w.id === "rich")!;
+    expect(Math.hypot(rich.x - BY_HIS_STOOL.x, rich.z - BY_HIS_STOOL.z)).toBeLessThan(0.2);
+    play.o.feet = over.feet;
+    play.o.company = over.company;
+    expect(until(play, "the-bread-goes-round", 2)).toBe(true);
+    expect(play.o.state.world.ending).toBe("shared-table");
   });
 });
