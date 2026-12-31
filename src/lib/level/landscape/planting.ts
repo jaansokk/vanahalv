@@ -247,6 +247,8 @@ export function standingOf(module: LevelModule, land: Land): Plant[] {
 /** The thick of each tree's crown at size 1, as boxes one over another: from how high, up to how high, and how far out. */
 const CROWNS: Readonly<Partial<Record<PlantId, readonly (readonly [number, number, number])[]>>> = {
   spruce: [[0.7, 2.8, 1.4], [2.8, 4.8, 0.9], [4.8, 6.6, 0.45]],
+  // The snow weighs its lowest branches down to the ground. She can walk in under them, and a box doesn't hide what it holds, so there is a narrower one within the first.
+  "spruce-snow": [[0, 2.8, 0.75], [0.7, 2.8, 1.4], [2.8, 4.8, 0.9], [4.8, 6.6, 0.45]],
   pine: [[6.6, 9, 1.2]],
   birch: [[3.9, 6.5, 1.3]],
   alder: [[1.9, 5, 1.2]],
@@ -257,7 +259,7 @@ export function crownsOf(module: LevelModule): Solid[] {
   const land = landOf(module);
   if (!land) return [];
   return standingOf(module, land).flatMap((p) =>
-    (CROWNS[formOf(p.id)] ?? []).map(([from, to, out]) => ({
+    (CROWNS[p.id] ?? CROWNS[formOf(p.id)] ?? []).map(([from, to, out]) => ({
       id: `${p.id}@${p.x},${p.z}`,
       center: { x: p.x, y: p.y + ((from + to) / 2) * p.size[1], z: p.z },
       half: { x: out * p.size[0], y: ((to - from) / 2) * p.size[1], z: out * p.size[2] },

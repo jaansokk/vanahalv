@@ -8,7 +8,7 @@ import { ASH, FIELD, LONG_ICE, SEAM, WAY_IN } from "./way";
 
 const PLACE = "lane";
 /** Where the low fence runs, and how long each of its pieces is. */
-const LOW = { from: SEAM.richYard - 0.1, z: -3.35, piece: 5, pieces: 4 } as const;
+const LOW = { from: SEAM.richYard - 0.1, z: -3.35, piece: 5, pieces: 3 } as const;
 /** They lie a little over each other, as such poles do. */
 const APART = (WAY_IN - LOW.from - LOW.piece) / (LOW.pieces - 1);
 
@@ -25,7 +25,8 @@ export const laneScene: Scene = {
     bound("lane-south", [SEAM.richYard, SEAM.poorYard], [3, 3.2]),
   ],
   objects: [
-    placeMade("ash-by-the-lane-snow", { id: "ash", name: "ash", location: PLACE, at: ASH }).object,
+    // It belongs to the lane as that is seen from the side. From above its crown would be right before the camera, over the whole way from the fire to his door.
+    { ...placeMade("ash-by-the-lane-snow", { id: "ash", name: "ash", location: PLACE, at: ASH }).object, hiddenFrom: [FIELD.id, "rich-yard"] },
     ...Array.from({ length: LOW.pieces }, (_, i) => placeMade("garden-fence-snow", { id: `low-fence-${i}`, name: "garden-fence", location: FIELD.id, at: { x: LOW.from + LOW.piece / 2 + APART * i, z: LOW.z } }).object),
   ],
 };

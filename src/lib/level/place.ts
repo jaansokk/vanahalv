@@ -1,7 +1,7 @@
 // Where Elli is in a level: which location holds her, which checkpoint areas and hazards she stands
 // in, and which interaction is in her reach. Pure, so it can be tested.
 
-import type { Area, Id, LevelModule, LocationDef, Place, Spot } from "./contract";
+import type { Area, Id, LevelModule, LocationDef, Place, Spot, TurnDef } from "./contract";
 
 /**
  * How far past a boundary Elli walks before the location changes, either way, so she can pause or
@@ -31,12 +31,17 @@ export function locationAt(locations: readonly LocationDef[], p: Spot): Id | nul
  * location holding her wins, as a room within a yard. Near `current`, she moves into a smaller
  * location once she is `LOCATION_MARGIN` inside it, and into a larger one once she is
  * `LOCATION_MARGIN` beyond `current`. Outside every location she stays where she was.
+ *
+ * The margin is for the sill she stands on. A room that is entered by one of `turns` has a wall beside
+ * it, so once she is off the sill and in the room, as close along that wall, she is in the room.
  */
-export function locate(locations: readonly LocationDef[], p: Spot, current: Id): Id {
+export function locate(locations: readonly LocationDef[], p: Spot, current: Id, turns: readonly TurnDef[] = []): Id {
   const id = locationAt(locations, p);
   const here = locations.find((l) => l.id === id);
   if (!here || here.id === current) return current;
   const was = locations.find((l) => l.id === current);
+  const sills = here.kind === "interior" ? turns.filter((t) => (t.from === current && t.to === here.id) || (t.to === current && t.from === here.id)) : [];
+  if (sills.length > 0 && !sills.some((t) => inArea(t.area, p))) return here.id;
   if (was && inArea(was.area, p, LOCATION_MARGIN)) {
     return extent(here.area) < extent(was.area) && inArea(here.area, p, -LOCATION_MARGIN) ? here.id : current;
   }

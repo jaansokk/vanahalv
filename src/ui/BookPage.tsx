@@ -14,10 +14,9 @@ import { Ui } from "./Words";
 // its reading in the player's language while the pointer is over it, all its words at the same time and
 // through the same smoke. Once the pointer has left the original comes back without any: it only blurs
 // and clears, fading in as the reading fades out. A tap turns one on a phone, and Tab moves
-// from one to the next on the keys. Until the player has turned one, each page once it is up turns its
-// lines by itself, one after another and each back, since nothing written says that it can be done. Who
-// made the reading, its review, its source and its credit are with the passage in the menu
-// (./Passage.tsx).
+// from one to the next on the keys. No line turns by itself: that it can be done is said over the page
+// until the player has turned one (./FirstControls.tsx). Who made the reading, its review, its source
+// and its credit are with the passage in the menu (./Passage.tsx).
 //
 // Nothing else stands on the lines that turn, and both languages are broken into as many, so nothing
 // moves as words come and turn, and only their opacity, their blur and their smoke's place change, for
@@ -226,8 +225,6 @@ function Group({ words, n, up, at = 0, apart = 0, smoky }: GroupProps) {
 }
 
 interface LinesProps {
-  /** Whether the lines turn once by themselves, to show that they can. */
-  shows?: boolean;
   leaf: BookLeaf;
   views: readonly PassageView[];
   plan: PagePlan;
@@ -237,17 +234,6 @@ interface LinesProps {
   paused: boolean;
   onTurned?: () => void;
 }
-
-/**
- * When a page begins to turn its lines by itself, one unit after another, after its last words are up,
- * how long each stays turned once its reading has come, and for each of its letters, and how long after
- * it the next one turns, in ms.
- */
-export const SHOWS_HOW = Object.freeze({ after: 900, stays: 1500, letter: 40, between: 700 });
-/** How long a reading's words take to come out of their smoke once a unit turns, in ms (../styles.css, `book-ink`). */
-const COMES = 1000 * TURN_AFTER + 1050;
-/** Whether the player has turned a unit since the game was opened, and needs no showing. */
-const knows = { how: false };
 
 /** A unit's words in one language. */
 const wordsOf = (lines: readonly string[]): string => lines.join("").trim().replace(/\s+/g, " ");
@@ -276,8 +262,8 @@ function placed(leaf: BookLeaf, views: readonly PassageView[]): Placed[] {
   );
 }
 
-/** A page's lines: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one unit at a time. */
-export function Lines({ shows: showsHow = true, leaf, views, plan, words, hurried, full, paused, onTurned }: LinesProps) {
+/** A page's lines: the original's words that `words` counts have come up out of their smoke, and the rest wait, or with `hurried` have come at once. The player turns one unit at a time, and none turns otherwise. */
+export function Lines({ leaf, views, plan, words, hurried, full, paused, onTurned }: LinesProps) {
   const up = useSyncExternalStore(words.subscribe, words.get, words.get);
   const page = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState<number | null>(null);
@@ -291,36 +277,10 @@ export function Lines({ shows: showsHow = true, leaf, views, plan, words, hurrie
   const off = (i: number) => setOn((was) => (was === i ? null : was));
   // Set anew, as when a phone is turned round, the same number is another unit.
   useEffect(() => setOn(null), [units]);
-  // Turned by themselves, once down the page, until the player turns one: to show how, and so that nobody misses what the page says.
-  const shows = useRef(false);
-  const showing = useRef(0);
-  useEffect(() => {
-    if (!showsHow || !full || paused || knows.how) return;
-    let timer = 0;
-    const show = () => {
-      const i = units.findIndex(({ unit }, n) => n >= showing.current && unit.reading !== null);
-      if (i < 0 || knows.how) return;
-      showing.current = i;
-      shows.current = true;
-      setOn(i);
-      timer = window.setTimeout(() => {
-        if (knows.how) return;
-        shows.current = false;
-        showing.current = i + 1;
-        off(i);
-        timer = window.setTimeout(show, SHOWS_HOW.between);
-      }, COMES + SHOWS_HOW.stays + SHOWS_HOW.letter * wordsOf(units[i]!.unit.reading!).length);
-    };
-    timer = window.setTimeout(show, SHOWS_HOW.after);
-    return () => window.clearTimeout(timer);
-  }, [showsHow, full, paused, units]);
-  /** The player's own turn: of unit `i`, or of one back again by a second tap. */
+  /** The player turns unit `i`, or by a second tap back again. */
   const turns = (i: number, tap = false) => {
-    const own = !shows.current;
-    shows.current = false;
-    knows.how = true;
     onTurned?.();
-    setOn((was) => (tap && own && was === i ? null : i));
+    setOn((was) => (tap && was === i ? null : i));
   };
   // How long ago each group began to come up tells which still have their smoke.
   const now = plan.chunks[Math.min(up, plan.chunks.length) - 1]?.at ?? 0;

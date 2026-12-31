@@ -261,6 +261,19 @@ export interface DoorwayDef {
   out: Downhill;
 }
 
+/** How snow lies on a building's roofs: thin and patchy or thick and even. It lies on no chimney, and `thawed` keeps it off other places in the building's own frame, as over a hearth. */
+export interface SnowLies {
+  lies: "thin" | "thick";
+  thawed?: readonly { x: number; z: number; radius: number }[];
+}
+/** The snow on a building's roofs, which can lie otherwise in some of an object's states, as once the house is mended. It changes at once, so have it change while nobody sees the roof. */
+export interface RoofSnowDef extends SnowLies {
+  /** The object whose states it goes by. */
+  object?: Id;
+  /** How it lies in each of its object's states, instead. As it does otherwise in a state not named. */
+  states?: Readonly<Record<string, SnowLies>>;
+}
+
 /**
  * A building that stands in the level: one from the catalogue, `building`, or one that
  * isn't built yet, whose place rough boxes hold, `proposed`. Either way what play uses is the
@@ -280,8 +293,8 @@ export interface BuildingDef {
   yaw?: number;
   /** What its roof is covered with, for a catalogue building that can take more than one: its usual covering by default. */
   covering?: "thatch" | "shingle" | "plank";
-  /** Snow on its roofs, thin and patchy or thick and even: none by default. It lies on no chimney, and `thawed` keeps it off other places in the building's own frame, as over a hearth. */
-  snow?: { lies: "thin" | "thick"; thawed?: readonly { x: number; z: number; radius: number }[] };
+  /** Snow on its roofs: none by default. */
+  snow?: RoofSnowDef;
   /** The ground its walls stand round. Nothing else of the level stands across its edge. */
   area: Area;
   doorways?: readonly DoorwayDef[];
@@ -503,6 +516,11 @@ export interface InteractionDef {
    * round what is in the way, turn to the target and do it. If she can't get there she does it from where she is.
    */
   stands?: Spot;
+  /**
+   * With `beckon`, whom she waves in, as the spot where they wait: for somebody who comes by a staged moment.
+   * Without it she turns to the companion who follows her by it, or else to the target.
+   */
+  calls?: Spot;
   /**
    * That it is a jump: she steps up to the target, a spot on the ground, and jumps straight up from it,
    * to catch hold of what is over it. For a grip whose place is hard to judge from above. Nothing else
@@ -1198,6 +1216,11 @@ export interface GuideDef {
   boxes?: readonly Box[];
   /** Whether it flies, at the heights its points give, rather than running on the ground. */
   flies?: boolean;
+  /**
+   * For a bird that `flies`: that it comes down at each stop and stands there, as on a post or on the snow, so give
+   * the stop the height of what it stands on. Without it, it waits in the air, on the wing.
+   */
+  lands?: true;
   /** Its way, from where it appears to where it waits nearest the target: two or more points, each in a location. */
   path: readonly Spot[];
   /**

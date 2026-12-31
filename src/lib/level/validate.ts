@@ -22,7 +22,7 @@ import { wallHiddenFrom } from "./fading";
 import { groundOf, laneAt, onHerLane, WALKS } from "./ground";
 import { LEAVES, wayOff } from "./leaving";
 import { MAX_DIM } from "./light";
-import { GUIDANCE_TRIAL, GUIDE } from "./guidance";
+import { GUIDANCE_TRIAL, GUIDE, wallsOfAir } from "./guidance";
 import { checkLandscape } from "./landscape/check";
 import { MOMENTS, quotesIn } from "./moments";
 import { along, moverParts, restartRounds, roundsAt } from "./movers";
@@ -478,6 +478,13 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
   // and a stand-in part, is noted as temporary, which is no problem.
   const buildings = new Map<string, WalkIn | null>();
   const temporary = (path: string, message: string) => void (result.temporary ??= []).push({ path, message });
+  const snowLies = (v: unknown, path: string) => {
+    const thawed = isRecord(v) ? (v.thawed ?? []) : null;
+    const placed = Array.isArray(thawed) && thawed.every((t) => isRecord(t) && isNumber(t.x) && isNumber(t.z) && isNumber(t.radius) && t.radius > 0);
+    if (!isRecord(v) || !(SNOW_LOADS as readonly unknown[]).includes(v.lies) || !placed) add("malformed", path, `Snow on a roof is { lies, thawed? }: lies is ${SNOW_LOADS.join(" or ")}, and thawed a list of { x, z, radius } in the building's own frame.`);
+  };
+  /** Snow that may lie by an object's states, checked against the objects once they are all known. */
+  const snows: { snow: Record<string, unknown>; path: string }[] = [];
   list("buildings", false).forEach((b, i) => {
     const path = `buildings[${i}]`;
     if (!isRecord(b)) return add("malformed", path, "A building must be an object.");
@@ -503,9 +510,8 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     const found = (catalog.buildings ?? WALK_INS).find((x) => x.id === b.building);
     if (found && b.covering !== undefined && !(found.coverings as readonly unknown[] | undefined)?.includes(b.covering)) add("bad-building", `${path}.covering`, `${b.building} doesn't take ${JSON.stringify(b.covering)} on its roof: it takes ${found.coverings?.join(", ") ?? "only its own thatch"}.`);
     if (b.snow !== undefined) {
-      const thawed = isRecord(b.snow) ? (b.snow.thawed ?? []) : null;
-      const placed = Array.isArray(thawed) && thawed.every((t) => isRecord(t) && isNumber(t.x) && isNumber(t.z) && isNumber(t.radius) && t.radius > 0);
-      if (!isRecord(b.snow) || !(SNOW_LOADS as readonly unknown[]).includes(b.snow.lies) || !placed) add("malformed", `${path}.snow`, `Snow on a roof is { lies, thawed? }: lies is ${SNOW_LOADS.join(" or ")}, and thawed a list of { x, z, radius } in the building's own frame.`);
+      snowLies(b.snow, `${path}.snow`);
+      if (isRecord(b.snow)) snows.push({ snow: b.snow, path: `${path}.snow` });
     }
     if (!found) add("missing-asset", `${path}.building`, `The catalogue has no building ${JSON.stringify(b.building)} to walk into. Hold its place with rough boxes, and say what it is in proposed.`);
     else if (known) buildings.set(b.id as string, found);
@@ -762,6 +768,12 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       if (!isRecord(x.onto) || !isNumber(x.onto.y)) add("malformed", `${path}.onto`, "onto is { area, y }: the top she gets up onto first, and how high it is.");
       else area(x.onto.area, `${path}.onto.area`);
       if (x.gesture === undefined) add("malformed", `${path}.onto`, "She gets up onto something for what she then does with her whole body: give it a gesture.");
+    }
+    if (x.calls !== undefined) {
+      const at = x.calls;
+      if (!isRecord(at) || !isNumber(at.x) || !isNumber(at.z)) add("malformed", `${path}.calls`, "calls is { x, z }: where those wait whom she waves in.");
+      else if (x.gesture !== "beckon") add("malformed", `${path}.calls`, "Only a beckon calls somebody.");
+      else if (![...locations.values()].some((l) => isRecord(l.area) && isPair(l.area.x) && isPair(l.area.z) && inArea(l.area as never, at as never))) add("bad-geometry", `${path}.calls`, "Where those wait whom she waves in is outside every location.");
     }
     if (x.stands !== undefined) {
       const at = x.stands;
@@ -1288,6 +1300,17 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     } else if (s.object === undefined) add("bad-geometry", path, "A source shines from a spot, at, or from where its object is.");
   });
 
+  for (const { snow, path } of snows) {
+    if (snow.object !== undefined && (typeof snow.object !== "string" || !objects.has(snow.object))) add("unknown-reference", `${path}.object`, `There is no object ${JSON.stringify(snow.object)}.`);
+    if (snow.states === undefined) continue;
+    if (snow.object === undefined) add("malformed", `${path}.states`, "Only snow with an object lies by its states.");
+    if (!isRecord(snow.states)) add("malformed", `${path}.states`, "states says how the snow lies, by the object's state.");
+    else for (const [state, lies] of Object.entries(snow.states)) {
+      snowLies(lies, `${path}.states.${state}`);
+      if (typeof snow.object === "string") stateOf(snow.object, state, `${path}.states`);
+    }
+  }
+
   // Movers: a way of two or more points in their location, a speed, and rough boxes.
   const movers: { restart: unknown; path: string }[] = [];
   const waits: { id: unknown; waits: unknown; path: string }[] = [];
@@ -1510,6 +1533,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
       }
       if (x.height !== undefined && !(isNumber(x.height) && x.height > 0)) add("bad-geometry", `${path}.height`, "A height is above 0.");
       if (x.flies !== undefined && typeof x.flies !== "boolean") add("malformed", `${path}.flies`, "flies is true or false.");
+      if (x.lands !== undefined && (x.lands !== true || x.flies !== true)) add("malformed", `${path}.lands`, "lands is true, for a guide that flies, or left out.");
       if (!(isNumber(x.speed) && x.speed > 0)) add("bad-geometry", `${path}.speed`, "A speed is above 0, in metres a second.");
       if (x.enters !== undefined && x.enters !== true) add("malformed", `${path}.enters`, "enters is true, or left out.");
       if (x.waits !== undefined && !(isNumber(x.waits) && x.waits > 0)) add("bad-geometry", `${path}.waits`, "waits is how near she comes before it goes on, in metres, above 0.");
@@ -1763,7 +1787,7 @@ function checkGuides(module: LevelModule, add: (code: ProblemCode, path: string,
       const a = way[j]!;
       const b = way[j + 1]!;
       const path = j < guide.path.length - 1 ? `guidance.guides[${i}].path[${j + 1}]` : `guidance.guides[${i}].leave[${j + 1 - guide.path.length}]`;
-      const wall = terrain.solids.find((s) => segmentBlocked({ ...terrain, solids: [s] }, at(a, flies), at(b, flies)));
+      const wall = terrain.solids.find((s) => !(flies && wallsOfAir(module).has(s.id)) && segmentBlocked({ ...terrain, solids: [s] }, at(a, flies), at(b, flies)));
       if (wall) {
         add("bad-guidance", path, `"${guide.id}" would run from (${a.x}, ${a.z}) to (${b.x}, ${b.z}) through "${wall.id}".`);
         continue;

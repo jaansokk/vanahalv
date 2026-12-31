@@ -233,6 +233,7 @@ const ROAD_THINGS: readonly Row[] = [
   ["rich-windows", "the rich house's windows", "rikka maja aknad", 152, 55, 0, { reach: 8 }],
   // And the poor house's door as it is seen from the room, with the light at it.
   ["flying-sparks", "the flying sparks", "lendavad sädemed", 188.6, 60],
+  ["flying-fire", "the flying fire", "lendav tuli", 191, 60],
   ["farmhouse-doorway", "the farmhouse's door frame", "talumaja ukseraam", 179, 55, 0, { reach: 4 }],
   ["farmhouse-door-low", "the farmhouse's door, cut low", "talumaja madalaks lõigatud uks", 183, 55, 0, { reach: 4 }],
   ["farmhouse-door-snowlight", "light from the snow at a door", "lume valgus uksel", 187, 55, 0, { reach: 4 }],

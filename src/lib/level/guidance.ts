@@ -206,6 +206,19 @@ export interface Route {
   leaves: boolean;
   /** How near she comes to a stop before it goes on, unless she passes it, however long that takes (./contract.ts `GuideDef.waits`). */
   waits?: number;
+  /** Whether it comes down at each stop and stands there (./contract.ts `GuideDef.lands`). */
+  lands?: true;
+}
+
+const airWalls = new WeakMap<LevelModule, ReadonlySet<Id>>();
+/** The walls nobody sees that only keep Elli in, which hold nothing on the wing. One that stands for a building's own wall does. */
+export function wallsOfAir(module: LevelModule): ReadonlySet<Id> {
+  let walls = airWalls.get(module);
+  if (!walls) {
+    const built = new Set((module.shapes ?? []).flatMap((s) => (s.of ? [s.id] : [])));
+    airWalls.set(module, (walls = new Set((module.landscape?.bounds ?? []).filter((id) => !built.has(id)))));
+  }
+  return walls;
 }
 
 /**
@@ -217,11 +230,12 @@ function passage(module: LevelModule, state: LevelState, a: Spot, b: Spot, flies
   const terrain = worldTerrain(module, state.world);
   const from = eyeOf(a, lift);
   const to = eyeOf(b, lift);
-  if (!segmentBlocked(terrain, from, to)) return "clear";
+  const over = flies ? wallsOfAir(module) : new Set<Id>();
+  if (!segmentBlocked(terrain, from, to, over)) return "clear";
   // Which doors offer something now: only those a guide may wait at.
   const usable = new Set(offers(module, state).flatMap((o) => (o.kind === "level" && o.object !== undefined && roomOfDoor(module, o.object) ? [o.object] : [])));
   const doors = new Set(terrain.solids.filter((s) => usable.has(ownerOf(s.id))).map((s) => s.id));
-  return doors.size > 0 && !segmentBlocked(terrain, from, to, doors) ? "door" : "blocked";
+  return doors.size > 0 && !segmentBlocked(terrain, from, to, new Set([...doors, ...over])) ? "door" : "blocked";
 }
 
 /** How finely a rounded corner is drawn, in degrees, and the least turn worth rounding. */
@@ -306,7 +320,7 @@ export function routeFor(module: LevelModule, state: LevelState, guide: GuideDef
   if (guide.enters && start > 0) start--;
   const points = (leaves ? way : guide.path.slice(0, end + 1)).slice(start);
   const stops = [...new Set([...(guide.stops ?? []).filter((s) => s > start && s < end), end])].map((s) => s - start).sort((a, b) => a - b);
-  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves, ...(guide.waits !== undefined && { waits: guide.waits }) };
+  const route: Route = { guide: guide.id, points, stops, end: end - start, leaves, ...(guide.waits !== undefined && { waits: guide.waits }), ...(guide.lands && { lands: true }) };
   const turns = guideTurns(guide);
   return turns && turns.air > 0 ? swept(route, sweepOf(guide.speed, turns), (a, b) => passage(module, state, a, b, guide.flies === true) === "clear") : route;
 }
@@ -339,16 +353,18 @@ export interface GuideRun extends Route {
  * What stands in a guide's way as it runs, which the runtime knows: whether a step from `from` to
  * `to` would bring its body nearer than `BODY.gap` to Elli, a character or anything solid, nearer
  * than it is, and whether one of those that move, Elli, what she carries or a mover, has come into it
- * where it is, from any side. Nothing ever acts on a guide: it only keeps clear.
+ * where it is, from any side. Nothing ever acts on a guide: it only keeps clear. A wall nobody sees that only
+ * keeps Elli in isn't in the way of one `aloft`.
  */
 export interface GuideWay {
-  blocked(from: Vec3, to: Vec3): boolean;
+  blocked(from: Vec3, to: Vec3, aloft?: boolean): boolean;
   touched(at: Vec3): boolean;
 }
 
 /** A guide's way kept clear of Elli's body, the characters' and what else is in the way: `bodies` with the world's (./bodies.ts `inTheWay`). */
 export function guideWay(module: LevelModule, world: WorldState, bodies: readonly Part[]): GuideWay {
   const ways = new Map<number, Part[]>();
+  const over = wallsOfAir(module);
   const wayAt = (feet: number) => {
     const key = Math.round(feet * 20);
     let way = ways.get(key);
@@ -356,7 +372,7 @@ export function guideWay(module: LevelModule, world: WorldState, bodies: readonl
     return way;
   };
   return {
-    blocked: (from, to) => heldUp([guidePart("@guide", from)], [guidePart("@guide", to)], wayAt(from.y)) !== null,
+    blocked: (from, to, aloft = false) => heldUp([guidePart("@guide", from)], [guidePart("@guide", to)], aloft ? wayAt(from.y).filter((p) => !over.has(p.id)) : wayAt(from.y)) !== null,
     touched: (at) => {
       const body = [guidePart("@guide", at)];
       return bodies.some((o) => nearest(body, o) < 0);
@@ -396,8 +412,28 @@ const flies = (run: GuideRun): boolean => (run.turns?.air ?? 0) > 0;
 /** How far on an animal looks for the way it goes at `speed`. A bird looks as far on as brings it round with its arc, for the time it takes to lean over. */
 const leadOf = (run: GuideRun): number => (flies(run) ? 2.5 * run.turns!.gather * run.speed : Math.max(run.turns?.radius ?? 0, 0.2 * run.speed));
 
-/** The share of its speed a guide goes at: an animal slows into a turn, and stands while it steps round to go another way. A bird keeps its speed round an arc, and turns on the spot only where it must go another way. */
-const shareNow = (run: GuideRun): number => (run.turns && run.heading ? shareOf(run.heading.yaw, aheadOf(run, flies(run) ? 0.05 : leadOf(run)), run.turns) : 1);
+/** Over how many metres a bird that lands slows down before a stop, and gathers its speed after it, and the least share of its speed it does so at. */
+const LANDING = { over: 1.6, least: 0.3 } as const;
+
+/** The share of its speed a bird that lands goes at, for how near it is to where it comes down or has set off from. */
+function alighting(run: GuideRun): number {
+  if (!run.lands) return 1;
+  const { points, stops } = run;
+  const long = (i: number) => Math.hypot(points[i + 1]!.x - points[i]!.x, (points[i + 1]!.y ?? 0) - (points[i]!.y ?? 0), points[i + 1]!.z - points[i]!.z);
+  let [on, off] = [-run.along, run.along];
+  let next = run.at;
+  while (next < points.length - 1 && (next === run.at || !stops.includes(next))) on += long(next++);
+  let last = run.at;
+  while (last > 0 && !stops.includes(last)) off += long(--last);
+  const near = Math.min(stops.includes(next) && next > run.at ? on : Infinity, stops.includes(last) ? off : Infinity);
+  return Math.min(1, Math.max(LANDING.least, Math.sqrt(Math.max(0, near) / LANDING.over)));
+}
+
+/** Whether a bird that lands stands on something now, rather than being on the wing. */
+export const hasLanded = (run: GuideRun): boolean => run.lands === true && (run.phase === "wait" || run.phase === "fade") && run.along === 0 && run.stops.includes(run.at);
+
+/** The share of its speed a guide goes at: an animal slows into a turn, and stands while it steps round to go another way. A bird keeps its speed round an arc, and turns on the spot only where it must go another way. One that lands slows down to do so. */
+const shareNow = (run: GuideRun): number => (run.turns && run.heading ? shareOf(run.heading.yaw, aheadOf(run, flies(run) ? 0.05 : leadOf(run)), run.turns) * alighting(run) : 1);
 
 /** How fast a guide goes now, in m/s: not at all while it waits, fades or is held up, or steps round to go another way. */
 export const guideSpeed = (run: GuideRun): number => ((run.phase === "run" || run.phase === "leave") && !run.held ? run.speed * shareNow(run) : 0);
@@ -422,7 +458,8 @@ export function stepRun(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): 
   // Waiting it looks back at her, and steps round to her if it must; fading it stays as it is.
   const at = runAt(next, elli);
   const to = next.phase === "wait" ? (Math.atan2(elli.x - at.x, elli.z - at.z) * 180) / Math.PI : heading.yaw;
-  return { ...next, heading: stand(heading, to, dt, turns) };
+  // On its feet a bird looks round with its head before it turns, as whatever stands does.
+  return { ...next, heading: stand(heading, to, dt, hasLanded(next) ? { ...turns, free: false } : turns) };
 }
 
 /** Whether she is past a guide that waits: nearer than it is to where it goes next, its next stop or the end of its way out. */
@@ -464,7 +501,7 @@ function moveOn(run: GuideRun, dt: number, elli: Spot, way?: GuideWay): GuideRun
       const k = length === 0 ? 1 : Math.min(1, (r.along + on) / length);
       const here = runAt(r, elli);
       const ahead = { x: a.x + (b.x - a.x) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k, z: a.z + (b.z - a.z) * k };
-      if (way.blocked(here, ahead)) {
+      if (way.blocked(here, ahead, flies(r))) {
         const held = (r.held ?? 0) + left;
         return held >= GUIDE.giveWay ? { ...r, phase: "fade", waited: 0, held: 0 } : { ...r, held };
       }

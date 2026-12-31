@@ -425,7 +425,8 @@ export function traverseFrame(f: Frame): void {
   tr.push = { x: told.x, y: told.y };
   presses.jump = false;
   // A direction held as the view changes carries on the way it was taking her.
-  const carried = carryHeld(tr.held, asked, view);
+  const across = view === "side" && band !== null && band.half > 0;
+  const carried = carryHeld(tr.held, asked, view, across);
   tr.held = carried.held;
   const intent = carried.intent;
   const sense = {
@@ -434,6 +435,7 @@ export function traverseFrame(f: Frame): void {
     // What glides under her in a staged moment is only drawn there, and holds her all the same.
     grounded: tr.carried !== null || toi < center + sized(0.12),
     view,
+    across,
     pace: tr.pace(feet),
     facing: { x: Math.sin(f.anim.yaw), z: Math.cos(f.anim.yaw) },
     prevents: tr.hands?.prevents(),

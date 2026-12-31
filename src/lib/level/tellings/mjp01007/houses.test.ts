@@ -4,7 +4,7 @@ import { WALK_INS } from "../../../walkIn";
 import { findThing } from "../../../made/catalogue";
 import { goTo, outing, WALK } from "../../companionsTesting";
 import { MENDS, ROOM, TABLE } from "../../../made/things/poorHouse";
-import { BOWLS, doorStands, MENDED, MENDING, ON_TABLE, POOR, POOR_IDS, poorRoomPlan, RICH_IDS, richHousePlan, SEATS, windowsAre } from "./houses";
+import { BOWLS, COME_BACK, doorStands, GO_OUT, MENDED, MENDING, ON_TABLE, POOR, POOR_IDS, poorRoomPlan, RICH_IDS, richHousePlan, SEATS, windowsAre } from "./houses";
 
 const names = Object.fromEntries([...Object.keys(POOR_IDS), "light"].map((k) => [k, "thing"])) as Record<keyof typeof POOR_IDS | "light", string>;
 /** What shines before this is out in the yard. */
@@ -169,14 +169,26 @@ describe("the two houses", () => {
   });
 
   it("put out every light of the rich house with its windows, and stay within four sources to a room", () => {
-    expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => (RICH_IDS.fires as readonly string[]).includes(o.glowsWith!))).toBe(true);
-    for (const id of RICH_IDS.fires) expect(rich.sources.find((l) => l.id === id)).toMatchObject({ object: RICH_IDS.windows, states: { dark: 0 } });
+    const windows = [...RICH_IDS.fires, RICH_IDS.gable];
+    expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => (windows as string[]).includes(o.glowsWith!))).toBe(true);
+    for (const id of windows) expect(rich.sources.find((l) => l.id === id)).toMatchObject({ object: RICH_IDS.windows, states: { dark: 0 } });
     // One of the four is left for the coals. The two at the door shine outside, and cost the room none.
     expect(poor.sources.filter((l) => l.at!.z < POOR_FRONT)).toHaveLength(3);
-    // Out of doors one of them is left for the fire by the lane, or for the coals.
+    // Three windows and the door. By the fire, with the coals beside it, the furthest window shines on nothing, which nobody sees from there.
     const outside = rich.sources.filter((l) => !l.id.startsWith("hall"));
-    expect(outside).toHaveLength(3);
+    expect(outside).toHaveLength(4);
     expect(rich.sources.length - outside.length).toBeLessThanOrEqual(4);
+  });
+
+  it("have the rich house's windows go out one after the other, each with its light on the snow, and come back in the same order", () => {
+    const share = (id: string, state: string) => rich.sources.find((l) => l.id === id)!.states![state];
+    const windows = [...RICH_IDS.fires, RICH_IDS.gable];
+    expect(GO_OUT.map((state) => windows.map((id) => share(id, state)))).toEqual([[0, 1, 1], [0, 0, 1], [0, 0, 0]]);
+    expect(COME_BACK.map((state) => windows.map((id) => share(id, state)))).toEqual([[1, 0, 0], [1, 1, 0], [1, 1, 1]]);
+    // The panes themselves, as the made thing has them.
+    const { states } = findThing("rich-windows")!;
+    const dark = (state: string) => Object.keys(states![state]!.parts ?? {}).length;
+    expect([...GO_OUT, ...COME_BACK].map(dark)).toEqual([1, 2, 3, 2, 1, 0]);
   });
 
   it.each([

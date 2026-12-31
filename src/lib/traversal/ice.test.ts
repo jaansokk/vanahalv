@@ -9,7 +9,7 @@ import { ADULT, ELLI, paced, setBody, type Flat } from "./body";
 import { ICE, edgeAt, edgePoint, iceAt, iceOf, isOn, stepGlide } from "./ice";
 import { NO_INTENT, type Intent } from "./intent";
 import { terrainOf } from "./terrain";
-import { JUMP } from "./step";
+import { JUMP, stepTraverse } from "./step";
 import { keys, last, levelWith, play, simOn, stick, type Sim } from "./testing";
 
 const FLOOR: ShapeDef = { id: "floor", at: [0, -0.5, 0], size: [60, 1, 40] };
@@ -161,6 +161,21 @@ describe.each([["the grown", ADULT.scale], ["the child's", ELLI.scale]])("ice un
     const most = Math.max(...Array.from({ length: 60 }, () => speed(play(w, RUN, 1))));
     expect(most).toBeLessThanOrEqual(paced(SPEED.run) + 0.01);
     expect(speed(w)).toBeCloseTo(paced(SPEED.run), 1);
+  });
+
+  it("has her glide too when the rim sends her up a little as she comes onto it", () => {
+    const run = until(sim([FLOOR, SHEET], -2), RUN, (s) => s.feet.x > -0.3 && speed(s) > paced(SPEED.run) - 0.01);
+    const on = { x: 0.6, y: 0.04, z: 0 };
+    const sense = (y: number) => ({ feet: on, velocity: { ...run.v, y }, grounded: true, view: "side" as const, pace: null, facing: { x: 1, z: 0 } });
+    // As it is in play: on the ground still, and rising by more than half a metre a second for a frame or two.
+    let state = run.s;
+    for (const up of [0.63, 0.55]) {
+      const rising = stepTraverse(run.t, state, RUN, sense(up), run.safe, 1 / 60);
+      expect(rising.drive.pose).toBe("stand");
+      expect(rising.drive.velocity.x).toBeCloseTo(paced(SPEED.run), 2);
+      state = rising.state;
+    }
+    expect(stepTraverse(run.t, state, RUN, sense(0.2), run.safe, 1 / 60).drive.pose).toBe("glide");
   });
 
   it("needs a new run-up after a glide", () => {

@@ -9,8 +9,7 @@ import type { Panel } from "../buildings";
 import { leafBoxes } from "../walkIn/door";
 import { partBoxes, partSolid, type BuildingDoorway, type BuildingPart, type BuildingRoom, type PartBox, type WalkIn } from "../walkIn/building";
 import type { Covering } from "../walkIn/coverings";
-import type { RoofSnow } from "../walkIn/roofSnow";
-import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LevelContext, LightSourceDef, LocationDef, ObjectChange, ObjectDef, ShapeDef, Spot, TextKey, TurnDef } from "./contract";
+import type { Area, Box, BuildingDef, Downhill, DoorwayDef, Id, InteractionDef, LevelContext, LightSourceDef, LocationDef, ObjectChange, ObjectDef, RoofSnowDef, ShapeDef, SnowLies, Spot, TextKey, TurnDef, WorldState } from "./contract";
 
 /** How a level uses one of a building's rooms: the location it becomes. */
 export interface RoomUse {
@@ -30,8 +29,8 @@ export interface BuildingUse {
   yaw?: 0 | 90 | 180 | 270;
   /** Its roof's covering, one of those the building says suit it: its usual one by default. Give every building of a location the same. */
   covering?: Covering;
-  /** Snow on its roofs, `thin` or `thick`, and where it is `thawed`: none by default. */
-  snow?: RoofSnow;
+  /** Snow on its roofs, `thin` or `thick`, where it is `thawed`, and how it lies in an object's `states`: none by default. */
+  snow?: RoofSnowDef;
   /** The location its outer doorways open onto. */
   outside: Id;
   /** The rooms the level uses, by the building's names for them. One left out has no location, sill or light. */
@@ -66,6 +65,12 @@ export const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 interface Frame {
   at: Spot;
   quarter: 0 | 1 | 2 | 3;
+}
+
+/** How `snow` lies as `world` has it: as in its object's state, where that says, and else as it does by itself. */
+export function snowIn(snow: RoofSnowDef, world: WorldState): SnowLies {
+  const state = snow.object === undefined ? undefined : world.objects[snow.object]?.state;
+  return (state === undefined ? undefined : snow.states?.[state]) ?? snow;
 }
 
 /** How many quarter turns about y bring a building with the given `front` to face `yaw`. */

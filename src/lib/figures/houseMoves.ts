@@ -426,15 +426,15 @@ const emptyPalm: Move = {
   seconds: 3.6,
   keys: [
     { ...BEARS, t: 0 },
-    { t: 0.24, l: corner(0.1, -0.74, 0.42), head: [22, 0, 0], gathered: { l: 0, r: 1 } },
-    { t: 0.44, hips: [0, 0.97, 0], l: hand(0.1, 0.9, 0.34, { elbow: [1, -0.5, -0.3], palm: [0, 1, 0], along: [-0.75, 0.05, 1], grip: 0.08 }), r: { ...corner(-0.16, -0.48, 0.66), palm: [-0.7, -0.7, 0] }, gathered: { l: 0, r: 1, spilt: 1 } },
-    { t: 0.52, r: { ...corner(-0.16, -0.42, 0.68), palm: [-0.7, -0.7, 0] } },
-    { t: 0.58, r: { ...corner(-0.16, -0.5, 0.66), palm: [-0.7, -0.7, 0] } },
-    { t: 0.64, r: { ...corner(-0.16, -0.42, 0.68), palm: [-0.7, -0.7, 0] } },
-    { t: 0.72, r: { ...corner(-0.16, -0.48, 0.66), palm: [-0.7, -0.7, 0] } },
-    // Nothing in it: he holds it up and out before him, open, and looks at it.
-    { t: 0.9, l: hand(0.24, 1.16, 0.42, { elbow: [0.8, -1, -0.2], palm: [0, 0.35, 0.94], along: [0.5, 0.8, -0.3], grip: 0.05 }), head: [10, 18, 6] },
-    { t: 1, head: [14, 16, 8] },
+    { t: 0.2, l: corner(0.1, -0.74, 0.42), head: [22, 0, 0], gathered: { l: 0, r: 1 } },
+    { t: 0.37, hips: [0, 0.97, 0], l: hand(0.1, 0.9, 0.34, { elbow: [1, -0.5, -0.3], palm: [0, 1, 0], along: [-0.75, 0.05, 1], grip: 0.08 }), r: { ...corner(-0.16, -0.48, 0.66), palm: [-0.7, -0.7, 0] }, gathered: { l: 0, r: 1, spilt: 1 } },
+    { t: 0.43, r: { ...corner(-0.16, -0.42, 0.68), palm: [-0.7, -0.7, 0] } },
+    { t: 0.48, r: { ...corner(-0.16, -0.5, 0.66), palm: [-0.7, -0.7, 0] } },
+    { t: 0.53, r: { ...corner(-0.16, -0.42, 0.68), palm: [-0.7, -0.7, 0] } },
+    { t: 0.59, r: { ...corner(-0.16, -0.48, 0.66), palm: [-0.7, -0.7, 0] } },
+    // Nothing in it: he holds it out to his side, open and clear of his shirt, so that it is seen from far off, and looks at it.
+    { t: 0.76, l: hand(0.52, 1.22, 0.42, { elbow: [0.4, -1, -0.3], palm: [0, 1, 0.25], along: [1, 0.12, 0.5], grip: 0.05 }), head: [10, 34, 6] },
+    { t: 1, head: [14, 32, 8] },
   ],
 };
 

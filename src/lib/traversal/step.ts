@@ -183,6 +183,8 @@ export interface Sense {
   /** Whether the physics finds ground just under her. */
   grounded: boolean;
   view: View;
+  /** Whether up and down take her across her lane in a side view, as where the camera turns. */
+  across?: boolean;
   pace: Pace | null;
   /** The way she faces, a unit direction on the ground. */
   facing: Flat;
@@ -455,7 +457,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     return { state: { ...base, mode: { kind: "climb", hold, time, swing: s.mode.swing } }, drive: drive({ place: climbPath(hold, time / CLIMB_TIME), gravity: 0, solid: false, face: hold.facing, pose: "climb" }) };
   }
 
-  const ground = groundIntent(intent, view);
+  const ground = groundIntent(intent, view, sense.across);
   // A slope underfoot, unless she is rising away from its surface, as in a jump.
   const beneath = slopeAt(t, feet);
   const slope = beneath && sense.velocity.y - surfaceRise(beneath, sense.velocity) <= 0.5 ? beneath : null;
@@ -535,7 +537,9 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
   const g = stepGait(s.gait, intent, ground, sense.pace, dt);
   const landed = grounded && sense.velocity.y <= 0.5;
   // Off the ground she is no faster than the ice she left let her be, or a hop on it would be a run-up.
-  const ice = grounded && !wading ? iceAt(t.ice, feet) !== null : !grounded && s.ice;
+  // And what she only comes up over, as a puddle's rim, she isn't on until her feet are down on it: as
+  // long as she rises she can't glide, and then the run that brought her would be spent.
+  const ice = landed ? !wading && iceAt(t.ice, feet) !== null : s.ice;
   const speed = g.speed * (wading ? WADE_SHARE : 1) * (ice ? ICE.share : 1);
   const own = leap ? 0 : speed;
   const glides = landed && ice && !sense.busy ? gliding(s, sense, ground, view) : null;
@@ -546,7 +550,7 @@ export function stepTraverse(t: Terrain, s: Traverse, intent: Intent, sense: Sen
     carry.x = (sense.velocity.x - ground.dir.x * own) * ICE.stumbles;
     carry.z = view === "side" ? 0 : (sense.velocity.z - ground.dir.z * own) * ICE.stumbles;
   }
-  const wish = glided ? glideOver(glides, glided.speed, ground, view) : { x: ground.dir.x * own + carry.x, z: view === "side" ? 0 : ground.dir.z * own + carry.z };
+  const wish = glided ? glideOver(glides, glided.speed, ground, view) : { x: ground.dir.x * own + carry.x, z: view === "side" && !sense.across ? 0 : ground.dir.z * own + carry.z };
   // Her hands full, she wades but doesn't swim: in the shallows the deep holds her back like a wall,
   // and she turns to it as she presses on. Pressing on is refused once, not every frame she holds
   // the direction, and the controls are told for as long as the deep is just ahead of her.

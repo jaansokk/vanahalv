@@ -19,7 +19,7 @@ import { LAND, landOf, landShapes, type Land } from "./land";
 import { smoothLine, stretch, track } from "./lines";
 import { landPieces, waterSheets } from "./mesh";
 import { bordersOf, reachedOf, spotsOf } from "./borders";
-import { FITS, formOf, fringeOf, isInSnow, isTree, isUndergrowth, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Plant } from "./planting";
+import { crownsOf, FITS, formOf, fringeOf, isInSnow, isTree, isUndergrowth, PLANTS, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Plant } from "./planting";
 import { aboveOf, airOf, lookOf, opensOnto, platesOf } from "./looks";
 import { winterShapes } from "../../../world/landscape/winterPlants";
 
@@ -712,6 +712,18 @@ describe("what hides Elli", () => {
     const at = { x: 87, y: 0.6, z: -9 };
     const { position } = shotPose(shotAt(road, "meadow", at), at);
     expect(hiddenBy(occluders(road, world, new Map()))(position, at)).toBe(true);
+  });
+
+  it("has a snowy spruce hide her down to her feet, also under its lowest branches, and a bare one not there", () => {
+    const [x, z] = [87, -9];
+    const crown = (of: "spruce" | "spruce-snow") => crownsOf({ ...road, shapes: [...road.shapes!, { id: "one", at: [x, 1.2, z], size: [0.24, 2.4, 0.24], colour: "#4d4034" }], landscape: { ...road.landscape!, standing: [{ shapes: ["one"], of, size: 1 }] } });
+    // Her head and her feet, a step behind its trunk.
+    const hides = (of: "spruce" | "spruce-snow", up: number) => {
+      const at = { x: x - 0.7, y: up, z: z - 0.8 };
+      return hiddenBy(crown(of))(shotPose(shotAt(road, "meadow", { x: at.x, y: 0, z: at.z }), { ...at, y: 0.6 }).position, at);
+    };
+    expect([hides("spruce-snow", 1.1), hides("spruce-snow", 0.1)]).toEqual([true, true]);
+    expect(hides("spruce", 1.1)).toBe(false);
   });
 });
 

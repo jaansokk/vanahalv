@@ -1179,7 +1179,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       traversal.gesture = workFor(how, { x: o.place.x, y: (o.place.y ?? 0) + top, z: o.place.z }, carried && how === "strike" ? toolOf(carried, world.objects[carried.id]!.state) : null, hands);
       const bite = module.interactions?.find((i) => i.id === o.id)?.bite;
       if (bite) traversal.gesture = { ...traversal.gesture, bite };
-      const calls = how === "beckon" ? beckoned(world, worldShown(world, step), standsOf(module, company.current)) : null;
+      const calls = how === "beckon" ? beckoned(world, worldShown(world, step), standsOf(module, company.current), module.interactions?.find((i) => i.id === o.id)?.calls) : null;
       if (calls) traversal.gesture = { ...traversal.gesture, at: { x: calls.x, y: traversal.gesture.at.y, z: calls.z } };
       const hoists = how === "hoist" ? hoistedAt(module, world, traversal.gesture.at) : null;
       if (hoists !== null) traversal.gesture = { ...traversal.gesture, hoists, ...(!goesUp(module, world, hoists, worldShown(world, step), stages?.staged) && { sinks: true }) };
@@ -1655,7 +1655,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <CompanyClock module={module} company={company} rounds={rounds} state={() => stagedState(module, shownNow(), moment.current?.staging ?? null)} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
           <Physics gravity={[0, -9.81, 0]}>
-            <LevelShapes module={module} location={location} />
+            <LevelShapes module={module} location={location} world={objectsWorld} />
             <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />

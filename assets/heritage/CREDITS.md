@@ -1673,6 +1673,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: A few of the same coals, by themselves.
 - Guessed: How they roll: 2.5 m towards +x, a little apart, and they lie where they stop.
 
+### Fire that flies over to another place
+
+`flying-fire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a handful of sparks with a long tail.
+
 ### Shirt front gathered up
 
 `shirt-of-coals`. Pending Kaisa Langer's review.

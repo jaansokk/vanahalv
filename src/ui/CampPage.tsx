@@ -20,8 +20,8 @@ interface CampPageProps {
 
 /**
  * The passage a path promises, as a page of a book Elli reads (./BookPage.tsx): its words come up out of
- * smoke, and a line turns into its reading while the pointer is over it, by a tap, or by Tab. Unlike a
- * book's its lines never turn by themselves, so no reading is seen until the player asks for one.
+ * smoke, and a line turns into its reading while the pointer is over it, by a tap, or by Tab. No reading
+ * is seen until the player asks for one.
  */
 export function CampPage({ view, screen, mode, paused }: CampPageProps) {
   const { width, height } = screen;
@@ -63,7 +63,7 @@ export function CampPage({ view, screen, mode, paused }: CampPageProps) {
         </p>
       )}
       {/* In other words, it starts afresh. */}
-      <Lines key={`${view.original?.lang}:${view.reading?.lang}`} shows={false} leaf={leaf} views={views} plan={plan} words={words} hurried={false} full={full} paused={paused} />
+      <Lines key={`${view.original?.lang}:${view.reading?.lang}`} leaf={leaf} views={views} plan={plan} words={words} hurried={false} full={full} paused={paused} />
     </div>
   );
 }

@@ -417,9 +417,9 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
 /**
  * The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her and
  * casts its shadow: `Occlusion` hides it. Water never blocks: the traversal (./traverse.ts) has her
- * wade and swim in it.
+ * wade and swim in it. Of it all, only the snow on a building's roofs goes by `world`.
  */
-export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
+export function LevelShapes({ module, location, world }: { module: LevelModule; location: Id; world: WorldState }) {
   const shapes = module.shapes ?? [];
   const land = landShapes(module);
   return (
@@ -437,7 +437,7 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
         <LedgeMarks key={s.id} shape={s} />
       ))}
       <LevelIce module={module} />
-      {module.buildings && <LevelBuildings module={module} />}
+      {module.buildings && <LevelBuildings module={module} world={world} />}
     </>
   );
 }
@@ -917,7 +917,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     const went = last.current ? groundDistance(last.current, at) : 0;
     last.current = at;
     const moving = rawDt > 0 && went < PUT && went / rawDt > MOVING;
-    const here = locate(module.locations, at, location.current);
+    const here = locate(module.locations, at, location.current, module.turns);
     if (here !== location.current) onLocation(here);
     // The light the world on show and where she stands call for. While a failure is shown, that is
     // the world before it or its consequence, until Elli is put back under the veil, when the light
