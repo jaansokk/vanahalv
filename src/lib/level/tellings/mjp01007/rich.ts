@@ -65,7 +65,7 @@ const ofTheHouse = (shape: ShapeDef): ShapeDef => ({ ...shape, of: { building: "
 /** The whole front from before it, the door and both windows. From above, the porch hides whoever stands in the doorway. */
 const HIS_FRONT: AwayDef = { location: BEHIND, at: { x: EDGE.east + 1.6, z: -15.2, y: 0.95 }, distance: 1.25 };
 /** Somewhat nearer, with him at the door and the two windows beside him. */
-const HE_AND_HIS_WINDOWS: AwayDef = { location: BEHIND, at: { x: D.x + 3.1, z: -15.2, y: 1.25 }, distance: 0.98 };
+const HE_AND_HIS_WINDOWS: AwayDef = { location: BEHIND, at: { x: D.x + 3.25, z: -15.2, y: 1.18 }, distance: 1.05 };
 const HIS_PORCH: AwayDef = { location: BEHIND, at: { x: D.x + 0.08, z: -15.2, y: 1.73 }, distance: 0.87 };
 const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 /** Where the fire flies out at his door, and where to from there: the window by the porch, the next one, and round the corner to the gable's. */
