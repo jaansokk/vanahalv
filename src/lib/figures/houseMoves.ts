@@ -99,25 +99,10 @@ const sides = (foot: number, ahead: number, grip = 0.5, wide = 0.148): Hold => h
 /** Before him, as high and as far as `carry` has it, so that he goes off with it as he stands. */
 const BEFORE_HIM: Partial<Key> = { hips: [0, 0.985, 0], lean: [0, 0, 0], back: [-5, 0, 0], head: [6, 0, 0], both: sides(1.026, 0.417), left: { at: [0.02, 0, 0] }, right: { at: [0.02, 0, 0] } };
 
-/** How far ahead of him something is that he takes up from the floor, and how far on a table, whose board is so high, in metres. */
-export const TAKES = { floor: 0.62, table: 0.74, foot: 0.6 } as const;
-const STOOPS: Partial<Key> = { hips: [0, 0.46, -0.16], lean: [44, 0, 0], back: [38, 0, 0], head: [-18, 0, 0], left: { at: [0.12, 0, 0.1], out: 16 }, right: { at: [0.13, 0, -0.14], out: 26, down: 14 } };
+/** How far ahead of him something is that he takes up from a table, whose board is so high, in metres. */
+export const TAKES = { table: 0.74, foot: 0.6 } as const;
 const OVER_TABLE: Partial<Key> = { hips: [0, 0.94, 0.01], lean: [36, 0, 0], back: [26, 0, 0], head: [-8, 0, 0], left: { at: [0.06, 0, 0.12], out: 10 }, right: { at: [0.07, 0, -0.14], out: 22, down: 6 } };
 /** His hands are on it from 0.5 of the time, and it comes up with them. */
-const liftLow: Move = {
-  label: "Take something up from the floor",
-  loops: false,
-  seconds: 1.5,
-  keys: [
-    { t: 0 },
-    { t: 0.24, hips: [0, 0.82, -0.12], lean: [28, 0, 0], back: [24, 0, 0], head: [-8, 0, 0], both: sides(0.22, 0.52, 0.15, 0.2), left: { at: [0.1, 0, 0.08], out: 14 }, right: { at: [0.1, 0, -0.1], out: 22 } },
-    { t: 0.46, ...STOOPS, both: sides(0.035, TAKES.floor - 0.02, 0.2, 0.1) },
-    { t: 0.54, both: sides(0.035, TAKES.floor - 0.02, 0.5, 0.1) },
-    { t: 0.8, hips: [0, 0.88, -0.08], lean: [16, 0, 0], back: [12, 0, 0], head: [6, 0, 0], both: sides(0.68, 0.42) },
-    { t: 1, ...BEFORE_HIM },
-  ],
-};
-/** The same from a table. */
 const takeUp: Move = {
   label: "Take something up from a table",
   loops: false,
@@ -131,14 +116,6 @@ const setDown: Move = {
   seconds: 1.2,
   enter: 0.2,
   keys: [{ t: 0, ...BEFORE_HIM }, { t: 0.36, ...OVER_TABLE, both: sides(TAKES.foot + 0.07, TAKES.table - 0.05) }, { t: 0.48, both: sides(TAKES.foot, TAKES.table) }, { t: 0.56, both: sides(TAKES.foot, TAKES.table, 0.15) }, { t: 0.68, both: sides(TAKES.foot + 0.05, TAKES.table - 0.06, 0.15, 0.21) }, { ...STAND, t: 1 }],
-};
-/** With a pile of them: he sets it down, and takes it up again at 0.5 of the time without the lowest. */
-const setOne: Move = {
-  label: "Set down the lowest of a pile",
-  loops: false,
-  seconds: 1,
-  enter: 0.2,
-  keys: [{ t: 0, ...BEFORE_HIM }, { t: 0.46, ...OVER_TABLE, both: sides(TAKES.foot + 0.03, TAKES.table) }, { t: 0.54, both: sides(TAKES.foot + 0.05, TAKES.table) }, { t: 1, ...BEFORE_HIM }],
 };
 /** Holds what he has in his hands a little way out, and draws it back. */
 const offerBowl: Move = {
@@ -484,10 +461,8 @@ export const POOR: Readonly<Record<string, Move>> = {
   "spare-shirt": spareShirt,
   watch,
   "offer-bowl": offerBowl,
-  "lift-low": liftLow,
   "take-up": takeUp,
   "set-down": setDown,
-  "set-one": setOne,
   whisper,
   "show-fold": showFold,
   "tear-bread": tearBread,

@@ -16,7 +16,7 @@ const NEW = at("the-new-house");
 /** Takes a load by `take`, sets it among the coals, and lets come what comes. */
 const TAKES = { "take:bowl": [TABLE, SETS.bowl], "take-the-top-one": [ONE, SETS["top-bowl"]], "take-them-all": [PILE, SETS.nest] } as const;
 const brings = (s: LevelState, take: keyof typeof TAKES): LevelState => comes(level, does(level, does(level, s, take, TAKES[take][0]), TAKES[take][1], COALS), COALS).state;
-const full = (s: LevelState) => ["at-host", "at-second", "at-third", "at-fourth", "at-guest"].filter((id) => s.world.objects[id]!.state === "full").length;
+const full = (s: LevelState) => ["at-host", "at-second", "at-third", "at-fourth", "at-guest"].filter((id) => ["full", "warm"].includes(s.world.objects[id]!.state)).length;
 
 describe("the bowls", () => {
   it.each<[(keyof typeof TAKES)[]]>([
@@ -48,7 +48,23 @@ describe("the bowls", () => {
     expect(offered(level, does(level, away, "take-them-all", PILE), COALS)).toBe(SETS.nest);
   });
 
-  it("stand where she set them until he takes them up", () => {
+  it("go in sparks before a full one comes at its place, one place after the other, and nobody carries them", () => {
+    for (const id of ["his-own", "fills-0-1", "fills-3-1", "fills-0-3", "fills-1-3"]) {
+      const { beats } = level.moments!.find((m) => m.id === id)!;
+      const [set, places] = [beats.map((b) => b.objects ?? {}), ["at-host", "at-second", "at-third", "at-fourth", "at-guest"]];
+      const gone = set.findIndex((o) => ["bowl", "top-bowl", "nest"].some((l) => o[l]?.state === "none"));
+      const comes = set.flatMap((o, i) => places.filter((p) => o[p]?.state === "coming").map((p) => ({ p, i })));
+      expect(gone, id).toBeGreaterThan(0);
+      expect(comes.map(({ i }) => i), id).toEqual([...new Set(comes.map(({ i }) => i))]);
+      expect(comes[0]!.i, id).toBeGreaterThan(gone);
+      expect(comes.length, id).toBe(id.endsWith("-3") ? 3 : 1);
+      for (const { p, i } of comes) expect(set[i + 1]![p]?.state, id).toBe("warm");
+      expect(beats.every((b) => !b.walk && !b.does), id).toBe(true);
+      expect(beats.reduce((t, b) => t + b.seconds, 0), id).toBeLessThan(7);
+    }
+  });
+
+  it("stand where she set them until the sparks take them", () => {
     const set = does(level, does(level, NEW, "take:bowl", TABLE), SETS.bowl, COALS);
     expect(set.world.carrying).toBeNull();
     expect(set.world.objects.bowl!.place).toMatchObject({ location: "poor-room", x: by(COALS_AT.x, 0).x, z: by(0, COALS_AT.z).z });

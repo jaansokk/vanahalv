@@ -85,7 +85,7 @@ const moments: MomentDef[] = [
       { seconds: 0.4, waits: 0.6, walk: { poor: THE_HOST }, face: { rich: THE_HOST } },
       { seconds: 2.7, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       // In at the door he looks, and out along the lane.
-      { seconds: 0.7, face: { rich: IN_AT_THE_DOOR, poor: IN_AT_THE_DOOR }, objects: { "at-guest": { state: "warm" } } },
+      { seconds: 0.7, face: { rich: IN_AT_THE_DOOR, poor: IN_AT_THE_DOOR } },
       { seconds: 2, away: THE_FREE_END },
       { seconds: 2, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent }, face: { rich: { x: FENCE, z: 0 } } },
       { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
@@ -185,7 +185,7 @@ const arrivals: ArrivalDef[] = [
         bent: waitsAt(BY_THE_FIRE.bent, { does: "warm-hands" }),
       },
       // The fire is there to see all the while, and so is his place, with its steam.
-      objects: { "ash-fire": { state: "burning" }, "at-guest": { state: "warm" } },
+      objects: { "ash-fire": { state: "burning" } },
       solve: "confided",
       checkpoint: "on-the-step",
     }),
@@ -230,10 +230,11 @@ export const feastScene: Scene = {
       offered: (ctx) => ctx.solved("enough") && !ctx.solved("guests-in") && ctx.world.carrying === null,
       act: () => ({
         stage: "they-come",
-        objects: { rail: { state: "high" } },
+        // What stands there has had time to cool, but for the place that is still free.
+        objects: { rail: { state: "high" }, "at-host": { state: "full" }, "at-third": { state: "full" } },
         companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
-        solve: "guests-in",
         facts: { where: "yard" },
+        solve: "guests-in",
         checkpoint: "on-the-step",
       }),
     },

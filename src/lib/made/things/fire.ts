@@ -139,7 +139,8 @@ const rollingIn: Swarm = {
   ],
   count: 80,
   shownIn: ["rolling-in"],
-  moving: { "rolling-in": ROLLS },
+  // It is first seen in this one, so that it has no end for them to be at already.
+  moving: { "rolling-in": Infinity },
   comes: (_, state, u) => (state === "rolling-in" || state === "glowing" ? 1 : u),
   at: (i, state, seconds) => {
     // Of its own kind: the even ones burn.

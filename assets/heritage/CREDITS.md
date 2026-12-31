@@ -1284,6 +1284,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: a few thin wisps that rise slowly.
 
+### Sparks that fly together
+
+`flying-sparks`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a small cloud of sparks with a tail.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.

@@ -25,7 +25,7 @@ export const BY_THE_FIRE = {
 } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
-  { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", ...beforeIt(IN_BED) }, stays: { sit: seatAt(IN_BED), does: "sleep-cold" }, bears: [inHisShirt("shirt"), { object: "bowl", held: { held: "carry", brought: "carry" } }, { object: "top-bowl", held: { brought: "carry" } }, { object: "nest", held: { "brought-three": "carry", "brought-two": "carry", "brought-one": "carry" } }] },
+  { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", ...beforeIt(IN_BED) }, stays: { sit: seatAt(IN_BED), does: "sleep-cold" }, bears: [inHisShirt("shirt"), { object: "bowl", held: { held: "carry" } }] },
   { ...cast("rich"), bears: [inHisShirt("his-shirt"), { object: "at-guest", held: { brought: "carry" } }] },
   cast("kinsman"),
   cast("kinswoman"),

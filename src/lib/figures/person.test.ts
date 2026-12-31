@@ -755,7 +755,7 @@ describe("a shirt that coals are carried in", () => {
 describe("what the two brothers do one after another", () => {
   const brother = (id: string) => standing(PEOPLE.find((p) => p.id === id)!);
   const ORDERS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-    "man-poor": [["sleep-cold", "turn-over", "sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "watch", "lift-low", "set-one", "set-down", "take-up", "offer-bowl", "set-down", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
+    "man-poor": [["sleep-cold", "turn-over", "sleep-cold", "wake-up", "turn-bowl", "stand", "warm-hands"], ["ask-fire", "stand", "raise-rail", "hold-rail", "lower-rail", "stand"], ["one-finger", "spare-shirt", "gather-shirt", "bear-shirt", "arms-length", "coals-roll", "tip-out", "warm-hands", "draw-back", "palm-down", "watch", "set-down", "take-up", "offer-bowl", "set-down", "sit", "spoon"], ["whisper", "show-fold", "stand", "tear-bread", "bring-bread", "give-bread", "stand"]],
     "man-rich": [["open-latch", "hide-bread", "pull-shut"], ["stand", "raise-rail", "hold-rail", "lower-rail", "stamp", "try-fold", "bear-shirt", "empty-palm", "ask-fire", "gather-shirt", "elbow-latch", "tip-out", "stand"], ["sit", "bowl-up", "bowl-down", "take-bread", "spoon"]],
   };
 

@@ -1,12 +1,12 @@
 // Bowls for a table where all are to eat: an old one with a chip out of its rim, clean ones that stand
-// nested on a shelf, the porridge that comes up in them, and its steam. They are a little larger than
-// life, since they are seen from far off.
+// nested on a shelf, the porridge in them and its steam, and the sparks that they go in and come out of.
+// They are a little larger than life, since they are seen from far off.
 
 import type { BufferAttribute, BufferGeometry } from "three";
 import { hash3 } from "../../random";
-import type { MadeState, MadeThing, PartPose, Swarm } from "../contract";
+import type { MadeState, MadeThing, PartPose, PiecePose, Swarm } from "../contract";
 import { toned } from "../growing";
-import { ball, bent, merged, own, put, sheet, turned, type Drawn, type V2, type V3 } from "../kit";
+import { ball, bent, hewn, merged, own, put, sheet, turned, type Drawn, type V2, type V3 } from "../kit";
 import { across } from "./furniture";
 import { filling, flowing, inMuseum } from "./vessels";
 
@@ -71,9 +71,19 @@ const SUNK: PartPose = { hidden: true, at: [0, -0.052, 0], scale: [0.62, 1, 0.62
 /** Scraped out but for what sticks to the bottom. */
 const SCRAPED: PartPose = { at: [0, -0.059, 0], scale: [0.6, 0.9, 0.6] };
 
+/** Hardly there, in the middle of the sparks: it goes to this and comes from it. */
+const IN_SPARKS: PartPose = { hidden: true, at: [0, 0.055, 0], scale: [0.06, 0.06, 0.06] };
+/** How long the sparks rise round it before it goes in them, how fast it goes, and until they have gathered over it, in seconds. */
+export const GOES = { stands: 0.45, takes: 0.3, seconds: 1.1 } as const;
+/** `parts` as they go in the sparks, and with nothing there yet but these. */
+const sparked = (...parts: string[]): Readonly<Record<string, MadeState>> => ({
+  going: { label: "Going in sparks", seconds: GOES.takes, waits: Object.fromEntries(parts.map((p) => [p, GOES.stands])), parts: { ...Object.fromEntries(parts.map((p) => [p, IN_SPARKS])), porridge: SUNK, spoon: HIDDEN } },
+  coming: { label: "Sparks where it will be", seconds: 0, parts: { ...Object.fromEntries(parts.map((p) => [p, IN_SPARKS])), porridge: IN_SPARKS, spoon: IN_SPARKS } },
+});
+
 const STATES: Readonly<Record<string, MadeState>> = {
   empty: { label: "Empty", parts: { porridge: SUNK, spoon: HIDDEN } },
-  steaming: { label: "Filling, among the coals", seconds: 1.6, parts: { spoon: HIDDEN } },
+  ...sparked("bowl"),
   full: { label: "Full, a spoon in it", seconds: 0.3 },
   warm: { label: "Full, its steam rising", seconds: 0.3 },
   /** The spoon is in the hand of whoever eats. */
@@ -89,33 +99,92 @@ const OVER: MadeState = { label: "Turned over", seconds: 0.5, parts: { bowl: { t
 /** How many wisps of steam there are, how long each lasts, in seconds, and how far it goes up. */
 const STEAM = { count: 7, lasts: 3.6, up: 0.34 } as const;
 
-/** Thin steam that rises slowly over a place `y` metres up, in `states`: each wisp swells, thins and is gone. */
+const wisps = (): Drawn => ({
+  surface: "steam",
+  geometry: merged([0, 1].map((k) => sheet(3, 7, (u, v) => {
+    const w = 0.032 * Math.sin(Math.PI * Math.min(1, v * 0.96 + 0.02)) ** 0.7;
+    const s = (u - 0.5) * 2 * w;
+    const sway = 0.02 * Math.sin(v * 5 + k * 2);
+    return k === 0 ? [s + sway, (v - 0.5) * 0.2, 0.01 * Math.sin(v * 7)] : [0.01 * Math.sin(v * 6), (v - 0.5) * 0.17, s + sway];
+  }))),
+});
+/** Wisp `i` of the steam over a place `y` metres up: it rises slowly, swells, thins and is gone. */
+const wisp = (i: number, y: number, seconds: number, rises: boolean): PiecePose => {
+  const round = seconds / STEAM.lasts + i / STEAM.count;
+  const [n, t] = [Math.floor(round), round % 1];
+  const c = (k: number) => hash3(i + 0.4, n, k + 0.2);
+  const a = c(1) * TURN;
+  const far = 0.075 * Math.sqrt(c(2));
+  // None as it begins and as it ends, and wider as it thins.
+  const there = rises ? Math.sin(Math.PI * t) ** 0.8 * Math.min(1, seconds * 1.5) : 0;
+  const turn = a + t * 1.4;
+  return { at: [Math.cos(a) * far + 0.03 * Math.sin(t * 4 + i), y + 0.06 + STEAM.up * t, Math.sin(a) * far], turn: [0, Math.sin(turn / 2), 0, Math.cos(turn / 2)], size: [there * (0.6 + 0.9 * t), 0.55 + 0.75 * t, there * (0.6 + 0.9 * t)] };
+};
 const steam = (y: number, states: readonly string[]): Swarm => ({
-  kinds: () => [{
-    surface: "steam",
-    geometry: merged([0, 1].map((k) => sheet(3, 7, (u, v) => {
-      const w = 0.032 * Math.sin(Math.PI * Math.min(1, v * 0.96 + 0.02)) ** 0.7;
-      const s = (u - 0.5) * 2 * w;
-      const sway = 0.02 * Math.sin(v * 5 + k * 2);
-      return k === 0 ? [s + sway, (v - 0.5) * 0.2, 0.01 * Math.sin(v * 7)] : [0.01 * Math.sin(v * 6), (v - 0.5) * 0.17, s + sway];
-    }))),
-  }],
+  kinds: () => [wisps()],
   count: STEAM.count,
   shownIn: states,
   moving: Object.fromEntries(states.map((s) => [s, Infinity])),
   comes: () => 1,
-  at: (i, state, seconds) => {
-    const round = seconds / STEAM.lasts + i / STEAM.count;
-    const [n, t] = [Math.floor(round), round % 1];
-    const c = (k: number) => hash3(i + 0.4, n, k + 0.2);
-    const a = c(1) * TURN;
-    const far = 0.075 * Math.sqrt(c(2));
-    // None as it begins and as it ends, and wider as it thins.
-    const there = states.includes(state) ? Math.sin(Math.PI * t) ** 0.8 * Math.min(1, seconds * 1.5) : 0;
-    const turn = a + t * 1.4;
-    return { at: [Math.cos(a) * far + 0.03 * Math.sin(t * 4 + i), y + 0.06 + STEAM.up * t, Math.sin(a) * far], turn: [0, Math.sin(turn / 2), 0, Math.cos(turn / 2)], size: [there * (0.6 + 0.9 * t), 0.55 + 0.75 * t, there * (0.6 + 0.9 * t)] };
-  },
+  at: (i, state, seconds) => wisp(i, y, seconds, states.includes(state)),
 });
+
+/** How many sparks there are, and how high over a thing's foot they gather when it is gone, or come from. */
+const SPARKS = { count: 40, over: 0.36 } as const;
+export const SPARKS_OVER = SPARKS.over;
+const spark = (): Drawn => ({ surface: "flame", geometry: hewn(0.034, 0.034, 0.034, 0.011, 0.002) });
+const GONE = 0.001;
+/** Spark `i` in the cloud that they are together, about its middle. */
+const inCloud = (i: number, seconds: number): V3 => {
+  const c = (k: number) => hash3(i + 0.7, k, 9.1);
+  const [a, r, up] = [c(1) * TURN + seconds * (3 + 3 * c(2)), 0.03 + 0.09 * c(3), 0.075 * Math.sin(c(4) * TURN + seconds * 4)];
+  return [Math.cos(a) * r, up, Math.sin(a) * r];
+};
+const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const tumbling = (i: number, seconds: number): PiecePose["turn"] => {
+  const [half, about] = [i * 0.85 + seconds * 2.5, i * 2.3];
+  return [Math.cos(about) * Math.sin(half), 0, Math.sin(about) * Math.sin(half), Math.cos(half)];
+};
+
+/** Spark `i` about a thing on its foot: up and round it as it goes, down round where it comes, and off to all sides once it is there. */
+const sparkAt = (i: number, state: string, seconds: number): PiecePose => {
+  const c = (k: number) => hash3(i + 0.7, k, 3.3);
+  const turn = tumbling(i, seconds);
+  if (state === "going") {
+    const begins = 0.5 * c(1);
+    const t = Math.min(1, Math.max(0, (seconds - begins) / (GOES.seconds - begins)));
+    const a = c(2) * TURN + 5 * t;
+    const r = (0.2 + 0.12 * c(3)) * (1 - 0.3 * t);
+    const round: V3 = [Math.cos(a) * r, 0.02 + SPARKS.over * t, Math.sin(a) * r];
+    const [x, y, z] = inCloud(i, seconds);
+    return { at: mix(round, [x, y + SPARKS.over, z], t ** 3), turn, size: seconds < begins ? GONE : (0.6 + 0.6 * c(4)) * Math.min(1, t * 6) };
+  }
+  // Round its rim, once they have come down.
+  const [a, r] = [c(2) * TURN, 0.15 + 0.05 * c(3)];
+  if (state === "coming") {
+    const t = Math.min(1, seconds / 0.35);
+    const [x, y, z] = inCloud(i, seconds);
+    const at = a - 3 * (1 - t);
+    return { at: mix([x, y + SPARKS.over, z], [Math.cos(at) * r, 0.03 + 0.1 * c(5), Math.sin(at) * r], t * t * (3 - 2 * t)), turn, size: (0.6 + 0.6 * c(4)) * Math.min(1, 0.2 + t * 3) };
+  }
+  const lasts = 0.6 + 0.6 * c(6);
+  if (state !== "warm" || seconds >= lasts) return { at: [0, 0.1, 0], turn, size: GONE };
+  const out = 1 - Math.exp(-3.4 * seconds);
+  const far = r + (0.08 + 0.2 * c(7)) * out;
+  return { at: [Math.cos(a + 0.7 * out) * far, Math.max(0.01, 0.03 + 0.1 * c(5) + (0.18 + 0.4 * c(8)) * out - 0.5 * seconds * seconds), Math.sin(a + 0.7 * out) * far], turn, size: (0.6 + 0.6 * c(4)) * (1 - (seconds / lasts) ** 2) };
+};
+/** The steam of a full bowl, and the sparks. */
+const hotAndSparks: Swarm = {
+  kinds: () => [spark(), wisps()],
+  count: 2 * SPARKS.count,
+  shownIn: ["going", "coming", "warm"],
+  moving: { going: GOES.seconds, coming: Infinity, warm: Infinity },
+  comes: () => 1,
+  at: (i, state, seconds) => {
+    if (i % 2 === 0) return sparkAt(i >> 1, state, seconds);
+    return i >> 1 < STEAM.count ? wisp(i >> 1, FILLED.y, seconds, state === "warm") : { at: [0, FILLED.y, 0], turn: [0, 0, 0, 1], size: GONE };
+  },
+};
 
 const REFERENCES = [
   inMuseum("puukauss, ERM 5878", 552349, "undated, collected in 1912", "The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark"),
@@ -135,7 +204,7 @@ const chippedBowl: MadeThing = {
   carry: true,
   draw: () => [{ surface: "woodVessel", part: "bowl", geometry: bowl({ chip: true, tone: 0.86, dark: 0.6 }) }, ...porridge()],
   states: { ...STATES, over: OVER },
-  swarm: steam(FILLED.y, ["steaming", "warm"]),
+  swarm: hotAndSparks,
   body: [BODY],
   references: REFERENCES,
   changed: "Larger, 30 cm across, and with a piece as long as a finger broken out of its rim.",
@@ -148,9 +217,9 @@ const cleanBowl: MadeThing = {
   category: "prop",
   settings: ["house", "yard"],
   carry: true,
-  draw: () => [{ surface: "woodScrubbed", geometry: bowl({ tone: 1.2, dark: 0.84 }) }, ...porridge()],
+  draw: () => [{ surface: "woodScrubbed", part: "bowl", geometry: bowl({ tone: 1.2, dark: 0.84 }) }, ...porridge()],
   states: STATES,
-  swarm: steam(FILLED.y, ["steaming", "warm"]),
+  swarm: hotAndSparks,
   body: [BODY],
   references: REFERENCES,
   changed: "Larger, 30 cm across, and paler, as if new.",
@@ -161,12 +230,10 @@ const cleanBowl: MadeThing = {
 const NEST = 0.034;
 /** Where the uppermost of `n` nested bowls stands, for whoever takes it off: how high its foot is over the pile's. */
 export const topOf = (n: number): number => (n - 1) * NEST;
-/** So many of them, straight in one another, and porridge in the uppermost if it is `hot`. */
-const straight = (n: number, hot = false): Readonly<Record<string, PartPose>> => ({
-  ...Object.fromEntries([2, 3, 4].flatMap((k) => (k > n ? [[`bowl-${k}`, HIDDEN]] : []))),
-  porridge: hot ? { at: [0, topOf(n), 0] } : { ...SUNK, at: [0, topOf(n) - 0.052, 0] },
-});
+/** So many of them, straight in one another. */
+const straight = (n: number): Readonly<Record<string, PartPose>> => Object.fromEntries([2, 3, 4].flatMap((k) => (k > n ? [[`bowl-${k}`, HIDDEN]] : [])));
 const COUNTS = [["four", 4], ["three", 3], ["two", 2], ["one", 1]] as const;
+const { going } = sparked("bowl-1", "bowl-2", "bowl-3");
 
 const bowlStack: MadeThing = {
   id: "bowl-stack",
@@ -174,21 +241,46 @@ const bowlStack: MadeThing = {
   category: "prop",
   settings: ["house"],
   carry: true,
-  draw: () => [...[1, 2, 3, 4].map((k) => ({ surface: "woodScrubbed" as const, part: `bowl-${k}`, geometry: put(bowl({ tone: 1.14 + 0.1 * (k % 2), dark: 0.84 }), [0, (k - 1) * NEST, 0], [0, k * 1.3, 0]) })), porridge()[0]!],
+  draw: () => [1, 2, 3, 4].map((k) => ({ surface: "woodScrubbed" as const, part: `bowl-${k}`, geometry: put(bowl({ tone: 1.14 + 0.1 * (k % 2), dark: 0.84 }), [0, (k - 1) * NEST, 0], [0, k * 1.3, 0]) })),
   states: {
     // The top one lies askew, for a hand to take, and the others lean a little with it.
-    four: { label: "Four, the top one askew", parts: { ...straight(4), "bowl-4": { turn: [0.05, 0, -0.2], about: [0, 3 * NEST, 0], at: [0.012, 0.016, 0.004] }, "bowl-3": { turn: [0, 0, 0.03], about: [0, 2 * NEST, 0] } } },
+    four: { label: "Four, the top one askew", parts: { "bowl-4": { turn: [0.05, 0, -0.2], about: [0, 3 * NEST, 0], at: [0.012, 0.016, 0.004] }, "bowl-3": { turn: [0, 0, 0.03], about: [0, 2 * NEST, 0] } } },
     three: { label: "Three, settled", seconds: 0.35, parts: straight(3) },
     two: { label: "Two", seconds: 0.35, parts: straight(2) },
     one: { label: "One", seconds: 0.35, parts: straight(1) },
-    "hot-three": { label: "Three, filling among the coals", seconds: 1.6, parts: straight(3, true) },
-    ...Object.fromEntries(COUNTS.slice(1).map(([name, n]) => [`brought-${name}`, { label: `${name[0]!.toUpperCase()}${name.slice(1)}, in somebody's hands`, seconds: 0.2, parts: straight(n, true) }])),
+    going: { ...going!, label: "Three, going in sparks", parts: { "bowl-1": IN_SPARKS, "bowl-2": IN_SPARKS, "bowl-3": IN_SPARKS, "bowl-4": HIDDEN } },
   },
-  swarm: steam(FILLED.y + topOf(3), ["hot-three"]),
-  body: COUNTS.map(([name, n]) => ({ at: [0, (BOWL.high + topOf(n)) / 2, 0] as V3, size: [0.296, BOWL.high + topOf(n), 0.29] as V3, in: [name, ...(n < 4 ? [`brought-${name}`] : []), ...(n === 3 ? ["hot-three"] : [])] })),
+  swarm: { kinds: () => [spark()], count: SPARKS.count, shownIn: ["going"], moving: { going: GOES.seconds }, comes: () => 1, at: sparkAt },
+  body: COUNTS.map(([state, n]) => ({ at: [0, (BOWL.high + topOf(n)) / 2, 0] as V3, size: [0.296, BOWL.high + topOf(n), 0.29] as V3, in: n === 3 ? [state, "going"] : [state] })),
   references: REFERENCES,
   changed: "Four alike, one inside the next.",
   guessed: "How they stand.",
+};
+
+/** They keep together as they fly, those behind smaller, with their tail towards -x: whoever sends them turns them. */
+const flyingSparks: MadeThing = {
+  id: "flying-sparks",
+  name: "Sparks that fly together",
+  category: "prop",
+  settings: ["house", "yard"],
+  draw: () => [],
+  states: { flying: { label: "Flying", seconds: 0 } },
+  swarm: {
+    kinds: () => [spark()],
+    count: SPARKS.count,
+    shownIn: ["flying"],
+    moving: { flying: Infinity },
+    comes: () => 1,
+    at: (i, _state, seconds) => {
+      const back = (i / SPARKS.count) ** 2 * Math.min(1, 0.2 + seconds * 2);
+      const [x, y, z] = inCloud(i, seconds);
+      return { at: [x * (1 - 0.5 * back) - 0.5 * back, y * (1 + back) - 0.06 * back, z * (1 - 0.3 * back)], turn: tumbling(i, seconds), size: (0.6 + 0.6 * hash3(i + 0.7, 4, 3.3)) * (1 - 0.6 * back) };
+    },
+  },
+  body: [{ at: [0, 0, 0], size: [0.2, 0.15, 0.2] }],
+  references: [],
+  changed: "",
+  guessed: "All of it: a small cloud of sparks with a tail.",
 };
 
 const porridgeSteam: MadeThing = {
@@ -205,4 +297,4 @@ const porridgeSteam: MadeThing = {
   guessed: "All of it: a few thin wisps that rise slowly.",
 };
 
-export default [chippedBowl, cleanBowl, bowlStack, porridgeSteam];
+export default [chippedBowl, cleanBowl, bowlStack, porridgeSteam, flyingSparks];
