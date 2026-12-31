@@ -182,6 +182,8 @@ const NEW_ROWS = OLD_BOARDS;
 const LONG = IN.right + 0.03 - SPLIT;
 /** How far the new boards may go back over the old ones. */
 const OVER = 1.9;
+/** From where on the old floor row `row`'s new one lies. */
+const backTo = (row: number) => SPLIT - OVER * hash3(row, 3, 3);
 const PLANKS = 10;
 /** How high each board of the partition stands, from the back wall on. Most are broken off, so that they don't hide the room. */
 const PLANK_TOP = [1.95, 1.5, 0.98, 0.82, 0.9, 0.72, 0.86, 0.95, 0.78, 0.88] as const;
@@ -202,8 +204,10 @@ function pieceAt(i: number, mended: boolean): PiecePose {
   if (kind === "boardA" || kind === "boardB") {
     const row = n * 2 + (kind === "boardA" ? 0 : 1);
     // Each runs out from where the partition stood, and back over the old floor, one further than the next, so that no line is left there. The last ones fill the holes in the old floor.
-    const [z, from, to] = row < NEW_ROWS ? [rowAt(row), mended ? SPLIT - OVER * hash3(row, 3, 3) : SPLIT, IN.right + 0.03] : row - NEW_ROWS < HOLES.length ? [rowAt(HOLES[row - NEW_ROWS]!.row), HOLES[row - NEW_ROWS]!.from, HOLES[row - NEW_ROWS]!.to] : [0, 0, 0];
-    if (from === to) return NONE;
+    const hole = HOLES[row - NEW_ROWS];
+    // None goes in under the one that runs out over its hole: two boards at one height flicker.
+    const [z, from, to] = row < NEW_ROWS ? [rowAt(row), mended ? backTo(row) : SPLIT, IN.right + 0.03] : hole ? [rowAt(hole.row), hole.from, Math.min(hole.to, backTo(hole.row) - 0.004)] : [0, 0, 0];
+    if (from >= to) return NONE;
     const share = mended ? (to - from) / LONG : 0.002;
     return { at: [from + (LONG * share) / 2, FLOOR - 0.016, z], turn: [0, 0, 0, 1], size: [share, mended ? 1 : 0.5, 1] };
   }

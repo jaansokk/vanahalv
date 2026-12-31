@@ -152,6 +152,22 @@ describe("the two houses", () => {
     expect(new Set(all).size).toBeGreaterThan(20);
   });
 
+  it.each(["old", "new"])("lay no two loose boards of the floor over each other, whose faces would flicker: %s", (state) => {
+    const { swarm } = findThing("poor-room")!;
+    const kinds = swarm!.kinds();
+    const boards = Array.from({ length: swarm!.count }, (_, i) => i).filter((i) => i % kinds.length < 2).map((i) => {
+      const { at, size = 1 } = swarm!.at(i, state, MENDS);
+      const { geometry } = kinds[i % kinds.length]!;
+      geometry.computeBoundingBox();
+      const scale = typeof size === "number" ? [size, size, size] : size;
+      const [min, max] = [geometry.boundingBox!.min, geometry.boundingBox!.max];
+      return { x: [at[0] + min.x * scale[0]!, at[0] + max.x * scale[0]!], z: [at[2] + min.z * scale[2]!, at[2] + max.z * scale[2]!] } as const;
+    }).filter(({ x }) => x[1] - x[0] > 0.05);
+    const across = (a: readonly [number, number], b: readonly [number, number]) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.001;
+    const both = boards.flatMap((a, i) => boards.slice(i + 1).filter((b) => across(a.x as [number, number], b.x as [number, number]) && across(a.z as [number, number], b.z as [number, number])));
+    expect(both).toEqual([]);
+  });
+
   it("put out every light of the rich house with its windows, and stay within four sources to a room", () => {
     expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => o.glowsWith === RICH_IDS.fire)).toBe(true);
     // One of the four is left for the coals. The two at the door shine outside, and cost the room none.
