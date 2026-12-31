@@ -8,7 +8,7 @@
 import { placeBuilding, placeMade, without, type BeatDef, type Id, type LightSourceDef, type LocationDef, type Placing, type ShapeDef, type Spot } from "@vanahalv/level";
 import { BUILDINGS, wallTop } from "../../../buildings";
 import { LIT, PANES } from "../../../made/things/richHouse";
-import { BED, BENCH, OPENING, ROOM, SILL, TABLE, TABLE_LONG } from "../../../made/things/poorHouse";
+import { BED, BENCH, OPENING, ROOM, SILL, TABLE, TABLE_LONG, YARD_WINDOWS } from "../../../made/things/poorHouse";
 
 const house = BUILDINGS.heritage_farmhouse;
 const TOP = wallTop(house.walls[0]!, house.log);
@@ -59,8 +59,11 @@ export const LIES = { x: -1.5, z: POOR.bed.z, y: BED.high + 0.01, yaw: 90 } as c
 /** The ids of what the room is made of, for a level's outcomes and beats. */
 export const POOR_IDS = { room: "room", shutter: "shutter", hearth: "hearth", bed: "bed", table: "table", bench: "bench", guest: "guest-stool", host: "host-stool", shelf: "shelf" } as const;
 
+/** The poor house's windows from the yard. */
+const HOME_WINDOWS = "home-windows";
+
 /** Everything in the poor house, for a house put at `at`, unturned. `names` are the keys of the names the player reads. */
-export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; at: Spot; room: Id; outside: Id; door: Id; names: Record<keyof typeof POOR_IDS, string> }) {
+export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; at: Spot; room: Id; outside: Id; door: Id; names: Record<keyof typeof POOR_IDS | "light", string> }) {
   const placed = placeBuilding("heritage_farmhouse", { id, at, outside, snow: { lies: "thin", thawed: [{ x: POOR.hearth.x, z: -0.9, radius: 1.3 }] }, rooms: { room: { id: room, name: names.room, view: "iso", distance: 0.8 } }, doors: { entrance: { id: door, name: door } } });
   const base = at.y ?? 0;
   const spot = (p: { x: number; z: number }, over = 0): Spot => ({ x: at.x + p.x, z: at.z + p.z, y: base + ROOM.floor + over });
@@ -83,6 +86,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       { id: "hearth-light", at: { ...spot({ x: POOR.hearth.x, z: POOR.hearth.z + 0.35 }), y: base + floor + 0.75 }, object: POOR_IDS.hearth, states: { cold: 0, stick: 0, caught: 0.35, lit: 1 }, colour: "#ff9a4a", strength: 9, reach: 7, rises: 3 },
       // The long room is warm to its far end.
       { id: "table-light", at: { ...spot({ x: 1, z: -0.2 }), y: base + floor + 2 }, object: POOR_IDS.room, states: { old: 0, new: 1 }, colour: "#ffb066", strength: 11, reach: 9, rises: 5 },
+      { id: "home-light", at: { x: at.x + (YARD_WINDOWS[0]!.x + YARD_WINDOWS[1]!.x) / 2, z: at.z + YARD_WINDOWS[0]!.z + 1.3, y: base + 1.3 }, object: HOME_WINDOWS, states: { dark: 0, lit: 1 }, colour: "#ff9d4d", strength: 3.5, reach: 5 },
     ] as LightSourceDef[],
     shapes: [
       ...without(placed.shapes, ...LEFT_OUT),
@@ -102,6 +106,9 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
       put("plain-stool", "guest", POOR.guest.in, { state: "there" }),
       put("plain-stool", "host", POOR.host, { state: "below" }),
       put("low-shelf", "shelf", POOR.shelf, { state: "below" }),
+      // From the yard, once the house is new, the fire shows in its windows too.
+      { ...placeMade("farmhouse-panes", { id: HOME_WINDOWS, name: names.light, location: outside, at: { x: at.x, z: at.z, y: base }, solidIn: [] }).object, hiddenFrom: [room] },
+      ...YARD_WINDOWS.map((w, i) => ({ ...placeMade("window-light", { id: `home-light-${i + 1}`, name: names.light, location: outside, at: { x: at.x + w.x, z: at.z + w.z, y: base + 0.03 }, glowsWith: "home-light", solidIn: [] }).object, hiddenFrom: [room] })),
     ],
   };
 }
@@ -109,7 +116,7 @@ export function poorRoomPlan({ id, at, room, outside, door, names }: { id: Id; a
 const inState = (state: Record<string, string>): NonNullable<BeatDef["objects"]> => Object.fromEntries(Object.entries(state).map(([k, s]) => [k, { state: s }]));
 const LONG_ROOM = { [POOR_IDS.table]: "long", [POOR_IDS.bench]: "there", [POOR_IDS.host]: "there", [POOR_IDS.shelf]: "there" };
 /** What the mending leaves, for the outcome that stages it. */
-export const MENDED = inState({ [POOR_IDS.room]: "new", ...LONG_ROOM });
+export const MENDED = inState({ [POOR_IDS.room]: "new", ...LONG_ROOM, [HOME_WINDOWS]: "lit" });
 /** The mending, as the beats of a staged moment. The room mends, and once the partition has gone the table runs out over the last of the new boards. */
 export const MENDING: readonly BeatDef[] = [
   { seconds: 4.6, objects: inState({ [POOR_IDS.room]: "new", [POOR_IDS.table]: "short", [POOR_IDS.bench]: "below", [POOR_IDS.host]: "below", [POOR_IDS.shelf]: "below" }) },

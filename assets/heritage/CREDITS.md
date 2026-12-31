@@ -2090,6 +2090,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Longer, for three who sit side by side with room between them.
 - Guessed: The measures.
 
+### Light in the two windows of the farmhouse
+
+`farmhouse-panes`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: They fit the sashes of the catalogue's farmhouse.
+- Guessed: How bright they are.
+
 ### Plank door with a wooden latch
 
 `latch-door`. Pending Kaisa Langer's review.

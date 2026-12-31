@@ -5,7 +5,9 @@ import { findThing } from "../../../made/catalogue";
 import { MENDS, ROOM, TABLE } from "../../../made/things/poorHouse";
 import { BOWLS, doorStands, MENDED, MENDING, ON_TABLE, POOR, POOR_IDS, poorRoomPlan, RICH_IDS, richHousePlan, SEATS, windowsAre } from "./houses";
 
-const names = Object.fromEntries(Object.keys(POOR_IDS).map((k) => [k, "thing"])) as Record<keyof typeof POOR_IDS, string>;
+const names = Object.fromEntries([...Object.keys(POOR_IDS), "light"].map((k) => [k, "thing"])) as Record<keyof typeof POOR_IDS | "light", string>;
+/** What shines before this is out in the yard. */
+const POOR_FRONT = ROOM.front;
 const poor = poorRoomPlan({ id: "poor", at: { x: 0, z: 0 }, room: "poor-room", outside: "yard", door: "poor-door", names });
 const rich = richHousePlan({ id: "rich", at: { x: -34, z: -10 }, outside: "lane", hall: "rich-hall", names: { door: "thing", light: "thing", hall: "thing" } });
 
@@ -152,7 +154,7 @@ describe("the two houses", () => {
   it("put out every light of the rich house with its windows, and stay within four sources to a room", () => {
     expect(rich.objects.filter((o) => o.asset?.includes("light")).every((o) => o.glowsWith === RICH_IDS.fire)).toBe(true);
     // One of the four is left for the coals.
-    expect(poor.sources).toHaveLength(3);
+    expect(poor.sources.filter((l) => l.at!.z < POOR_FRONT)).toHaveLength(3);
     expect(rich.sources.length).toBeLessThanOrEqual(4);
   });
 });

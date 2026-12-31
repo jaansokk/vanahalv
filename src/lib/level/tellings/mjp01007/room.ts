@@ -44,7 +44,7 @@ const f = (ctx: LevelContext) => ctx.world.facts;
 
 // ---- The house.
 
-const placed = poorRoomPlan({ id: "poor-house", at: POOR, room: ROOM, outside: "poor-yard", door: "poor-door", names: { room: ROOM, shutter: "shutter", hearth: "hearth", bed: "bed", table: "table", bench: "bench", guest: "stool", host: "stool", shelf: "shelf" } });
+const placed = poorRoomPlan({ id: "poor-house", at: POOR, room: ROOM, outside: "poor-yard", door: "poor-door", names: { room: ROOM, light: "windows", shutter: "shutter", hearth: "hearth", bed: "bed", table: "table", bench: "bench", guest: "stool", host: "stool", shelf: "shelf" } });
 
 const small = (made: string, id: string, at: { x: number; z: number; y?: number }, state: string, hiddenIn: readonly string[], more: { carry?: true; yaw?: number } = {}): ObjectDef => {
   const { object } = placeMade(made, { id, name: id, location: ROOM, at, state, hiddenIn, ...(more.yaw ? { yaw: more.yaw } : {}) });
@@ -93,10 +93,10 @@ const ENOUGH: BeatDef[] = [
   { seconds: 1.6, waits: 2, walk: { poor: BY_THE_COALS }, objects: { "host-bread": { state: "half", at: HALVES["host-bread"] }, "guest-bread": { state: "half", at: HALVES["guest-bread"] } } },
   { seconds: 4.2, quote: "now-enough", does: { poor: "palm-down" }, face: { poor: COALS_AT }, elli: { face: COALS_AT } },
 ];
-/** What comes of a load set among the coals: `many` places laid after the first `from`. */
+/** What comes of a load set among the coals: `many` places laid after the first `from`. She is free again before he is back. */
 const fills = (from: number, many: number): MomentDef => ({
   id: `fills-${from}-${many}`,
-  beats: [HOT, { seconds: 2.4, waits: 2, walk: { poor: by(TABLE.left + 1.4, TABLE.z + 0.7, FLOOR) }, objects: seen(NEXT.slice(from, from + many)) }, { seconds: 1.4, walk: { poor: BY_THE_COALS } }],
+  beats: [HOT, { seconds: 2.4, waits: 2, walk: { poor: by(TABLE.left + 1.4, TABLE.z + 0.7, FLOOR) }, objects: seen(NEXT.slice(from, from + many)) }],
 });
 const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) => [`at-${p}`, { state: "full" }]));
 const GUESTS = {
@@ -166,7 +166,7 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 1, waits: 3, walk: { poor: BY_THE_HEARTH }, elli: { face: THE_HEARTH, leaves: about(BY_THE_HEARTH, 0.35) } },
       { seconds: 2, quote: "light-a-fire", objects: { hearth: { state: "caught" }, coals: { state: "glowing" } }, does: { poor: "warm-hands" }, face: { poor: THE_HEARTH } },
-      { seconds: 2.4, objects: { hearth: { state: "lit" } }, does: { poor: "warm-hands" }, face: { poor: THE_HEARTH } },
+      { seconds: 2.4, waits: 1.5, elli: { face: THE_HEARTH, leaves: ITS_SWING }, objects: { hearth: { state: "lit" } }, does: { poor: "warm-hands" }, face: { poor: THE_HEARTH } },
       { seconds: 2.6, objects: { shutter: { state: "swung" } }, does: { poor: "draw-back" }, face: { poor: THE_HEARTH } },
     ],
   },
@@ -183,13 +183,12 @@ const moments: MomentDef[] = [
     ],
   },
   {
-    // The one with the chip is his. A curl of steam comes over the rim. He takes it to his place, tastes it, and gets up again.
+    // The one with the chip is his. A curl of steam comes over the rim. He takes it to his place.
     id: "his-own",
     beats: [
       { ...HOT, objects: { coals: { state: "glowing" }, bowl: { state: "steaming", at: COALS_AT } } },
       { seconds: 2.2, waits: 3, walk: { poor: BY_HIS_PLACE }, objects: { bowl: { state: "brought" } } },
-      { seconds: 2.4, face: { poor: top(PLACES.host.x, PLACES.host.z) }, objects: { bowl: { state: "none" }, "at-host": { state: "full" } }, elli: { face: { ...BY_HIS_PLACE, y: 1.2 } } },
-      { seconds: 2, waits: 2, walk: { poor: BY_THE_COALS } },
+      { seconds: 1.6, face: { poor: top(PLACES.host.x, PLACES.host.z) }, objects: { bowl: { state: "none" }, "at-host": { state: "full" } }, elli: { face: { ...BY_HIS_PLACE, y: 1.2 } } },
     ],
   },
   // The top one alone, before or after the other three, or all four at once.

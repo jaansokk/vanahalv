@@ -5,7 +5,7 @@
 //
 // Pending review: that he takes the bread and stays isn't in the telling.
 
-import { type ArrivalDef, type CompanionChange, type LevelContext, type MomentDef, type Scene } from "@vanahalv/level";
+import { type ArrivalDef, type AwayDef, type CompanionChange, type LevelContext, type MomentDef, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, waitsAt } from "./cast";
 import { SEATS } from "./houses";
 import { BY_HIS_PLACE, FLOOR, ROOM, STOOL_OUT, TABLE } from "./room";
@@ -20,8 +20,10 @@ const BY_HIS_STOOL = beforeIt(SEATS.guest);
 const BREAD_AT = { x: GUESTS_SEAT.x + 0.25, z: GUESTS_SEAT.z + 0.3 } as const;
 const HE_BRINGS_IT = { x: BREAD_AT.x + 0.42, z: BREAD_AT.z + 0.38, y: FLOOR } as const;
 /** Where the rich brother waits for her, to one side of the way in, and where the host comes out to him behind the post. */
-export const HE_WAITS = { x: STEP.x + 1.15, z: STEP.z + 0.75 } as const;
-const THE_HOST = { x: STEP.x + 0.55, z: STEP.z + 0.6 } as const;
+// In the light of the first window, side by side as they are seen from above.
+export const HE_WAITS = { x: STEP.x + 2.36, z: STEP.z + 0.24 } as const;
+const THE_HOST = { x: HE_WAITS.x - 0.44, z: HE_WAITS.z + 0.44 } as const;
+const THE_TWO: AwayDef = { location: YARD, at: { x: HE_WAITS.x - 0.2, z: HE_WAITS.z + 0.2, y: 1 }, distance: 0.5 };
 /** Where his kin gather before they go in, one after the other: behind the bench nobody gets past anybody. */
 const BY_THE_STEP = { kinsman: { x: STEP.x - 1.45, z: STEP.z + 0.45 }, kinswoman: { x: STEP.x - 2.4, z: STEP.z + 0.75 } } as const;
 /** Whether he is past the front of the table, or behind it already. */
@@ -51,15 +53,16 @@ const moments: MomentDef[] = [
     // Behind the post he bends to his ear, and shows him the two corners. The fire is there again.
     id: "confidence",
     beats: [
-      { seconds: 0.8, waits: 2, walk: { poor: THE_HOST }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [STEP.x - 0.4, HE_WAITS.x + 0.5], z: [STEP.z - 0.5, HE_WAITS.z + 0.4] } } },
+      // Neither stands before the other, and she before neither.
+      { seconds: 0.8, waits: 3, walk: { poor: THE_HOST }, elli: { face: { ...HE_WAITS, y: 1.4 }, leaves: { x: [THE_HOST.x - 0.5, HE_WAITS.x + 1.5], z: [HE_WAITS.z - 0.6, THE_HOST.z + 1.5] } }, away: THE_TWO },
       { seconds: 2.2, does: { poor: "whisper" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, does: { poor: "show-fold" }, face: { poor: HE_WAITS, rich: THE_HOST } },
       { seconds: 2.4, away: { location: "lane", at: THE_ASH, distance: 0.8 }, objects: { "ash-fire": { state: "burning" } }, enter: { tall: BY_THE_FIRE.tall, bent: BY_THE_FIRE.bent } },
-      { seconds: 4.2, away: null, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
+      { seconds: 4.2, away: THE_TWO, quote: "the-same", does: { rich: "try-fold" }, face: { rich: { x: FENCE, z: 0 } } },
     ],
   },
-  // Out from under the table's end it comes.
-  { id: "a-place-for-him", beats: [{ seconds: 0.3, waits: 2, elli: { face: { ...STOOL_OUT, y: FLOOR + 0.4 }, leaves: { x: [STOOL_OUT.x - 0.35, by(TABLE.left, 0).x], z: [STOOL_OUT.z - 0.3, STOOL_OUT.z + 0.3] } } }, { seconds: 1.1, glides: { "guest-stool": { to: STOOL_OUT } } }] },
+  // Out from under the table's end it comes, and she leaves him the way to it from the door.
+  { id: "a-place-for-him", beats: [{ seconds: 0.3, waits: 2, elli: { face: { ...STOOL_OUT, y: FLOOR + 0.4 }, leaves: { x: [BY_HIS_STOOL.x - 0.5, by(TABLE.left + 0.4, 0).x], z: [STOOL_OUT.z - 0.3, POOR_DOOR.z + 0.2] } } }, { seconds: 1.1, glides: { "guest-stool": { to: STOOL_OUT } } }] },
   {
     // By his stool he lets go of his shirt, and sits. His brother comes round the table with bread, and holds it out.
     id: "his-stool",
