@@ -632,7 +632,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       if (!now) traversal.carried = traversal.holds = traversal.going = null;
       if (!now && stateRef.current.world.ending !== null) return;
       traversal.sets = now && setsIn(module, stateRef.current, actedRef.current!, now, feetNow(), companyParts(module, company.current));
-      traversal.holds = now && holdingIn(module, stateRef.current.world, now, ELLI);
+      traversal.holds = now && holdingIn(module, stateRef.current.world, now, ELLI, feetNow().y);
       if (traversal.holds && !hasHold(traversal.holds)) traversal.going = { way: wayTo(module, stagedState(module, stateRef.current, now), feetNow(), traversal.holds.place, companyParts(module, company.current), true), walked: 0 };
       const seat = now && seatIn(module, now);
       if (seat && seat !== traversal.seat) {
@@ -852,7 +852,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     (now: Staging) => {
       for (const [id, at] of Object.entries(glidingIn(module, stateRef.current.world, now))) glides.set(id, at);
       traversal.carried = carriedIn(module, stateRef.current.world, now);
-      traversal.holds = holdingIn(module, stateRef.current.world, now, ELLI);
+      traversal.holds = holdingIn(module, stateRef.current.world, now, ELLI, feetNow().y);
     },
     [module, traversal],
   );

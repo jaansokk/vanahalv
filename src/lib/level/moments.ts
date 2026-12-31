@@ -152,7 +152,7 @@ function held(module: LevelModule, world: WorldState, staging: Staging, company:
   return {
     ...company,
     walkers: company.walkers.map((w): Walker => {
-      const does = holdingIn(module, world, staging, w.id);
+      const does = holdingIn(module, world, staging, w.id, w.y);
       if (!does || !hasHold(does)) return w.holds ? { ...w, holds: undefined } : w;
       const { place, yaw, now, short } = comesTo(does, w, w.holds?.short);
       return { ...w, x: place.x, z: place.z, yaw: (yaw + 360) % 360, speed: 0, walk: undefined, path: [], holds: { now, short } };
@@ -290,8 +290,8 @@ function goneIn(module: LevelModule, world: WorldState, staging: Staging): { at:
   return { at, ways };
 }
 
-/** What `who`, a companion or `ELLI`, has hold of something for in the moment: where they stand for it, and how, once they are there. Null while they have hold of nothing. */
-export function holdingIn(module: LevelModule, world: WorldState, staging: Staging, who: Id): Stand | Holder | null {
+/** What `who`, a companion or `ELLI`, has hold of something for in the moment: where they stand for it, and how, once they are there. `ground` is how high they stand, as on a floor. Null while they have hold of nothing. */
+export function holdingIn(module: LevelModule, world: WorldState, staging: Staging, who: Id, ground = 0): Stand | Holder | null {
   const beats = begun(module, staging);
   const does = graspOf(beats, staging.at, who);
   const stood = does && world.objects[does.object];
@@ -300,7 +300,7 @@ export function holdingIn(module: LevelModule, world: WorldState, staging: Stagi
   const { at, ways } = goneIn(module, world, staging);
   const lying = at[does.object] ?? { x, y, z };
   if (does.how === "goes") return { place: placeOf(does.grip, lying, stood.yaw), yaw: stood.yaw + does.grip.yaw };
-  return holderAt(does, lying, stood.yaw, ways[does.object] ?? null, staging.at / beats.at(-1)!.seconds, who === ELLI ? 1 : sizeOf(heightIn(module, who)));
+  return holderAt(does, { ...lying, y: lying.y - ground }, stood.yaw, ways[does.object] ?? null, staging.at / beats.at(-1)!.seconds, who === ELLI ? 1 : sizeOf(heightIn(module, who)));
 }
 
 /** How far what glides has taken Elli in the moment, or null where nothing has. */
