@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
 import type { GuidanceStepDef, ObjectDef } from "./contract";
-import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, hasLanded, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
 import { bankOf, round, steers, sweepOf, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
@@ -486,6 +486,22 @@ describe("where a cue can start", () => {
     expect(sees({ ...held, landscape: { seed: 1, ground: [], bounds: [bound.id] } })).toBe(true);
   });
 
+  it("has a bird fly over a bound that only keeps Elli in, and nothing on the ground go through it", () => {
+    const [bound, house] = [{ id: "end-of-the-yard", at: [0, 2, 0] as const, size: [0.2, 4, 20] as const }, { id: "house-wall", at: [0, 2, 0] as const, size: [0.2, 4, 20] as const, of: { building: "house" } }];
+    const [a, b] = [{ x: -3, z: 0, y: 1.5 }, { x: 3, z: 0, y: 1.5 }];
+    const goes = (shape: typeof bound | typeof house, flies: boolean, bounds = [shape.id]) => {
+      const m: LevelModule = { ...meadow, shapes: [...meadow.shapes!, shape], landscape: { seed: 1, ground: [], bounds } };
+      const s = (startLevel(m) as { state: LevelState }).state;
+      const route = routeFor(m, s, { id: "bird", asset: "library:animal_raven", flies, path: [a, b], leave: [b], speed: 4 }, { location: "meadow", x: -4, z: 1 }, new Set(), () => true);
+      return [route !== null, !guideWay(m, s.world, []).blocked({ x: -0.6, y: 1.5, z: 0 }, { x: -0.2, y: 1.5, z: 0 }, flies)];
+    };
+    expect(goes(bound, true)).toEqual([true, true]);
+    expect(goes(bound, false)).toEqual([false, false]);
+    // A wall that is there, and one that stands for a building's, hold it as well.
+    expect(goes(bound, true, [])).toEqual([false, false]);
+    expect(goes(house, true)).toEqual([false, false]);
+  });
+
   it("asks the camera what is in the frame, clear of its edges", () => {
     const camera = { position: { x: 0, y: 10, z: 10 }, target: { x: 0, y: 0, z: 0 }, fov: 40, aspect: 1.6 };
     expect(inFrame(camera, { x: 0, y: 0, z: 0 })).toBe(true);
@@ -666,6 +682,23 @@ describe("a guide's run", () => {
         expect(-Math.min(...lean)).toBeLessThan(TURNING.bank);
         expect(Math.abs(lean[0]!)).toBeLessThan(0.1);
         expect(Math.abs(lean[lean.length - 1]!)).toBeLessThan(1);
+      });
+
+      it("comes down at a stop where it lands, slower and slower, stands and looks round, and is on the wing again as it goes", () => {
+        const elli = { x: 16, z: 8 };
+        const seen = all(startRun({ ...route, lands: true }, 3.5, owl), elli);
+        const waits = seen.filter((r) => r.phase === "wait");
+        expect(waits.length).toBeGreaterThan(20);
+        for (const r of waits) expect([hasLanded(r), at(r).y]).toEqual([true, 1]);
+        for (const r of seen) if (r.phase !== "wait") expect(hasLanded(r)).toBe(false);
+        const last = seen.filter((r) => r.phase === "run").slice(-30).map(guideSpeed);
+        last.slice(1).forEach((v, i) => expect(v).toBeLessThanOrEqual(last[i]! + 1e-9));
+        expect(last.at(-1)).toBeLessThan(1.3);
+        expect(guideSpeed(seen.filter((r) => r.phase === "run")[60]!)).toBeCloseTo(3.5, 1);
+        // She is to its side: on its feet only its head turns to her, and in the air all of it.
+        const turned = (run: readonly GuideRun[]) => off(run.at(-1)!, run[0]!.heading!.yaw);
+        expect(turned(waits)).toBeLessThan(1);
+        expect(turned(all(startRun(route, 3.5, owl), elli).filter((r) => r.phase === "wait"))).toBeGreaterThan(30);
       });
 
       it("turns on the spot before it flies back the other way, and never flies sideways", () => {

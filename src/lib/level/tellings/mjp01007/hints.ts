@@ -1,14 +1,15 @@
 // What helps a player who doesn't see what to do, step by step. Each step has something lasting in the
 // scenery from the start, as the lit windows at the end of the lane, the fire by the forest, the stump by
 // the high fork, or a bowl set out within reach. If nothing comes of that for a while, something small
-// stirs at the place: snow sifts off it, or sparks drift there. Over the snow a hare goes ahead, which
-// fits through the gap by the fence just as Elli does. The choice at the end has two places, his stool and
-// the rail, and neither is pushed: what stirs at the one goes on towards the other.
+// stirs at the place: snow sifts off it, or sparks drift there. A raven flies ahead to the rich house and
+// on to the fire. Home again a hare goes ahead, which fits through the gap by the fence just as Elli does.
+// The choice at the end has two places, his stool and the rail, and neither is pushed: what stirs at the
+// one goes on towards the other.
 
 import type { GuideDef, GuidanceStepDef, LevelContext, Scene, Spot, StirDef } from "@vanahalv/level";
 import { COALS, FLOOR, HEARTH, ROOM, SHELF, SHUTTER, STOOL_OUT, TABLE } from "./room";
 import type { Whereabouts } from "./feast";
-import { ASH, by, FENCE, FIELD, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SPRUCE, STEP, STUMP } from "./way";
+import { BLOCK, by, FENCE, FIELD, FIRE, GAP, HE_WAITS, POOR_DOOR, RAIL, RICH_DOOR, SPRUCE, STEP, STUMP } from "./way";
 
 const ASHES = "#b9b2a8";
 const snow = (location: string, at: Spot): StirDef => ({ location, at, of: "snow" });
@@ -22,22 +23,29 @@ const chooses = (ctx: LevelContext) => ctx.world.facts.chosen === null;
 const place = (location: string, { x, z, y }: Spot) => ({ place: { location, x, z, ...(y === undefined ? {} : { y }) } });
 
 const hare = (id: string, way: Pick<GuideDef, "path" | "stops" | "leave">): GuideDef => ({ id, asset: "library:animal_hare", height: 0.45, speed: 2.6, enters: true, ...way });
-const BEHIND_THE_ASH: Spot = { x: ASH.x + 0.1, z: ASH.z - 1.05 };
 const BEHIND_THE_SPRUCE: Spot = { x: SPRUCE.x - 1.2, z: SPRUCE.z - 1.6 };
 /** Round the corner of the rich house, by its lit gable. */
-const BY_THE_GABLE: Spot = { x: -22.3, z: -11 };
+const byTheGable = (y: number): Spot => ({ x: -22.3, z: -11, y });
+/** What a raven comes down on, at the height of its feet: a stake of the low fence along the lane, where the lit windows are behind it as she comes past the ash, the block before the porch, and the snow, once in the light of the windows. */
+const ON_A_STAKE: Spot = { x: -25.93, z: -3.4, y: 0.97 };
+const ON_THE_BLOCK: Spot = { ...BLOCK, y: 0.56 };
+const IN_THE_WINDOWS_LIGHT: Spot = { x: -26.6, z: -9.4, y: 0.02 };
+const BY_THE_SPRUCE: Spot = { x: SPRUCE.x + 0.4, z: SPRUCE.z + 2.8, y: 0.02 };
+/** Past the spruce, between it and the house, and away over the forest. */
+const AWAY: readonly Spot[] = [{ x: -22.6, z: -16, y: 4.4 }, { x: -22.4, z: FIELD.back + 0.6, y: 7 }];
+const raven = (id: string, way: Pick<GuideDef, "path" | "stops" | "leave">): GuideDef => ({ id, asset: "library:animal_raven", height: 0.6, flies: true, lands: true, speed: 4, enters: true, ...way });
 const guides: GuideDef[] = [
-  // Down the lane and into the yard as far as the porch, clear of the trodden path, where she comes herself and would stand in its way. Then past the lit windows and round the corner of the house.
-  hare("hare-to-the-windows", {
-    path: [BEHIND_THE_ASH, { x: -22.6, z: 1.5 }, { x: -25, z: 1.7 }, { x: -31.6, z: 1.6 }, { x: -34, z: -2.2 }, { x: -32.3, z: -4.4 }, { x: -32, z: -9.2 }],
-    stops: [2, 4],
-    leave: [{ x: -30.2, z: -9.4 }, BY_THE_GABLE, { x: -22.4, z: -15.6 }],
+  // In over the field to the fence along the lane, and on along the lit windows to the block before his porch. Then back past the windows and round the corner of the house.
+  raven("raven-to-the-windows", {
+    path: [{ x: -14, z: -15, y: 6 }, { x: -18.5, z: -8, y: 3.4 }, { x: -23.6, z: -4.6, y: 1.9 }, ON_A_STAKE, { x: -27.6, z: -6, y: 2.1 }, { x: -29.5, z: -9.4, y: 2.1 }, { x: -31.7, z: -9.4, y: 1.5 }, ON_THE_BLOCK],
+    stops: [3],
+    leave: [{ x: -31.7, z: -9.4, y: 1.6 }, { x: -28.4, z: -9.7, y: 2.2 }, byTheGable(3.2), ...AWAY],
   }),
-  // Up to the porch, and back past the lit windows and round the corner of the house, to go behind the spruce by the fire.
-  hare("hare-to-the-fire", {
-    path: [{ x: SPRUCE.x + 0.6, z: SPRUCE.z + 3.2 }, BY_THE_GABLE, { x: RICH_DOOR.x + 1.2, z: RICH_DOOR.z + 3 }, BY_THE_GABLE, { x: SPRUCE.x + 0.2, z: SPRUCE.z + 2.6 }],
-    stops: [2, 3],
-    leave: [{ x: SPRUCE.x - 1.5, z: SPRUCE.z + 0.6 }, BEHIND_THE_SPRUCE],
+  // From behind the house to the snow under the lit windows, and back round the corner to the spruce, with the fire behind it. Then into the forest.
+  raven("raven-to-the-fire", {
+    path: [...AWAY.slice(0, 1), byTheGable(2.6), { x: -24.4, z: -9.6, y: 1.2 }, IN_THE_WINDOWS_LIGHT, { x: -24.6, z: -9.5, y: 1.3 }, byTheGable(1.9), { x: -20.8, z: -13, y: 1.2 }, BY_THE_SPRUCE],
+    stops: [3],
+    leave: [{ x: -21.6, z: -13.6, y: 1.5 }, ...AWAY],
   }),
   // From behind the spruce home along the fence, in at the gap and as far as the stump, and then home behind the house.
   hare("hare-through-the-gap", {
@@ -51,8 +59,8 @@ const steps: GuidanceStepDef[] = [
   { id: "read-the-book", objective: "woken", target: { object: "book" }, clue: ["book"], stir: snow(ROOM, by(TABLE.left + 0.6, TABLE.z, FLOOR + TABLE.high)), guides: [] },
   { id: "go-out", objective: "door-open", target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
   { id: "raise-the-rail", objective: "rail-up", target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
-  { id: "ask-his-brother", objective: "refused", target: place("rich-yard", { x: RICH_DOOR.x - 0.1, z: RICH_DOOR.z + 0.15, y: RICH_DOOR.floor + 0.8 }), clue: ["windows"], stir: snow("rich-yard", { x: RICH_DOOR.x + 0.9, z: RICH_DOOR.z + 2.2 }), guides: ["hare-to-the-windows"] },
-  { id: "see-the-fire", objective: "asked", target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["travellers-fire"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: ["hare-to-the-fire"] },
+  { id: "ask-his-brother", objective: "refused", target: place("rich-yard", { x: RICH_DOOR.x - 0.1, z: RICH_DOOR.z + 0.15, y: RICH_DOOR.floor + 0.8 }), clue: ["windows"], stir: snow("rich-yard", { x: RICH_DOOR.x + 0.9, z: RICH_DOOR.z + 2.2 }), guides: ["raven-to-the-windows"] },
+  { id: "see-the-fire", objective: "asked", target: place(FIELD.id, { x: FIRE.x, z: FIRE.z + 1.4 }), clue: ["travellers-fire"], stir: sparks(FIELD.id, { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: ["raven-to-the-fire"] },
   { id: "show-the-fold", objective: "gift", target: place(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1.45, y: 0.6 }), clue: ["travellers-fire"], stir: sparks(FIELD.id, { x: FIRE.x - 0.2, z: FIRE.z + 1, y: 0.5 }), guides: [] },
   { id: "go-in-first", objective: "rail-home", target: place("poor-yard", { x: STUMP.x, z: STUMP.z }), clue: ["stump", "rail"], stir: snow("poor-yard", { x: STUMP.x, z: STUMP.z, y: STUMP.high }), guides: ["hare-through-the-gap"] },
   { id: "bring-it-home", objective: "coals-down", target: place("poor-yard", { x: STEP.x, z: STEP.z }), clue: ["poor-door"], stir: snow("poor-yard", { x: STEP.x, z: STEP.z + 0.6 }), guides: [] },

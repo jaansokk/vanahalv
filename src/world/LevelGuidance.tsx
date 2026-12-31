@@ -12,7 +12,7 @@ import { bankOf, bendOf } from "../lib/turning";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
 import { elliParts } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
-import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
+import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, hasLanded, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
 import { alongPoints, SPECKS, speckAt } from "../lib/level/stirring";
@@ -249,7 +249,7 @@ function showStir(g: Group, step: GuidanceStepDef, cue: Cue, reduced: boolean) {
   });
 }
 
-/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing. */
+/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing, unless it lands. */
 function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
@@ -274,17 +274,19 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
     const turns = guideTurns(def);
     const carrier = !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model);
     const clips = figureClips(gltf.animations.map((c) => c.name), height, figure.gaits);
-    const moves = clipMoves(mixer, gltf.animations, model, turns && turns.air > 0 && clips.run ? { ...clips, idle: clips.run.name } : clips, turns !== null);
+    const moves = clipMoves(mixer, gltf.animations, model, turns && turns.air > 0 && clips.run && !def.lands ? { ...clips, idle: clips.run.name } : clips, turns !== null);
     const how: Carriage = { yaw: 0, bend: 0, look: 0, bank: 0, walks: false };
     const draw = (dt: number, run: GuideRun | null) => {
       const speed = run ? guideSpeed(run) : 0;
-      how.walks = speed > 0;
+      // A bird that lands is on the wing until it stands, also where it turns in the air. As it fades it stays as it was.
+      if (!def.lands) how.walks = speed > 0;
+      else if (run) how.walks = !hasLanded(run);
       const h = run?.heading;
       if (h && turns) {
         how.yaw = h.yaw;
         how.look = h.look;
         how.bend = bendOf(h, how.walks ? run.speed : 0, turns);
-        how.bank = bankOf(h, speed, turns);
+        how.bank = run && hasLanded(run) ? 0 : bankOf(h, speed, turns);
         // What has no feet to step round with, a snake, crawls as it turns.
         if (h.turning && !carrier && !turns.free) how.walks = true;
       }
