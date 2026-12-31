@@ -2075,6 +2075,16 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Bent over much further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.
 - Guessed: Its lean, its two forks, its roots and their hollows. The rail and the stones that hold its foot.
 
+### Old crooked ash beside a lane, in snow, with a hollow for a fire between its roots
+
+`ash-by-the-lane-snow`. Pending Kaisa Langer's review.
+
+- File:Jesion wyniosły w Bobrownikach Śląskich (2).jpg, PanRedaktor, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Jesion_wynios%C5%82y_w_Bobrownikach_%C5%9Al%C4%85skich_(2).jpg) · Licence: CC BY-SA 4.0. Taken from it: An old ash in winter: a trunk that divides low into bent limbs, an open crown, and thick twigs that turn up.
+- File:20171209Fraxinus excelsior1.jpg, AnRo0002, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20171209Fraxinus_excelsior1.jpg) · Licence: CC0. Taken from it: How a young ash's lower branches arch down and turn up again, and its grey bark.
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: How snow lies along the top of bare branches and leaves their undersides dark.
+- Changed: Bent over further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean, its forks and its roots, with the hollow between two of them.
+
 ### Spruce bent under snow
 
 `snowy-spruce`. Pending Kaisa Langer's review.
