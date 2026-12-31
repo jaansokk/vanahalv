@@ -58,7 +58,7 @@ describe("the rail", () => {
     expect(offered(level, waits, HOUSE)).toBe("lift-the-rail");
     expect(offered(level, waits, LANE)).toBe("try-the-rail");
     const through = comes(level, does(level, waits, "lift-the-rail", HOUSE), HOUSE, { stays: 2 }).state;
-    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.doing]).toEqual([true, "following"]);
+    expect([through.world.solved.includes("rail-home"), through.world.companions!.poor!.place?.location]).toEqual([true, "poor-room"]);
   });
 
   it("lets him through where she has propped it before he came to it", () => {

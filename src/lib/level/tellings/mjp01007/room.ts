@@ -11,7 +11,7 @@ import { AWAY, comesTo, FOLLOWS, waitsAt } from "./cast";
 import { TAKES } from "../../../figures/houseMoves";
 import { GOES, SPARKS_OVER } from "../../../made/things/bowls";
 import { BOWLS, MENDED, MENDING, OPENED, POOR as HOUSE, poorRoomPlan, SEATS } from "./houses";
-import { beforeIt, by, FENCE, near, POOR, POOR_DOOR, THE_HOST } from "./way";
+import { beforeIt, by, FENCE, near, POOR, POOR_DOOR, STEP, THE_HOST } from "./way";
 import { LIFTS } from "./yard";
 
 export const ROOM = "poor-room";
@@ -317,6 +317,9 @@ const itsFull: readonly ArrivalDef[] = [
   })),
 ];
 
+/** The yard and the house, and the step from which he sees the open door. */
+const HER_WAY_HOME = { x: [FENCE + 0.5, 8], z: [-14, 9] } as const;
+const BEFORE_THE_DOOR = { x: STEP.x - 0.25, z: STEP.z + 0.35 } as const;
 const arrivals: ArrivalDef[] = [
   ...itsFull,
   {
@@ -324,6 +327,19 @@ const arrivals: ArrivalDef[] = [
     area: { x: [-4.8, 4.8], z: [-8, 9] },
     active: (ctx) => ctx.solved("woken") && !ctx.solved("door-open") && ctx.world.objects["poor-door"]!.state === "open",
     act: () => ({ companions: { poor: FOLLOWS }, objects: OPENED, solve: "door-open", checkpoint: "at-the-door" }),
+  },
+  // Home with his shirt full he hurries in ahead of her: close behind her he stood between her and the door as she turned.
+  {
+    id: "he-hurries-home",
+    area: HER_WAY_HOME,
+    active: (ctx) => ctx.solved("rail-home") && !ctx.solved("coals-down") && ctx.world.companions?.poor?.doing === "following",
+    act: () => ({ companions: { poor: waitsAt(BEFORE_THE_DOOR) } }),
+  },
+  {
+    id: "he-hurries-in",
+    area: HER_WAY_HOME,
+    active: (ctx) => ctx.solved("rail-home") && !ctx.solved("coals-down") && near(ctx, "poor", BEFORE_THE_DOOR, 0.9),
+    act: () => ({ companions: { poor: waitsAt(BY_THE_COALS) } }),
   },
   // All five places are laid.
   {

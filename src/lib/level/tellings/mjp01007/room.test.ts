@@ -5,15 +5,17 @@ import { ISO_OFFSET } from "../../../controls";
 import { madeCover } from "../../../made/cover";
 import { ELLI } from "../../../traversal/body";
 import level from "../mjp01007.level";
-import { gather } from "../../companions";
-import { actOut } from "../../companionsTesting";
+import { gather, join, standsOf } from "../../companions";
+import { actOut, DT, frame, outing, walker } from "../../companionsTesting";
 import { stepFades } from "../../fading";
 import { CONCEALMENT, bodyHidden, hiddenBy, occluders } from "../../occlusion";
+import { locationAt } from "../../place";
 import { comes, does, offered } from "../../playTesting";
+import { arrivalAt, arrive } from "../../state";
 import { shotAt, shotPose } from "../../turns";
 import { COALS, HEARTH as ASH, SHELF, TABLE } from "./room";
 import { through } from "./through";
-import { by, POOR, POOR_DOOR } from "./way";
+import { by, FENCE, POOR, POOR_DOOR } from "./way";
 
 const at = (name: string): LevelState => through(level).find((s) => s.name === name)!.state;
 const inRoom = (x: number, z: number): Place => ({ location: "poor-room", ...by(x, z), y: 0.45 });
@@ -157,5 +159,32 @@ describe("the coals he brings home", () => {
     const { place } = at("the-coals-are-cold").world.companions!.poor!;
     expect(Math.hypot(ends.x - place!.x, ends.z - place!.z)).toBeLessThan(0.1);
     expect(over.seconds).toBeLessThan(20);
+  });
+
+  it("go in ahead of her, and are tipped out once she is in too", () => {
+    const { world, ...rest } = at("he-is-through");
+    // As he comes from under the rail, behind her still.
+    const home: LevelState = { ...rest, world: { ...world, arrived: world.arrived?.filter((id) => !id.startsWith("he-hurries")), companions: { ...world.companions, poor: { doing: "following" } } } };
+    const out: Place = { location: "poor-yard", x: -7, z: 0.5 };
+    const play = { ...outing(level, home.checkpoint, 1.6, home), feet: { x: out.x, y: 0, z: out.z } };
+    play.company = { ...play.company, walkers: play.company.walkers.map((w) => (w.id === "poor" ? { ...w, x: FENCE + 1, y: 0, z: 0 } : w)) };
+    let west = 0;
+    for (let t = 0; t < 25; t += DT) {
+      const next = arrivalAt(level, play.state, out, true, null, standsOf(level, play.company));
+      if (next) {
+        const step = arrive(level, play.state, next.id, out);
+        [play.state, play.company] = [step.state, join(play.company, step.events)];
+      }
+      frame(play, 0, 0);
+      const { x, z } = walker(play, "poor");
+      if (z < POOR_DOOR.z + 0.5) west = Math.max(west, POOR_DOOR.x - x);
+    }
+    const him = walker(play, "poor");
+    expect(locationAt(level.locations, him)).toBe("poor-room");
+    // By the step, and not along the wall from outside.
+    expect(west).toBeLessThan(1);
+    const stands = { poor: { location: "poor-room", ...him } };
+    expect(play.state.world.solved).not.toContain("coals-down");
+    expect(comes(level, play.state, inRoom(-2.1, 1.05), "standing", stands).state.world.solved).toContain("coals-down");
   });
 });
