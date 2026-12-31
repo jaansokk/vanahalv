@@ -30,6 +30,7 @@ describe("the hints about the feast", () => {
     ["by the coals, with all the bowls laid", "enough", byTheCoals!, "go-out-to-them"],
     ["at the table's far end then", "enough", atTheFarEnd, "go-out-to-them"],
     ["by the step then", "enough", byTheStep, "call-them-in"],
+    ["by the rail then, where nothing but the rail is offered", "enough", byTheRail, "back-to-the-step"],
     ["by the step, with the choice before her", "the-choice", byTheStep, "in-at-the-door-or-out"],
     ["by the stool then", "the-choice", byTheStool!, "his-place-or-the-rail"],
     ["by the rail then", "the-choice", byTheRail, "the-rail-or-his-place"],
@@ -44,6 +45,17 @@ describe("the hints about the feast", () => {
     const choice = hintAt(at("the-choice"), byTheRail).state;
     expect(hintAt(choice, { x: FENCE + 5, z: 1 }).hint).toBe("the-rail-or-his-place");
     expect(hintAt(choice, { x: HE_WAITS.x, z: HE_WAITS.z + 1.4 }).hint).toBe("in-at-the-door-or-out");
+  });
+
+  it("lead whoever has gone up to the guests back to the step, where they are beckoned from", () => {
+    const { hint, state } = hintAt(at("enough"), byTheRail);
+    const { stir, target } = level.guidance!.steps.find((s) => s.id === hint)!;
+    const step = "place" in target ? target.place : null;
+    const far = (p: Spot) => Math.hypot(p.x - step!.x, p.z - step!.z);
+    const way = [stir!.at as Spot, ...stir!.drift!];
+    expect(way.map(far)).toEqual([...way.map(far)].sort((a, b) => b - a));
+    expect(Math.hypot(way[0]!.x - byTheRail.x, way[0]!.z - byTheRail.z)).toBeLessThan(1.5);
+    expect(hintAt(state, byTheStep).hint).toBe("call-them-in");
   });
 
   it("don't keep her waiting", () => {
