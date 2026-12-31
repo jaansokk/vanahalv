@@ -281,7 +281,7 @@ const [turn, rest] = [new Quaternion(), new Quaternion()];
 const UP = new Vector3(0, 1, 0);
 
 /** The middle of what a closed hand holds, `off` metres from its palm. */
-function inHand(rig: Rig, s: "l" | "r", to: Vector3, off: number = IN_HAND[1]): Vector3 {
+export function inHand(rig: Rig, s: "l" | "r", to: Vector3, off: number = IN_HAND[1]): Vector3 {
   const [hand, fingers] = [rig.bones.get(`hand_${s}`)!, rig.bones.get(`fingers_${s}`)!];
   // The palm faces down as the skeleton rests.
   hand.getWorldQuaternion(turn).multiply(rest.copy(rig.world.get(`hand_${s}`)!).invert());

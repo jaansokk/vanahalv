@@ -27,7 +27,7 @@ import type { SeatDef } from "../lib/level/contract";
 import { BESIDE, besideHand } from "../lib/level/oneHand";
 import type { Hanging } from "../lib/level/onArm";
 import type { WorkPose } from "../lib/level/work";
-import { legsOf, skirt as hungSkirt } from "../lib/drape";
+import { legsOf, skirt as hungSkirt, type Gather } from "../lib/drape";
 import { figureOf, type FigureId, type Weight } from "../lib/figure";
 import { gaitClips } from "../lib/gait";
 import { cutGown, type Pattern } from "../lib/gown";
@@ -45,7 +45,7 @@ import { SLIDE_POSE, bodyOnSlide } from "../lib/slidePose";
 import { ADULT, sized } from "../lib/traversal/body";
 import { ICE } from "../lib/traversal/ice";
 import { WELLIES, bootTop, wellies } from "../lib/wellies";
-import { LEFT_ARM, armWithBasket, armsNow, bodyAtWork, handRound, handsAtWork } from "../lib/workPose";
+import { LEFT_ARM, armWithBasket, armsNow, bodyAtWork, handRound, handsAtWork, hemInHands } from "../lib/workPose";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
 import { hangOnArm, type Basket } from "./hangOnArm";
 
@@ -268,7 +268,7 @@ function childMesh(mesh: SkinnedMesh, shape: string): BufferGeometry {
 /** What she wears over her painted body: its meshes, hung beside her body's, and what places the cloth for a pose, where cloth is placed. */
 interface Worn {
   meshes: Mesh[];
-  hang?: (seat?: SeatDef | null) => void;
+  hang?: (seat?: SeatDef | null, gathered?: Gather | null) => void;
 }
 
 /** The nightgown's cloth: seen from both sides, since a skirt and a sleeve are open at their ends. */
@@ -1125,7 +1125,7 @@ export const Elli = forwardRef<ElliHandle, ElliProps>(function Elli({ targets, d
         }
         (handsAgain ?? bearsIt)?.();
         // Her pose is final: the cloth she wears is placed for it.
-        hang.current?.(m.seat);
+        hang.current?.(m.seat, m.work?.hem ? hemInHands(bones, m.work.hem * m.work.weight) : null);
         // And what hangs from her arm hangs clear of it.
         b.hangs = m.basket ? hangOnArm(b.hangs, m.basket, bones, gown.current, { feet: m.position, ahead, across }, dt) : null;
         // In a level, where her body is now, posed: her joints, and the top of her head along her neck.

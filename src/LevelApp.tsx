@@ -18,7 +18,7 @@ import type { QuotesId } from "./lib/language/quotes";
 import { plain } from "./lib/language/text";
 import type { AssetRef, FailText, FailureKind, Id, LevelModule, LevelState, Place, Spot, TextKey, WorldState } from "./lib/level/contract";
 import { closedOff, closedRoomAt, closedRooms, doorStates, heldShut, outsideOf, restartPlace, shownState } from "./lib/level/doors";
-import { APPROACH_S, approach, busy, createPressGate, handover, hesitate, reachFor, readingWay, STEP_SPEED, workFor, type Handover } from "./lib/level/gesture";
+import { APPROACH_S, approach, beckoned, busy, createPressGate, doingNow, handover, hesitate, reachFor, readingWay, STEP_SPEED, workFor, type Handover } from "./lib/level/gesture";
 import { elliParts, figureParts, heldUp, type Part } from "./lib/level/bodies";
 import { GLOWS_MS, keepControls, knownControls, PASSED_AFTER_MS } from "./lib/level/firstControls";
 import { joltAt } from "./lib/level/bursts";
@@ -30,10 +30,11 @@ import { setOff, wayOff } from "./lib/level/leaving";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
-import { asideFor, awayIn, carriedIn, darkIn, glidingIn, heldIn, holdingIn, leavesIn, ontoIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
+import { asideFor, awayIn, carriedIn, darkIn, doesIn, glidingIn, heldIn, holdingIn, leavesIn, ontoIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
 import { ELLI, hasHold } from "./lib/level/holding";
-import { hopOnto } from "./lib/level/onto";
+import { goesUp, hoistedAt } from "./lib/level/hoisting";
+import { ONTO, hopOnto, upTo, type Hop } from "./lib/level/onto";
 import { eatsIn, tableBefore, wayBeside, wayTo, wayToSeat } from "./lib/level/sitting";
 import { aboveOf, airOf, lookOf } from "./lib/level/landscape/looks";
 import { daylightOf, turning, turnTo, type Daylight } from "./lib/level/daylight";
@@ -113,6 +114,7 @@ import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
 import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { HandedThings } from "./world/HandedThings";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
 import { Meltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
@@ -642,6 +644,13 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       traversal.seat = seat;
       const onto = now && ontoIn(module, now);
       const beat = now && `${now.moment} ${now.beat}`;
+      const does = now && doesIn(module, now);
+      if (now ? beat !== asked.current && (!does || does.since === now.beat) : traversal.does) {
+        const next = doingNow(traversal.does, traversal.gesture, does?.how ?? null);
+        // It goes on from what the press began, without letting go.
+        if (next?.how === "hem" && traversal.gesture?.kind === "work" && traversal.gesture.how === "hem") traversal.gesture = null;
+        traversal.does = next;
+      }
       if (onto && beat !== asked.current) traversal.hop = hopOnto(onto, feetNow());
       asked.current = beat;
       traversal.eats = now !== null && eatsIn(module, now);
@@ -1079,12 +1088,22 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     // With her whole body where the level says so: struck with what she carries, or taken hold of with empty hands.
     const how = o.kind === "level" ? module.interactions?.find((i) => i.id === o.id)?.gesture : undefined;
     const carried = module.objects?.find((x) => x.id === world.carrying);
-    const works = how !== undefined && mode === "ground" && (how === "strike" || !carried);
+    // Nor with a basket on her arm, where that needs both of them free.
+    const works = how !== undefined && mode === "ground" && (how === "strike" || !carried) && !(traversal.basket && (how === "hem" || how === "hoist"));
+    let hop: Hop | null = null;
     if (works) {
       const target = module.objects?.find((x) => x.id === o.object);
       const swept = module.sweeps?.find((x) => x.id === o.sweep);
       const top = target ? topOf(target, world.objects[target.id]!.state) : swept ? gripOf(swept, groundDistance(swept.root, o.place)) : 0;
       traversal.gesture = workFor(how, { x: o.place.x, y: (o.place.y ?? 0) + top, z: o.place.z }, carried && how === "strike" ? toolOf(carried, world.objects[carried.id]!.state) : null, hands);
+      const calls = how === "beckon" ? beckoned(world, worldShown(world, step), standsOf(module, company.current)) : null;
+      if (calls) traversal.gesture = { ...traversal.gesture, at: { x: calls.x, y: traversal.gesture.at.y, z: calls.z } };
+      const hoists = how === "hoist" ? hoistedAt(module, world, traversal.gesture.at) : null;
+      if (hoists !== null) traversal.gesture = { ...traversal.gesture, hoists, ...(!goesUp(module, world, hoists, worldShown(world, step), stages?.staged) && { sinks: true }) };
+      // Up onto what she needs under her first, and then to work.
+      const onto = module.interactions?.find((i) => i.id === o.id)?.onto;
+      hop = onto ? upTo(onto, feet, o.place, sized(WORK_ARM[how] ?? 0)) : null;
+      if (hop) traversal.gesture = { ...traversal.gesture, t: -ONTO.s - ONTO.lands };
     } else traversal.gesture = reachFor(point, mode === "ground" ? feet : null, hands);
     gripped.current = o.sweep ?? null;
     traversal.pending = () => {
@@ -1093,12 +1112,19 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       if (o.prompt === PUT_TO_READ) laid.current = o.object ?? null;
       apply(now);
     };
+    if (hop) {
+      traversal.hop = hop;
+      traversal.approach = null;
+      return;
+    }
     if (mode !== "ground") return;
     // Work she puts her weight to has her come nearer, where there is room.
     const arm = works ? WORK_ARM[how] : handed ? SETS.arm : undefined;
     const nearer = arm === undefined ? null : stepToward(module, before, feet, o.place, safe, alongX, sized(arm));
-    const to = o.kind === "put" ? null : (nearer ?? stepToward(module, before, feet, o.place, safe, alongX));
-    traversal.approach = approach(feet, o.place, to);
+    // To show somebody something, or wave them in, she keeps off a little.
+    const off = works && !nearer && (how === "hem" || how === "beckon");
+    const to = o.kind === "put" || off ? null : (nearer ?? stepToward(module, before, feet, o.place, safe, alongX));
+    traversal.approach = approach(feet, off && traversal.gesture?.kind === "work" ? traversal.gesture.at : o.place, to);
   }, [apply, life, module, setBook, showPage, takeReading, traversal, seen, withheld]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1507,6 +1533,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
             <LevelSweeps module={module} sweeps={sweeps} />
             {shaken && <Shaking key={shaken.n} module={module} blow={shaken} />}
             <LevelCompanions module={module} company={company} world={objectsWorld} />
+            <HandedThings module={module} world={objectsWorld} />
             <Meltwater module={module} melts={melts} ground={(x, z, near) => groundBelow(traversal.terrain, x, z, near + 0.5)} />
             <ElliPlayer
               view={view}

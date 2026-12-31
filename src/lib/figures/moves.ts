@@ -29,7 +29,7 @@ export interface Gait {
   always?: true;
 }
 
-export interface Move extends MadeMove {
+export interface Move extends Omit<MadeMove, "arms"> {
   /** How long it takes, or how long one round of it does. */
   seconds: number;
   /** How long a person takes to come into it from whatever they did before. */

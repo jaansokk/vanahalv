@@ -340,6 +340,13 @@ export function leavesIn(module: LevelModule, staging: Staging): Area | null {
   return begun(module, staging).reduce<Area | null>((now, b) => b.elli?.leaves ?? now, null);
 }
 
+/** What a beat has Elli do where she stands, with which beat: held up from the one that says so until one that says otherwise, or null. */
+export function doesIn(module: LevelModule, staging: Staging): { how: "hem" | "beckon"; since: number } | null {
+  const since = begun(module, staging).reduce((last, b, i) => (b.elli?.does === undefined ? last : i), -1);
+  const how = begun(module, staging)[since]?.elli?.does ?? null;
+  return how && { how, since };
+}
+
 /** What the beat the moment is in has Elli get up onto, or null. */
 export const ontoIn = (module: LevelModule, staging: Staging): Onto | null => begun(module, staging).at(-1)?.elli?.onto ?? null;
 

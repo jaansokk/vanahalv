@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { InteractionDef, LevelModule, LevelState, LightSourceDef, LocationDef, ObjectDef, Outcome } from "./contract";
 import yard from "./fixtures/cottage-yard.level";
 import ferry from "./fixtures/ferry-landing.level";
-import { ROOM_LIGHT, WINDOW_LIGHT, allShining, glowShares, roomAt, roomsLit, roomsOf, shiningAt, strengthAfter } from "./roomLight";
+import { ROOM_LIGHT, WINDOW_LIGHT, allShining, eased, glowShares, roomAt, roomsLit, roomsOf, shinesFrom, shiningAt, strengthAfter, type Easing, type InHands, type Shining } from "./roomLight";
 import { failAttempt, interact, startLevel } from "./state";
 import { walkLevel } from "./walkLevel";
 import { TIMES_OF_DAY } from "../timeOfDay";
@@ -106,6 +106,71 @@ describe("a room's own light", () => {
     expect(shiningAt(m, carried, "evening", { x: 3, y: 0, z: 3 })[0]).toMatchObject({ at: [3, ROOM_LIGHT.carried, 3], room: 0 });
     // Outside, it lights the yard round her, and nothing in the room.
     expect(shiningAt(m, carried, "evening", { x: 6, y: 0, z: 2 })[0]).toMatchObject({ at: [6, ROOM_LIGHT.carried, 2], room: -1 });
+  });
+
+  describe("in a companion's hands", () => {
+    const light: LightSourceDef = { id: "lamp-light", object: "lamp", colour: "#ffc27a", strength: 4, reach: 5, states: { out: 0 } };
+    const borne: ObjectDef = { ...lamp, state: "his", states: ["his", "out", "lit"], hiddenIn: ["his", "out"] };
+    const m = level([light], [borne], { companions: [{ id: "ann", name: "t", asset: "made:man-plain", bears: { object: "lamp", held: { his: "carry", out: "carry" } } }] });
+    const his = stateOf(m);
+    const elli = { x: 6, y: 0, z: 2 };
+    const at = (x: number, shown = 1): ReadonlyMap<string, InHands> => new Map([["lamp", { x, y: 0.9, z: 2, yaw: 0, shown }]]);
+
+    it("shines from where it is drawn there, in the room that is in, and as much as whoever bears it shows", () => {
+      expect(shiningAt(m, his, "evening", { ...elli, borne: at(3) })).toMatchObject([{ at: [3, 0.9 + ROOM_LIGHT.resting, 2], room: 0, strength: 4 }]);
+      expect(shiningAt(m, his, "evening", { ...elli, borne: at(-1) })).toMatchObject([{ at: [-1, 0.9 + ROOM_LIGHT.resting, 2], room: -1 }]);
+      expect(shiningAt(m, his, "evening", { ...elli, borne: at(3, 0.25) })).toMatchObject([{ strength: 1 }]);
+      expect(shiningAt(m, his, "evening", { ...elli, borne: at(3, 0) })).toEqual([]);
+      // Not drawn anywhere, it shines nowhere: never from where it last lay.
+      expect(shiningAt(m, his, "evening", { ...elli, borne: new Map() })).toEqual([]);
+      expect(shinesFrom(m, his.world, { ...elli, borne: at(3) }, "lamp-light")).toEqual([3, 0.9 + ROOM_LIGHT.resting, 2]);
+      expect(shinesFrom(m, his.world, elli, "lamp-light")).toBeNull();
+    });
+
+    it("glows and lights by its state there, though it isn't seen where it lies", () => {
+      expect(glowShares(m, his, "evening")).toEqual({ "lamp-light": 1 });
+      const out = stateOf(m, { lamp: { ...his.world.objects.lamp!, state: "out" } });
+      expect(glowShares(m, out, "evening")).toEqual({ "lamp-light": 0 });
+      expect(shiningAt(m, out, "evening", { ...elli, borne: at(3) })).toEqual([]);
+    });
+
+    it("counts in every room while its bearer is there, and in none while they are away", () => {
+      expect(roomsLit(m, his, "night")).toMatchObject([{ existing: false }]);
+      const away = { ...his, world: { ...his.world, companions: { ann: { doing: "away" as const } } } };
+      expect(roomsLit(m, away, "night")).toMatchObject([{ existing: true }]);
+    });
+
+    it("goes over a sill as one light: down in the one room while it comes up in the other, both from where it is", () => {
+      const rising = level([{ ...light, rises: 10 }], [borne], { companions: m.companions });
+      let now: ReadonlyMap<string, Easing> = eased(new Map(), shiningAt(rising, his, "evening", { ...elli, borne: at(-0.1) }), Infinity);
+      expect([...now.values()]).toMatchObject([{ room: -1, strength: 4 }]);
+      let least = Infinity;
+      for (let i = 1; i <= 180; i++) {
+        const x = 0.01 + i * 0.02;
+        now = eased(now, shiningAt(rising, his, "evening", { ...elli, borne: at(x) }), 1 / 60);
+        for (const s of now.values()) expect(s.at[0]).toBeCloseTo(x);
+        least = Math.min(least, [...now.values()].reduce((sum, s) => sum + s.strength, 0));
+      }
+      expect(least).toBeGreaterThan(3.5);
+      expect([...now.values()]).toMatchObject([{ room: 0 }]);
+      expect([...now.values()][0]!.strength).toBeGreaterThan(3.9);
+    });
+
+    it("goes out where it is by then, as slowly as it falls, and not where it was as it was put out", () => {
+      const s: Shining = { id: "coals", at: [0, 1, 0], colour: "#ff0000", strength: 6, reach: 4, room: -1, falls: 2 };
+      let now = eased(new Map(), [s], Infinity);
+      for (let i = 1; i <= 60; i++) now = eased(now, [], 1 / 60, () => [i / 60, 1, 0]);
+      expect([...now.values()][0]!.strength).toBeCloseTo(3);
+      expect([...now.values()][0]!.at[0]).toBeCloseTo(1);
+      for (let i = 0; i < 61; i++) now = eased(now, [], 1 / 60);
+      expect(now.size).toBe(0);
+      // Only dimmed, it falls as slowly, and stops there.
+      now = eased(new Map(), [s], Infinity);
+      for (let i = 0; i < 60; i++) now = eased(now, [{ ...s, strength: 1 }], 1 / 60);
+      expect([...now.values()][0]!.strength).toBeCloseTo(3);
+      for (let i = 0; i < 120; i++) now = eased(now, [{ ...s, strength: 1 }], 1 / 60);
+      expect([...now.values()][0]!.strength).toBe(1);
+    });
   });
 
   it("shines a lamp's light from the middle of its boxes that glow with it, turned with it, where it rests and in Elli's hands", () => {

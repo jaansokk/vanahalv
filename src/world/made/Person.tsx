@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Bone, DoubleSide, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type AnimationClip, type Box3, type MeshStandardMaterial, type Object3D } from "three";
 import bodyUrl from "../../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
+import { Bearing, type Palms } from "../../lib/figures/borne";
 import { BONES, rigFor, sourceOf } from "../../lib/figures/frame";
 import type { HangFrom } from "../../lib/figures/hang";
 import { gatheredIn, takeUp } from "../../lib/figures/held";
@@ -11,7 +12,7 @@ import { layHeld } from "../../lib/figures/holds";
 import { Performer, type Asked } from "../../lib/figures/performer";
 import { makePerson, type Made } from "../../lib/figures/person";
 import { reachOf } from "../../lib/figures/posture";
-import { LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
+import { GATHERED, LIFTED_CLOTH, TRAILING, pose } from "../../lib/figures/tables";
 import { shortSteps } from "../../lib/icePose";
 import { ICE } from "../../lib/traversal/ice";
 import { findPerson } from "../../lib/made/catalogue";
@@ -51,6 +52,8 @@ export interface PersonMotion {
   handsFree?: boolean;
   /** How it has its hat in its hands, if it does: by which of its movements it goes about with it, and what is in it. */
   hat?: Asked["hat"];
+  /** What they bear before them: by which of their movements, where their palms go on it, and what is told where it is then, in the figure's own space, as soon as they are posed. */
+  bears?: { by: string; palms: Palms; lays: (figure: Object3D, at: Matrix4) => void };
   /** What they have hold of with both hands, and how. */
   holds?: HoldNow;
   /** Holds it at one moment of the movement, from 0 to 1, for a still. */
@@ -122,11 +125,13 @@ function standUp(person: Made) {
   const scale = person.design.scale ?? 1;
   const from: HangFrom = { bones: rig.bones, inverse: person.inverses[BONES.indexOf("pelvis")]!, legs: person.legs };
   const reach = reachOf(rig);
+  const bearing = new Bearing();
   let stride = 1;
-  const step = (dt: number, { holds, short, ...asked }: Asked & Pick<PersonMotion, "holds" | "short">, drawn: number) => {
+  const step = (dt: number, { holds, short, bears, ...asked }: Asked & Pick<PersonMotion, "holds" | "short" | "bears">, drawn: number) => {
+    const fresh = performer.doing === "";
     stride += ((short ? ICE.share : 1) - stride) * (1 - Math.exp(-dt * SHORTENS));
     // Their steps are as much smaller as they are, and as much quicker on ice as they are short.
-    performer.step(dt, scale * stride === 1 ? asked : { ...asked, speed: asked.speed / scale / stride });
+    performer.step(dt, { ...asked, bears, speed: asked.speed / scale / stride });
     const { waits } = performer;
     if (waits) {
       pose(rig, waits);
@@ -135,6 +140,8 @@ function standUp(person: Made) {
     pose(rig, performer.pose);
     if (stride < 0.99 && asked.speed > 0.1) shortSteps(rig.bones, AHEAD, stride);
     if (holds) layHeld(rig, person.design.build, reach, holds, performer.pose, drawn);
+    bearing.lay(rig, bears?.palms ?? null, dt, performer.bears, performer.tips, drawn, fresh, Math.min(performer.pose[GATHERED]!, performer.pose[GATHERED + 1]!));
+    bears?.lays(mesh, bearing.at);
     net?.hang(from, performer.seated, performer.seat, performer.pose[LIFTED_CLOTH], gatheredIn(rig, performer.pose));
     if (!waits) takeUp(rig, performer, person.held, held);
     person.trail?.lay(rig, performer.pose[TRAILING]!, performer.pose[TRAILING + 1]!, trail);
