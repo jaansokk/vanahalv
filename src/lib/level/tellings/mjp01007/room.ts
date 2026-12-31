@@ -98,9 +98,9 @@ const fills = (from: number, many: number): MomentDef => ({
 });
 const seen = (places: readonly string[]) => Object.fromEntries(places.map((p) => [`at-${p}`, { state: "full" }]));
 const GUESTS = {
-  rich: comesTo({ x: -13.3, z: 0.35 }),
-  kinsman: comesTo({ x: -14.4, z: -0.5 }),
-  kinswoman: comesTo({ x: -14.9, z: 0.6 }),
+  rich: comesTo({ x: -13.3, z: 0.7 }),
+  kinsman: comesTo({ x: -14.3, z: -0.1 }),
+  kinswoman: comesTo({ x: -15, z: 0.4 }),
 };
 /** Each load fills as many places as it has bowls, in whatever order they come. */
 const setDown = (ctx: LevelContext): Outcome => {
@@ -119,6 +119,8 @@ const THE_BED = by(HOUSE.bed.x, HOUSE.bed.z, FLOOR + 0.5);
 const THE_HEARTH = by(HEARTH.x, HEARTH.z, FLOOR + 0.2);
 /** What he needs free to stand at the table's end, and at the hearth. */
 const about = ({ x, z }: { x: number; z: number }, far = 0.45) => ({ x: [x - far, x + far], z: [z - far, z + far] }) as const;
+/** Where the shutter goes as it swings into the room. */
+const ITS_SWING = { x: [by(SHUTTER.x, 0).x, by(SHUTTER.x + 0.62, 0).x], z: [by(0, SHUTTER.z - 0.35).z, by(0, SHUTTER.z + 0.6).z] } as const;
 const moments: MomentDef[] = [
   {
     // He gets up, and turns his bowl over. There is nothing in it.
@@ -140,7 +142,8 @@ const moments: MomentDef[] = [
     // It swings in, and far up the lane two windows are lit.
     id: "it-swings",
     beats: [
-      { seconds: 0.9, objects: { shutter: { state: "swung" } }, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y) } },
+      { seconds: 0.4, waits: 1.5, objects: { shutter: { state: "shut" } }, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
+      { seconds: 0.9, objects: { shutter: { state: "swung" } } },
       { seconds: 3.2, objects: { shutter: { state: "swung" } }, away: { location: "lane", at: { x: -26.5, z: 0, y: 1.8 }, distance: 1.25 } },
       { seconds: 1.1, away: null, objects: { shutter: { state: "ajar" } } },
     ],
@@ -150,7 +153,7 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 0.8, waits: 4, walk: { poor: BY_THE_COALS }, elli: { face: COALS_AT, leaves: OVER_THE_COALS } },
       { seconds: 0.9, does: { poor: "tip-out" }, face: { poor: COALS_AT } },
-      { seconds: 1.9, does: { poor: "tip-out" }, face: { poor: COALS_AT }, objects: { shirt: { state: "tipped" }, coals: { state: "rolling-in" } } },
+      { seconds: 1.9, does: { poor: "tip-out" }, face: { poor: COALS_AT }, objects: { shirt: { state: "tipped", at: COALS_AT }, coals: { state: "rolling-in" } } },
       { seconds: 2, objects: { coals: { state: "cold" } }, face: { poor: COALS_AT } },
       { seconds: 4.2, quote: "what-trick", does: { poor: "palm-down" }, face: { poor: COALS_AT } },
     ],
@@ -169,7 +172,8 @@ const moments: MomentDef[] = [
     // The shutter fits. Then the cracks close, one by one, and the partition goes down into the floor.
     id: "a-new-house",
     beats: [
-      { seconds: 0.8, objects: { shutter: { state: "shut" } }, elli: { face: by(-0.4, 0, FLOOR + 1) } },
+      { seconds: 0.2, waits: 1.5, elli: { face: by(SHUTTER.x, SHUTTER.z, SHUTTER.y), leaves: ITS_SWING } },
+      { seconds: 0.8, objects: { shutter: { state: "shut" } } },
       { seconds: MENDING[0]!.seconds, quote: "make-me-a-house", objects: MENDING[0]!.objects!, elli: { face: by(0.6, -0.6, FLOOR + 0.6) }, camera: by(0.8, -0.6) },
       { seconds: MENDING[1]!.seconds, objects: MENDED, glides: { book: { to: BOOK_AFTER } }, camera: by(0.8, -0.6) },
       { seconds: 1.4, waits: 2, walk: { poor: AT_THE_END }, objects: SET_OUT, camera: by(0.8, -0.6) },
@@ -181,7 +185,7 @@ const moments: MomentDef[] = [
     id: "his-own",
     beats: [
       { ...HOT, objects: { coals: { state: "glowing" }, bowl: { state: "steaming", at: COALS_AT } } },
-      { seconds: 2.2, waits: 3, walk: { poor: BY_HIS_PLACE }, objects: { bowl: { state: "none" } } },
+      { seconds: 2.2, waits: 3, walk: { poor: BY_HIS_PLACE }, objects: { bowl: { state: "brought" } } },
       { seconds: 2.4, face: { poor: top(PLACES.host.x, PLACES.host.z) }, objects: { bowl: { state: "full", at: top(PLACES.host.x, PLACES.host.z) } }, elli: { face: { ...BY_HIS_PLACE, y: 1.2 } } },
       { seconds: 2, waits: 2, walk: { poor: BY_THE_COALS } },
     ],
@@ -194,7 +198,7 @@ const moments: MomentDef[] = [
 const arrivals: ArrivalDef[] = [
   {
     id: "they-go-out",
-    area: { x: [-4.8, 4.8], z: [-7.9, 9] },
+    area: { x: [-4.8, 4.8], z: [-8, 9] },
     active: (ctx) => ctx.solved("woken") && !ctx.solved("door-open") && ctx.world.objects["poor-door"]!.state === "open",
     act: () => ({ companions: { poor: FOLLOWS }, solve: "door-open", checkpoint: "at-the-door" }),
   },
@@ -281,7 +285,7 @@ export const roomScene: Scene = {
     { id: "new-house" },
     { id: "first-bowl" },
     { id: "enough" },
-  ].map((e) => ({ ...e, area: { x: [-4.8, 4.8] as const, z: [-7.9, -3.6] as const } })),
+  ].map((e) => ({ ...e, area: { x: [-4.8, 4.8] as const, z: [-8, POOR_DOOR.z] as const } })),
   interactions: [
     // She won't leave him asleep. A door only opens, so what comes of that is an arrival's (`they-go-out`).
     ...doors.map((d): InteractionDef => ({ ...d, offered: (ctx) => ctx.solved("woken") && (d.offered?.(ctx) ?? true) })),

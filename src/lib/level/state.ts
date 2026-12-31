@@ -17,6 +17,7 @@ import {
   type Json,
   type KeptState,
   type LevelContext,
+  type Area,
   type LevelModule,
   type LevelSave,
   type LevelState,
@@ -115,6 +116,8 @@ export interface Offer extends Placed {
   sweep?: Id;
   /** Whether it gives away or spends what Elli carries, or leaves: see `InteractionDef.consequential`. */
   consequential?: boolean;
+  /** Ground she must stand on for it: see `InteractionDef.from`. */
+  from?: Area;
 }
 
 /**
@@ -304,6 +307,7 @@ function listOffers(module: LevelModule, state: LevelState, sweeps: Sweeps = sti
     if ("object" in i.target) offer.object = i.target.object;
     if ("sweep" in i.target) offer.sweep = i.target.sweep;
     if (i.consequential === true) offer.consequential = true;
+    if (i.from) offer.from = i.from;
     list.push(offer);
   }
   const carrying = state.world.carrying;
@@ -394,6 +398,7 @@ export function inReachAt(module: LevelModule, state: LevelState, at: Place, sta
   return list.filter(
     (o): o is Offer & { place: Place } =>
       o.place !== null &&
+      (!o.from || inArea(o.from, at)) &&
       !stance.withheld?.(o) &&
       !(stance.swimming === true && o.kind === "take") &&
       !(o.kind === "read" && (stance.swimming === true || !standing)) &&

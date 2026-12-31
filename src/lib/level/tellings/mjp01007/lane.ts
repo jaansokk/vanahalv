@@ -42,10 +42,10 @@ const moments: MomentDef[] = [
     // Elli holds hers out. He looks from her to the shovel, and gathers up his own.
     id: "the-gift",
     beats: [
-      { seconds: 1, face: { poor: { x: FIRE.x, z: 0.4 }, tall: ASKS }, does: { tall: "scoop" }, away: NEARER },
+      { seconds: 1, face: { poor: { x: FIRE.x, z: 0.4 }, tall: ASKS }, does: { tall: "scoop" }, elli: { does: "hem", face: { ...ASKS, y: 1.3 } }, away: NEARER },
       { seconds: 1.6, does: { poor: "gather-shirt", tall: "scoop" }, face: { poor: TALL, tall: ASKS } },
       { seconds: 2.3, does: { tall: "tip-shovel" }, objects: { shirt: { state: "empty" } }, face: { poor: TALL, tall: ASKS } },
-      { seconds: 2.1, does: { tall: "tip-shovel" }, objects: { shirt: { state: "full" } }, face: { poor: TALL, tall: ASKS } },
+      { seconds: 2.1, does: { tall: "tip-shovel" }, objects: { shirt: { state: "full" } }, elli: { does: null }, face: { poor: TALL, tall: ASKS } },
       { seconds: 2.8, does: { poor: "arms-length", tall: "shovel-rest" }, face: { poor: TALL, tall: ASKS } },
       { seconds: 1.2, away: null, face: { poor: { x: 0, z: 0 } } },
     ],
@@ -124,6 +124,7 @@ export const laneScene: Scene = {
       target: { place: { location: PLACE, x: FIRE.x - 0.2, z: -0.45, y: 0.6 } },
       prompt: "hold-out-hem",
       reach: 2.4,
+      gesture: "hem",
       offered: (ctx) => ctx.solved("asked") && !ctx.solved("gift"),
       act: () => ({ stage: "the-gift", companions: { poor: waitsAt(BEFORE_THE_RAIL), bent: waitsAt(BENT, { does: "warm-hands" }), tall: waitsAt(TALL, { does: "shovel-rest" }) }, objects: { shirt: { state: "full" } }, solve: "gift", checkpoint: "by-the-fire" }),
     },

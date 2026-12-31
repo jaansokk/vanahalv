@@ -2,7 +2,7 @@
 // lever that gives only on the third pull, counted in a fact.
 import { describe, expect, it } from "vitest";
 import type { LevelContext, LevelModule, LevelState, Place } from "./contract";
-import { commitStaged, FALL_DEPTH, FELL, failAttempt, failStaged, fallLimit, footing, hazardAt, interact, isJson, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Staged, type Step } from "./state";
+import { commitStaged, FALL_DEPTH, FELL, failAttempt, failStaged, fallLimit, footing, hazardAt, interact, isJson, letGo, offerAt, offers, reach, restoreSave, snapshot, startLevel, worldShown, type Staged, type Step, inReachAt, offersNear } from "./state";
 
 const ROOM: Place = { location: "room", x: 2, z: 2 };
 const PORCH: Place = { location: "porch", x: 8, z: 0 };
@@ -129,6 +129,13 @@ describe("what Interact offers", () => {
     expect(state.world.carrying).toBe("cup");
     expect(state.world.objects.cup!.place).toBe("carried");
     expect(ids(state)).toEqual(["pull", "pour", "put:cup"]);
+  });
+
+  it("offers what is done from one side only to whoever stands there", () => {
+    const [x, z] = [offers(level, start())[0]!.place!.x, offers(level, start())[0]!.place!.z];
+    const sided = { ...level, interactions: level.interactions!.map((i) => (i.id === "pull" ? { ...i, from: { x: [x, x + 3], z: [z - 3, z + 3] } } : i)) } as typeof level;
+    const has = (dx: number) => offersNear(sided, start(), { location: "room", x: x + dx, z }).length > 0 && inReachAt(sided, start(), { location: "room", x: x + dx, z }).some((o) => o.id === "pull");
+    expect([has(0.4), has(-0.4)]).toEqual([true, false]);
   });
 
   it("doesn't offer to put down what she keeps for now", () => {

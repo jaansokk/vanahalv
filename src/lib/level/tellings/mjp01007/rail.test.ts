@@ -19,12 +19,12 @@ describe("the rail", () => {
   const home = comes(level, at("the-gift"), LANE).state;
 
   it("stays down for whoever stands on the lane's side, and he waits before it", () => {
-    const tried = does(level, home, "lift-the-rail", LANE);
+    const tried = does(level, home, "try-the-rail", LANE);
     expect(rail(tried)).toBe("low-marked");
     expect(tried.world.solved).not.toContain("rail-home");
     expect(place(tried, "poor")).toMatchObject(BEFORE_THE_RAIL);
     // And as often as she likes.
-    expect(offered(level, tried, LANE)).toBe("lift-the-rail");
+    expect(offered(level, tried, LANE)).toBe("try-the-rail");
   });
 
   it("goes up from the house's side, and only then does he come through", () => {

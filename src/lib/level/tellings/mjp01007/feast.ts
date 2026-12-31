@@ -22,6 +22,10 @@ const HE_BRINGS_IT = { x: BREAD_AT.x + 0.42, z: BREAD_AT.z + 0.38, y: FLOOR } as
 /** Where the rich brother waits for her, to one side of the way in, and where the host comes out to him behind the post. */
 export const HE_WAITS = { x: STEP.x + 1.15, z: STEP.z + 0.75 } as const;
 const THE_HOST = { x: STEP.x + 0.55, z: STEP.z + 0.6 } as const;
+/** Where his kin gather before they go in, one after the other: behind the bench nobody gets past anybody. */
+const BY_THE_STEP = { kinsman: { x: STEP.x - 1.45, z: STEP.z + 0.45 }, kinswoman: { x: STEP.x - 2.4, z: STEP.z + 0.75 } } as const;
+/** Whether he is past the front of the table, or behind it already. */
+const roundTheTable = (his: { x: number; z: number } | null): boolean => his !== null && his.z < POOR_DOOR.z && (his.x > by(0.4, 0).x || his.z < by(0, -2).z);
 const f = (ctx: LevelContext) => ctx.world.facts;
 const THE_ASH = { x: ASH.x - 1, z: 0, y: 1.2 } as const;
 
@@ -38,8 +42,9 @@ const moments: MomentDef[] = [
     beats: [
       { seconds: 1.6, waits: 3, quote: "all-his-kin", elli: { face: { x: FENCE, z: 0, y: 1.4 }, leaves: { x: [-3, THE_HOST.x + 0.5], z: [-4.6, THE_HOST.z + 0.5] } }, camera: { x: FENCE + 1, z: 0 } },
       { seconds: 2, waits: 2, walk: { rich: LIFTS.lane }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 1.6, does: { rich: "raise-rail" }, objects: { rail: { state: "high" } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 1, z: 0 } },
-      { seconds: 1.8, waits: 4.5, does: { rich: "hold-rail" }, walk: { kinsman: { x: FENCE + 3, z: -0.4 }, kinswoman: { x: FENCE + 1.8, z: -0.1 } }, face: { rich: { x: FENCE, z: 1.1 } }, camera: { x: FENCE + 2, z: 0 } },
+      { seconds: 0.8, does: { rich: "raise-rail" }, face: { rich: { x: FENCE + 0.14, z: LIFTS.lane.z } }, camera: { x: FENCE + 1, z: 0 } },
+      { seconds: 1.8, does: { rich: "raise-rail" }, objects: { rail: { state: "high" } }, face: { rich: { x: FENCE + 0.14, z: LIFTS.lane.z } }, camera: { x: FENCE + 1, z: 0 } },
+      { seconds: 1.8, waits: 4.5, does: { rich: "hold-rail" }, walk: { kinsman: { x: FENCE + 3, z: -0.05 }, kinswoman: { x: FENCE + 1.8, z: 0 } }, face: { rich: { x: FENCE + 0.14, z: LIFTS.lane.z } }, camera: { x: FENCE + 2, z: 0 } },
     ],
   },
   {
@@ -59,6 +64,7 @@ const moments: MomentDef[] = [
     // By his stool he lets go of his shirt, and sits. His brother comes round the table with bread, and holds it out.
     id: "his-stool",
     beats: [
+      { seconds: 0.1, waits: 2, elli: { leaves: { x: [BY_HIS_PLACE.x - 0.45, BY_HIS_PLACE.x + 0.45], z: [BY_HIS_PLACE.z - 0.45, BY_HIS_PLACE.z + 0.45] } } },
       { seconds: 0.6, waits: 3, walk: { rich: BY_HIS_STOOL }, elli: { face: { ...by(TABLE.left, TABLE.z), y: 1 }, leaves: { x: [GUESTS_SEAT.x - 0.5, HE_BRINGS_IT.x + 0.4], z: [GUESTS_SEAT.z - 0.4, HE_BRINGS_IT.z + 0.4] } } },
       { seconds: 2, sit: { rich: GUESTS_SEAT }, walk: { poor: BY_HIS_PLACE } },
       { seconds: 2.2, does: { rich: "bowl-up", poor: "tear-bread" }, face: { poor: GUESTS_SEAT }, objects: { "at-guest": { state: "none" }, "host-bread": { state: "torn" } } },
@@ -78,6 +84,18 @@ const arrivals: ArrivalDef[] = [
     area: { x: [-16.2, 8], z: [-14, 9] },
     active: (ctx) => ctx.solved("guests-in") && !f(ctx)["he-is-in"] && near(ctx, "rich", HE_WAITS, 0.6) && (["kinsman", "kinswoman"] as const).every((id) => (ctx.companion(id)?.x ?? 0) > FENCE + 0.8),
     act: () => ({ objects: { rail: { state: "low-marked" } }, facts: { "he-is-in": true }, checkpoint: "on-the-step" }),
+  },
+  {
+    id: "the-first-goes-in",
+    area: { x: [-16.2, 8], z: [-14, 9] },
+    active: (ctx) => ctx.solved("guests-in") && !ctx.solved("confided") && near(ctx, "kinsman", BY_THE_STEP.kinsman, 0.6),
+    act: () => ({ companions: { kinsman: waitsAt(beforeIt(FAR!)) } }),
+  },
+  {
+    id: "the-second-goes-in",
+    area: { x: [-16.2, 8], z: [-14, 9] },
+    active: (ctx) => ctx.solved("guests-in") && !ctx.solved("confided") && near(ctx, "kinswoman", BY_THE_STEP.kinswoman, 0.6) && roundTheTable(ctx.companion("kinsman")),
+    act: () => ({ companions: { kinswoman: waitsAt(beforeIt(BY_THE_END!)) } }),
   },
   {
     id: "the-confidence",
@@ -123,11 +141,12 @@ export const feastScene: Scene = {
       target: { place: { location: YARD, x: POOR_DOOR.x + 0.3, z: STEP.z + 0.3, y: 0.6 } },
       prompt: "beckon",
       reach: 2.6,
+      gesture: "beckon",
       offered: (ctx) => ctx.solved("enough") && !ctx.solved("guests-in") && ctx.world.carrying === null,
       act: () => ({
         stage: "they-come",
         objects: { rail: { state: "high" } },
-        companions: { kinsman: waitsAt(beforeIt(FAR!)), kinswoman: waitsAt(beforeIt(BY_THE_END!)), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
+        companions: { kinsman: waitsAt(BY_THE_STEP.kinsman), kinswoman: waitsAt(BY_THE_STEP.kinswoman), rich: waitsAt(HE_WAITS), poor: waitsAt(THE_HOST) },
         solve: "guests-in",
         checkpoint: "on-the-step",
       }),

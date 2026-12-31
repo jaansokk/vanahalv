@@ -30,7 +30,7 @@ const guides: GuideDef[] = [
 const steps: GuidanceStepDef[] = [
   { id: "read-the-book", objective: "woken", target: { object: "book" }, clue: ["book"], stir: snow(ROOM, by(TABLE.left + 0.6, TABLE.z, FLOOR + TABLE.high)), guides: [] },
   { id: "go-out", objective: "door-open", target: { object: "poor-door" }, clue: ["poor-door"], stir: snow(ROOM, by(-2.1, 0.95, FLOOR)), guides: [] },
-  { id: "lift-it-together", objective: "rail-up", target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
+  { id: "raise-the-rail", objective: "rail-up", target: place("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.7 }), clue: ["rail", "stump"], stir: snow("poor-yard", { x: FENCE, z: RAIL.fork, y: 0.9 }), guides: [] },
   { id: "ask-his-brother", objective: "refused", target: place("rich-yard", { x: RICH_DOOR.x - 0.1, z: RICH_DOOR.z + 0.15, y: RICH_DOOR.floor + 0.8 }), clue: ["windows"], stir: snow("rich-yard", { x: RICH_DOOR.x + 0.9, z: RICH_DOOR.z + 2.2 }), guides: ["hare-to-the-windows"] },
   { id: "see-the-fire", objective: "asked", target: place("lane", { x: FIRE.x, z: -0.6 }), clue: ["ash-fire", "ash"], stir: sparks("lane", { x: FIRE.x, z: FIRE.z + 0.5, y: 0.4 }), guides: [] },
   { id: "show-the-fold", objective: "gift", target: place("lane", { x: FIRE.x - 0.2, z: -0.45, y: 0.6 }), clue: ["ash-fire", "ash"], stir: sparks("lane", { x: FIRE.x - 0.2, z: -0.9, y: 0.5 }), guides: [] },

@@ -75,6 +75,7 @@ const STATES: Readonly<Record<string, MadeState>> = {
   empty: { label: "Empty", parts: { porridge: SUNK, spoon: HIDDEN } },
   steaming: { label: "Filling, among the coals", seconds: 1.6, parts: { spoon: HIDDEN } },
   full: { label: "Full, a spoon in it", seconds: 0.3 },
+  brought: { label: "Full, in somebody's hands", seconds: 0.3 },
   eaten: { label: "Eaten", seconds: 0.8, parts: { porridge: SCRAPED, spoon: { turn: [0.5, 0.4, 0.62], about: [-0.03, 0.085, -0.02], at: [-0.03, -0.018, 0] } } },
 };
 

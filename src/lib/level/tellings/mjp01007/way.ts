@@ -13,8 +13,8 @@ export const SEAM = {
   poorYard: -16.2,
 } as const;
 
-/** The middle of each house. Both fronts face +z, towards the camera. Grown people look for their way on a grid of 0.3 m, and with the poor house 4 cm aside a line of it goes in between the gallery's post and wall. */
-export const POOR = { x: -0.04, z: -5 } as const;
+/** The middle of each house. Both fronts face +z, towards the camera. Grown people look for their way on a grid of 0.3 m, and with the poor house 4 cm aside and 10 cm back a line of it goes in between the gallery's post and wall, and another behind the bench. */
+export const POOR = { x: -0.04, z: -5.1 } as const;
 export const RICH = { x: -33.2, z: -15 } as const;
 /** A spot by the middle of the poor house. */
 export const by = (x: number, z: number, y?: number) => ({ x: POOR.x + x, z: POOR.z + z, ...(y === undefined ? {} : { y }) });
@@ -34,11 +34,11 @@ export const FENCE = -12;
 export const RAIL = { pin: -1.2, fork: 1.1, middle: -0.05 } as const;
 /** Beside the forks only a child gets through. The stump stands on the house's side of it. */
 export const GAP = { from: 1.2, to: 1.75, middle: 1.48 } as const;
-export const STUMP = { x: -11.42, z: 0.92, high: 0.45 } as const;
+export const STUMP = { x: -11.46, z: 0.9, high: 0.45 } as const;
 
 /** The ash behind the lane, and the travellers' fire by its trunk, far enough back for people to pass between it and Elli on her line. */
 export const ASH = { x: -21.2, z: 0 } as const;
-export const FIRE = { x: -24.5, z: -2 } as const;
+export const FIRE = { x: -24.5, z: -1.9 } as const;
 /** Where the rich brother stops before he steps up to them. */
 export const BEFORE_THEM = { x: -21.8, z: -0.85 } as const;
 

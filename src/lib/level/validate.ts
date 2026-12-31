@@ -769,6 +769,7 @@ export function validateLevel(candidate: unknown, options: ValidateOptions = {})
     if (x.waits === true && !(isRecord(x.target) && "sweep" in x.target)) add("malformed", `${path}.waits`, "Only what is done to a sweep waits for its moment: give it target: { sweep }.");
     if (x.jumps === true && !(isRecord(x.target) && "place" in x.target)) add("malformed", `${path}.jumps`, "She jumps from a spot on the ground: give it target: { place }.");
     if (x.reach !== undefined && !(isNumber(x.reach) && x.reach > 0)) add("bad-geometry", `${path}.reach`, "A reach is above 0.");
+    if (x.from !== undefined) area(x.from, `${path}.from`);
     const t = x.target;
     const kinds = isRecord(t) ? ["actor", "object", "place", "sweep"].filter((k) => k in t) : [];
     if (!isRecord(t) || kinds.length !== 1) return add("malformed", `${path}.target`, "A target is one of { actor }, { object }, { place } or { sweep }.");

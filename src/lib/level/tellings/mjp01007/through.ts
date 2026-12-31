@@ -23,6 +23,7 @@ export const STANDS = {
   beforeTheShelf: spot(3.45, -1.95),
   byTheStool: spot(TABLE.left + 0.05, TABLE.z + 0.7),
   onTheStep: [STEP.x - 0.2, STEP.z + 0.5],
+  beforeTheRail: [FENCE + 0.85, 0.3],
   houseSide: [FENCE + 0.75, 1.75],
   laneSide: [FENCE - 0.6, 0.75],
   gap: [FENCE, 1.48],
@@ -42,10 +43,10 @@ function upToTheChoice(p: Playthrough): void {
   walks(S.byTheDoor);
   act("open-poor-door");
   step("the-door-is-open");
-  walks([-2.125, -3], S.onTheStep, S.houseSide);
-  act("lift-the-rail");
+  walks([-2.125, -3], S.onTheStep, S.beforeTheRail);
+  act("lift-it-together");
   step("the-rail-is-up");
-  walks([FENCE - 1.4, 0], [FENCE - 3, 0]);
+  walks([FENCE + 0.6, 1.75], S.gap, [FENCE - 1, 1], [FENCE - 3, 0]);
   step("on-the-lane");
   walks([-20, 0], [-32, 0], [-34.8, -4], [-33.2, -9], S.atTheDoor);
   act("knock-at-the-rich-door");
@@ -80,7 +81,8 @@ function upToTheChoice(p: Playthrough): void {
   walks(S.byTheDoor, [-2.125, -3], S.onTheStep);
   act("beckon");
   step("the-guests-come");
-  walks([HE_WAITS.x + 0.2, HE_WAITS.z + 1]);
+  // While she is about the yard, his kin go in, one and then the other.
+  walks([1, 1], [2, 1], [1, 1], [HE_WAITS.x + 0.2, HE_WAITS.z + 1]);
   step("the-choice");
 }
 

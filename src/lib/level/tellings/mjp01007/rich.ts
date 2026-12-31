@@ -45,10 +45,10 @@ const moments: MomentDef[] = [
     // He opens, and the light falls out to the block. One holds out his hands, and the other puts his bread behind him.
     id: "refusal",
     beats: [
-      { seconds: 0.6, waits: 4, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, ASKS.x + 0.5], z: [D.z, D.z + 2.2] } } },
+      { seconds: 0.6, waits: 4, walk: { poor: ASKS }, elli: { face: AT_THE_DOOR, leaves: { x: [ASKS.x - 0.5, D.x + 0.2], z: [D.z, D.z + 2.4] } } },
       { seconds: 0.6, objects: doorStands("latch-up"), face: { poor: AT_THE_DOOR }, away: HIS_FRONT },
       { seconds: 1, enter: { rich: INSIDE }, objects: doorStands("open"), does: { rich: "hide-bread" }, face: { poor: INSIDE, rich: ASKS } },
-      { seconds: 4.6, quote: "to-his-brother", does: { poor: "ask-fire" }, face: { poor: INSIDE, rich: ASKS } },
+      { seconds: 4.8, quote: "to-his-brother", does: { poor: "ask-fire" }, face: { poor: INSIDE, rich: ASKS } },
       { seconds: 3.2, quote: "i-wont", does: { rich: "hide-bread", poor: "ask-fire" }, face: { poor: INSIDE, rich: ASKS } },
       { seconds: 1.4, objects: doorStands("shut"), vanish: ["rich"], walk: { poor: TURNED_AWAY }, elli: { face: { ...TURNED_AWAY, y: 1 } } },
       // Far down the lane a second light has come up.
@@ -75,7 +75,7 @@ const moments: MomentDef[] = [
       { seconds: 0.6, waits: 2, walk: { rich: { x: D.x - 0.1, z: D.z + 0.55, y: D.floor } } },
       { seconds: 1.4, waits: 2, walk: { rich: TIPS_IT } },
       { seconds: 0.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT } },
-      { seconds: 1.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped" }, "hall-coals": { state: "rolling" } } },
+      { seconds: 1.9, does: { rich: "tip-out" }, face: { rich: FALLS_AT }, objects: { "his-shirt": { state: "tipped", at: FALLS_AT }, "hall-coals": { state: "rolling" } } },
       { seconds: 2, objects: windowsAre("lit") },
       { seconds: 4, does: { rich: "empty-palm" }, face: { rich: { x: D.x, z: D.z + 3 } } },
     ],
@@ -146,6 +146,9 @@ export const richScene: Scene = {
       target: { place: { location: PLACE, x: D.x + 0.05, z: D.z + 0.15, y: D.floor + 0.8 } },
       prompt: "knock",
       reach: 1.6,
+      // Not from the corner to the left of it: that is where whoever asks stands.
+      from: { x: [D.x - 0.45, D.x + 1.3], z: [D.z, D.z + 3] },
+      gesture: "knock",
       // With him beside her there is only the latch.
       offered: (ctx) => !(ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.8)),
       act: (ctx) =>

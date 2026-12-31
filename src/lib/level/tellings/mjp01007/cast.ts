@@ -2,13 +2,15 @@
 
 import { placePerson, type CompanionChange, type CompanionDef, type Line, type Spot } from "@vanahalv/level";
 import { IN_BED } from "./houses";
-import { beforeIt, FIRE, seatAt, RICH_DOOR, SEAM } from "./way";
+import { beforeIt, FIRE, POOR_DOOR, RICH_DOOR, seatAt, SEAM } from "./way";
 
 export const MADE = { poor: "man-poor", rich: "man-rich", kinsman: "man-young", kinswoman: "woman-plain", tall: "traveller-tall", bent: "traveller-bent" } as const;
 export type Who = keyof typeof MADE;
 
 /** The poor house's door is 1.7 m high, and nobody bends their head yet. */
 const UNDER_THE_LINTEL = 1.68;
+/** Each brother has the coals in the front of his own shirt, as something of the level's: `lane.ts` says where they come from. */
+const inHisShirt = (object: string) => ({ object, held: { empty: "bear-shirt", full: "bear-shirt", rolled: "bear-shirt" } }) as const;
 const cast = (id: Who): CompanionDef => {
   const { asset, height } = placePerson(MADE[id]);
   return { id, name: id, asset: asset!, height: id === "tall" ? height : Math.min(height, UNDER_THE_LINTEL), walks: true, starts: "away" };
@@ -17,14 +19,14 @@ const cast = (id: Who): CompanionDef => {
 /** By the fire under the ash, seen from the side: the tall one across from whoever asks, as far from him and from the fire as his shovel reaches, and the bent one behind it. */
 export const BY_THE_FIRE = {
   tall: { x: FIRE.x + 0.74, z: FIRE.z + 0.6 },
-  bent: { x: FIRE.x + 0.08, z: FIRE.z - 0.75 },
+  bent: { x: FIRE.x + 0.06, z: FIRE.z - 0.73 },
   /** Where each brother in turn stands to ask, with his own way home, or his windows, behind him. */
   asks: { x: FIRE.x - 0.6, z: FIRE.z + 0.65 },
 } as const;
 
 export const COMPANIONS: readonly CompanionDef[] = [
-  { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", ...beforeIt(IN_BED) }, stays: { sit: seatAt(IN_BED), does: "sleep-cold" } },
-  cast("rich"),
+  { ...cast("poor"), starts: "waiting", waits: { location: "poor-room", ...beforeIt(IN_BED) }, stays: { sit: seatAt(IN_BED), does: "sleep-cold" }, bears: [inHisShirt("shirt"), { object: "bowl", held: { brought: "carry" } }] },
+  { ...cast("rich"), bears: inHisShirt("his-shirt") },
   cast("kinsman"),
   cast("kinswoman"),
   cast("tall"),
@@ -42,7 +44,7 @@ export const NAMES: Readonly<Record<string, Line>> = {
 
 /** Which location a spot is in, for whoever is told to wait there. */
 export const whereabouts = ({ x, z }: Spot): string => {
-  if (z < -3.6 && x > -5) return "poor-room";
+  if (z < POOR_DOOR.z && x > -5) return "poor-room";
   if (z < RICH_DOOR.z && x < SEAM.richYard) return "rich-hall";
   return x > SEAM.poorYard ? "poor-yard" : x > SEAM.richYard ? (z > -3 ? "lane" : "before-the-house") : "rich-yard";
 };

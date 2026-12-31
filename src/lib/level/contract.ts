@@ -477,6 +477,8 @@ export interface InteractionDef {
   prompt: TextKey;
   /** How near Elli must stand, in metres on the ground: 1.2 by default. */
   reach?: number;
+  /** Ground she must stand on besides, where it means something else from another side, as a rail lifted from this side of a fence: anywhere by default. */
+  from?: Area;
   /**
    * Whether it gives away or spends what she carries, or leaves the level, so that it mustn't happen
    * by surprise: it is offered only while Elli faces it, so it never wins over another target, or
