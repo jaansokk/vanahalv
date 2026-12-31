@@ -2,15 +2,16 @@
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place, Spot } from "@vanahalv/level";
 import level from "../mjp01007.level";
-import { gather } from "../../companions";
-import { actOut } from "../../companionsTesting";
+import { gather, standsOf } from "../../companions";
+import { actOut, walker } from "../../companionsTesting";
 import { comes, does, offered, resumed, stopsOn } from "../../playTesting";
 import { groundDistance } from "../../place";
 import { KEEP_MARGIN } from "../../reach";
 import type { Stands } from "../../state";
 import { walkable } from "../../walking";
 import { bandOf, bandVelocity, movementView, shotAt } from "../../turns";
-import { HER_HAND } from "./rich";
+import { plays } from "./plays";
+import { BEFORE_HIS_DOOR, HER_HAND } from "./rich";
 import { STANDS, through } from "./through";
 import { FENCE, RICH_DOOR } from "./way";
 
@@ -96,6 +97,27 @@ describe("the rich brother's door", () => {
     const tries = comes(level, given, beside);
     expect([tries.happened, offered(level, tries.state, beside)]).toEqual([["he-tries-the-latch"], expect.stringMatching(/^lift-the-latch/)]);
     expect(comes(level, given, { ...beside, x: RICH_DOOR.x + 2.6 }).happened).toEqual([]);
+  });
+
+  it.each([
+    ["on the spot where he is to stand", 0.38, 0.8],
+    ["where she has knocked", 0.45, 0.5],
+    ["on the steps", 0, 1.9],
+    ["before the steps", 0.1, 2.7],
+  ] as const)("is his to try with her %s before him, and isn't offered before he is on the porch", { timeout: 60_000 }, (_, x, z) => {
+    const play = plays(at("the-second-gift"), { location: "rich-yard", x: RICH_DOOR.x + x, z: RICH_DOOR.z + z, y: z < 1.5 ? RICH_DOOR.floor : z < 2.4 ? 0.2 : 0 });
+    // He comes along the front of his house, and she is there already.
+    play.o.company = { ...play.o.company, walkers: play.o.company.walkers.map((w) => (w.id === "rich" ? { ...w, x: RICH_DOOR.x + 8, z: RICH_DOOR.z + 2.4, y: 0 } : w)) };
+    const tries = () => play.happened.some((h) => h.id === "he-tries-the-latch");
+    const latch = () => offered(level, play.o.state, { location: "rich-yard", ...play.o.feet }, undefined, standsOf(level, play.o.company))?.startsWith("lift-the-latch") ?? false;
+    play.runs(20, () => {
+      if (!tries()) expect(latch()).toBe(false);
+      return tries();
+    });
+    expect(tries()).toBe(true);
+    const he = walker(play.o, "rich");
+    expect(Math.hypot(he.x - BEFORE_HIS_DOOR.x, he.z - BEFORE_HIS_DOOR.z)).toBeLessThan(0.3);
+    expect(latch()).toBe(true);
   });
 
   it("leaves her where the latch is offered, wherever she is as he tries it", () => {

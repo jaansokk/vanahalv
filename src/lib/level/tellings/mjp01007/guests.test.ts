@@ -1,12 +1,11 @@
 // The guests at the rail, with everybody walking and the time running: from her beckoning, or from the rail
 // that she lays up for them, until the brothers talk.
 import { describe, expect, it } from "vitest";
-import type { LevelState, Place } from "@vanahalv/level";
+import type { Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
-import { join, standsOf } from "../../companions";
-import { actOut, DT, frame, goTo, outing, RUN, walker, type Outing } from "../../companionsTesting";
+import { goTo, RUN, walker } from "../../companionsTesting";
 import { goes, offered } from "../../playTesting";
-import { arrivalAt, arrive, commitStaged, dueFor, interact, type Due, type Step } from "../../state";
+import { plays } from "./plays";
 import { STANDS, through } from "./through";
 import { FENCE, HE_WAITS } from "./way";
 
@@ -14,49 +13,6 @@ const enough = through(level).find((s) => s.name === "enough")!.state;
 const here = (x: number, z: number): Place => ({ location: "poor-yard", x, z });
 const [HOUSE, STEP] = [here(...STANDS.houseSide), here(...STANDS.onTheStep)];
 const GUESTS = ["rich", "kinsman", "kinswoman"] as const;
-
-/** Play with Elli on the step, or `from` elsewhere: everybody walks, the time runs, and what it brings about happens. */
-function plays(state: LevelState, from: Place = STEP) {
-  const o: Outing = { ...outing(level, state.checkpoint, 16 / 9, state), feet: { x: from.x, y: from.y ?? 0, z: from.z } };
-  const happened: { id: string; t: number }[] = [];
-  let t = 0;
-  let due: Due = {};
-  const rail = () => o.state.world.objects.rail!.state;
-  const takes = (step: Step): void => {
-    const held = step.events.find((e) => e.kind === "staged")?.staged;
-    if (!held) {
-      o.state = step.state;
-      o.company = join(o.company, step.events);
-      return;
-    }
-    const end = actOut(level, step.state, join(o.company, step.events), held.moment, at(), DT);
-    [o.company, o.feet] = [end.company, end.feet];
-    t += end.seconds;
-    takes(commitStaged(level, step.state, held, standsOf(level, end.company)));
-  };
-  const at = (): Place => ({ ...here(o.feet.x, o.feet.z), y: o.feet.y });
-  return {
-    o,
-    rail,
-    happened,
-    /** How long it has gone on, with all that was staged. */
-    time: () => t,
-    does: (id: string) => takes(interact(level, o.state, id, at(), undefined, standsOf(level, o.company))),
-    /** So many seconds of it, or until something is so. */
-    runs(seconds: number, until: () => boolean = () => false) {
-      for (let ran = 0; ran < seconds - 1e-6 && !until(); ran += DT) {
-        frame(o, 0, 0);
-        t += DT;
-        const stands = standsOf(level, o.company);
-        due = dueFor(level, o.state, at(), true, due, DT, stands);
-        const next = arrivalAt(level, o.state, at(), true, null, stands, due);
-        if (!next) continue;
-        happened.push({ id: next.id, t });
-        takes(arrive(level, o.state, next.id, at(), stands));
-      }
-    },
-  };
-}
 
 const out = goes(level, enough, here(-2.125, -3), STEP);
 
@@ -87,7 +43,7 @@ describe("the guests, asked in", () => {
     ["on the step", STEP.x, -1.6, 0.2],
     ["on the porch", -1.6, -2.7, 0.45],
   ])("get in past her too, who has gone to stand %s: she steps aside", { timeout: 60_000 }, (_, x, z, y) => {
-    const play = plays(out);
+    const play = plays(out, STEP);
     play.does("beckon");
     play.o.feet = { x, y, z };
     const talks = () => play.happened.some((h) => h.id === "the-confidence");
@@ -106,7 +62,7 @@ describe("the talk by the window", () => {
     ["out by the rail", [[-5, 0.2], [FENCE + 1.5, 0.5]]],
     ["on the far side of the yard", [[x, z + 2.2], [x + 4.5, z + 5]]],
   ] as const)("begins with her %s, where she ran as soon as they were called in", { timeout: 60_000 }, (_, way) => {
-    const play = plays(out);
+    const play = plays(out, STEP);
     play.does("beckon");
     for (const [x, z] of way) goTo(play.o, { x, z }, RUN());
     const talks = () => play.happened.some((h) => h.id === "the-confidence");

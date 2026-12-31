@@ -81,6 +81,13 @@ const BY_HIS_STEPS = { x: [D.x - 1.9, D.x + 1.9], z: [D.z, D.z + 3.8] } as const
 const REACHES_IT = { x: [D.x - 2.4, D.x + 2.4], z: [D.z, D.z + 4.4] } as const;
 /** The whole porch and its steps are his as he comes and goes, with the snow on either side of it, so that she goes down to before the steps, where his latch is hers to lift. */
 const THE_PORCH = { x: [D.x - 2.4, D.x + 2.4], z: [D.z, D.z + 2.5] } as const;
+/** Whether he stands on his porch, by the door. Beside it he is as near to it, but can't go in from there. */
+const isAtHisDoor = (ctx: LevelContext): boolean => {
+  const his = ctx.companion("rich");
+  return near(ctx, "rich", BEFORE_HIS_DOOR, 1.4) && his !== null && Math.abs(his.x - D.x) < 1.2;
+};
+/** Whether she stands where he is to go, on the porch or before its steps. */
+const isInHisWay = ({ at }: LevelContext): boolean => at !== null && Math.abs(at.x - D.x) < 1.6 && at.z < D.z + 3.2;
 /** A knock that nobody answers: snow comes off the lintel, seen from before the house, since the porch hides it from above. */
 const KNOCKS = { shaken: "nobody-opens", "shaken-again": "nobody-opens-again" } as const;
 /** The picture goes to him at the rail, and is back at the porch before play goes on: so far off it cuts, and never flies over the lane. */
@@ -114,7 +121,7 @@ const moments: MomentDef[] = [
   {
     id: "elbow",
     beats: [
-      { seconds: 0.6, waits: 2, walk: { rich: HIS_ELBOW }, elli: { face: LATCH, leaves: THE_PORCH }, away: HIS_PORCH },
+      { seconds: 0.6, waits: 5, walk: { rich: HIS_ELBOW }, elli: { face: LATCH, leaves: THE_PORCH }, away: HIS_PORCH },
       { seconds: 3.6, does: { rich: "elbow-latch" }, face: { rich: { x: HIS_ELBOW.x, z: D.z - 1 } }, elli: { face: LATCH } },
       { seconds: 0.6, waits: 1.5, walk: { rich: BEFORE_HIS_DOOR }, elli: { face: LATCH } },
     ],
@@ -158,9 +165,10 @@ const arrivals: ArrivalDef[] = [
   },
   {
     // As she comes up to the steps, and not from further off: where he leaves her the latch is hers to lift.
+    // Is she there before him, she makes room as he comes up, or he would stop beside the porch and get no further.
     id: "he-tries-the-latch",
     area: BY_HIS_STEPS,
-    active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.5),
+    active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, isInHisWay(ctx) ? 3 : 0.5),
     act: () => ({ stage: "elbow", checkpoint: "by-his-steps" }),
   },
 ];
@@ -175,7 +183,7 @@ const theLatch: InteractionDef = {
   gesture: "latch",
   // Not `consequential`, though it ends the level: she has chosen already, and nothing else is offered here that it could be taken for. Whoever comes up at a slant isn't quite turned to it, and would find nothing to do.
   from: REACHES_IT,
-  offered: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4),
+  offered: (ctx) => ctx.solved("second-gift") && isAtHisDoor(ctx),
   act: () => ({ stage: "his-own-fire", objects: { ...doorStands("open"), ...windowsAre("lit"), "his-shirt": { state: "spilt" }, "hall-coals": { state: "rolling" } }, end: "own-fire", checkpoint: "by-his-steps" }),
 };
 /** From where one of the porch's posts stands before it she reaches for the door beside it. So far to the right that by her own spot the latch is the nearer one, and her hand goes to it. */
@@ -257,7 +265,7 @@ export const richScene: Scene = {
       stands: KNOCKS_AT,
       gesture: "knock",
       // With him beside her there is only the latch.
-      offered: (ctx) => !(ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.4)),
+      offered: (ctx) => !(ctx.solved("second-gift") && isAtHisDoor(ctx)),
       act: (ctx): Outcome => {
         if (!ctx.solved("refused") && near(ctx, "poor", D, 5))
           return {
