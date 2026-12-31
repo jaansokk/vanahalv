@@ -22,9 +22,9 @@ const BEHIND_THE_ASH: Spot = { x: ASH.x + 0.1, z: ASH.z - 1.05 };
 const guides: GuideDef[] = [
   // Down the lane and into the yard as far as the porch, and in behind it.
   hare("hare-to-the-windows", {
-    path: [BEHIND_THE_ASH, { x: -22.6, z: 1.5 }, { x: -25, z: 1.7 }, { x: -31.6, z: 1.6 }, { x: -34.6, z: -2.4 }, { x: -34.6, z: -8.7 }],
+    path: [BEHIND_THE_ASH, { x: -22.6, z: 1.5 }, { x: -25, z: 1.7 }, { x: -31.6, z: 1.6 }, { x: -34.6, z: -2.4 }, { x: -35.2, z: -8.7 }],
     stops: [2, 4],
-    leave: [{ x: RICH_DOOR.x - 1.9, z: RICH_DOOR.z + 1.4 }, { x: RICH_DOOR.x - 2, z: RICH_DOOR.z + 0.5 }],
+    leave: [{ x: RICH_DOOR.x - 2.3, z: RICH_DOOR.z + 1.5 }, { x: RICH_DOOR.x - 1.95, z: RICH_DOOR.z + 0.5 }],
   }),
   // Back towards home, in at the gap and as far as the stump, and then home behind the house.
   hare("hare-through-the-gap", {

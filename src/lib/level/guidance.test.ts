@@ -476,6 +476,16 @@ describe("where a cue can start", () => {
     expect(cameraSees(walled, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
   });
 
+  it("sees past a bound of the country, which isn't drawn", () => {
+    const bound = { id: "before-the-camera", at: [0, 2, 9] as const, size: [20, 4, 0.2] as const };
+    const held = { ...meadow, shapes: [...meadow.shapes!, bound] };
+    const s = (startLevel(held) as { state: LevelState }).state;
+    const camera = { position: { x: 0, y: 1.5, z: 14 }, target: { x: 0, y: 0.6, z: 0 }, fov: 40, aspect: 1.6 };
+    const sees = (m: LevelModule) => cameraSees(m, s, { location: "meadow", x: 0, z: 2 }, camera)({ x: 0, y: 0.6, z: 2 });
+    expect(sees(held)).toBe(false);
+    expect(sees({ ...held, landscape: { seed: 1, ground: [], bounds: [bound.id] } })).toBe(true);
+  });
+
   it("asks the camera what is in the frame, clear of its edges", () => {
     const camera = { position: { x: 0, y: 10, z: 10 }, target: { x: 0, y: 0, z: 0 }, fov: 40, aspect: 1.6 };
     expect(inFrame(camera, { x: 0, y: 0, z: 0 })).toBe(true);

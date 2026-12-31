@@ -178,6 +178,8 @@ export function cameraSees(module: LevelModule, state: LevelState, feet: Place, 
   const fades = stepFades(module, state.world, shotAt(module, feet.location, feet));
   const faded = [
     ...(module.shapes ?? []).filter((s) => goneBy(fades, wallsKey(s.hiddenFrom)) === 1).map((s) => s.id),
+    // Nor does what isn't drawn: a side lane has a bound of the country right before the camera.
+    ...(module.landscape?.bounds ?? []),
     ...terrain.solids.filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 1).map((s) => s.id),
   ];
   return (p) => {
