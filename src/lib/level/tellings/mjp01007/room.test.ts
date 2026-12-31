@@ -1,16 +1,19 @@
 // The cold room by the level's rules: what is offered at its table and its hearth, before he is awake and after.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
+import { ISO_OFFSET } from "../../../controls";
 import { madeCover } from "../../../made/cover";
 import { ELLI } from "../../../traversal/body";
 import level from "../mjp01007.level";
+import { gather } from "../../companions";
+import { actOut } from "../../companionsTesting";
 import { stepFades } from "../../fading";
 import { CONCEALMENT, bodyHidden, hiddenBy, occluders } from "../../occlusion";
 import { does, offered } from "../../playTesting";
 import { shotAt, shotPose } from "../../turns";
-import { SHELF, TABLE } from "./room";
+import { COALS, SHELF, TABLE } from "./room";
 import { through } from "./through";
-import { by } from "./way";
+import { by, POOR } from "./way";
 
 const at = (name: string): LevelState => through(level).find((s) => s.name === name)!.state;
 const inRoom = (x: number, z: number): Place => ({ location: "poor-room", ...by(x, z), y: 0.45 });
@@ -55,18 +58,20 @@ describe("the stick in the cold ash", () => {
 describe("Elli in the room", () => {
   /** Her head, shoulders, hands, hips, knees and feet, as a grown body's, so far aside and so high, turned to the camera. */
   const JOINTS = [[0, 1.66], [0, 1.48], [-0.2, 1.36], [0.2, 1.36], [-0.24, 0.84], [0.24, 0.84], [-0.1, 0.92], [0.1, 0.92], [-0.1, 0.48], [0.1, 0.48], [-0.1, 0.08], [0.1, 0.08]] as const;
-  /** What of her the camera doesn't see where she stands at `p`: how many of her points, and whether she counts as hidden. */
-  const seenAt = (state: LevelState, p: Place) => {
+  /** What of her the camera doesn't see where she stands at `p`: how many of her points, and whether she counts as hidden. `wide` is 0.7 where she faces it or away, and less from the side. */
+  const seenAt = (state: LevelState, p: Place, wide = 0.7) => {
     const feet = { x: p.x, y: 0.45, z: p.z };
     const shot = shotAt(level, p.location, feet);
     const eye = shotPose(shot, feet).position;
     const solids = hiddenBy(occluders(level, state.world, stepFades(level, state.world, shot)));
     const cover = madeCover(level, state.world);
     const sight = (from: typeof eye, to: typeof eye) => solids(from, to) || cover(from, to);
-    const points = JOINTS.map(([aside, up]) => ({ x: p.x + aside * ELLI.scale * 0.7, y: 0.45 + up * ELLI.scale, z: p.z - aside * ELLI.scale * 0.7 }));
+    const points = JOINTS.map(([aside, up]) => ({ x: p.x + aside * ELLI.scale * wide, y: 0.45 + up * ELLI.scale, z: p.z - aside * ELLI.scale * wide }));
     return { hidden: points.filter((to) => sight(eye, to)).length, concealed: bodyHidden({ eye, points }, sight, CONCEALMENT.enter) };
   };
   const along = (from: number, to: number) => Array.from({ length: Math.floor((to - from) / 0.4) + 1 }, (_, i) => from + i * 0.4);
+  /** From the side, with her arms and legs a little apart. */
+  const SIDEWAYS = 0.2;
 
   it.each(["start", "the-coals-are-cold", "the-new-house", "enough", "the-choice"])("is never taken for hidden on its floor, and nothing at all is before her in the front half: %s", (step) => {
     const state = at(step);
@@ -77,9 +82,37 @@ describe("Elli in the room", () => {
         if (Math.abs(x - SHELF.x) < 0.8 && z > 0.6) continue;
         const { hidden, concealed } = seenAt(state, inRoom(x, z));
         expect(concealed, `${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+        expect(seenAt(state, inRoom(x, z), SIDEWAYS).concealed, `${x.toFixed(1)}, ${z.toFixed(1)}, from the side`).toBe(false);
         // But for the frame of the door, and the shelf.
         if (z > -0.3 && x > 1.6) expect(hidden, `${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(0);
       }
+    }
+  });
+
+  it("is never hidden behind the frame of the door, in the doorway and wherever she can stand on the far side of it from the camera", () => {
+    for (const step of ["start", "the-new-house"]) {
+      const state = at(step);
+      for (let x = -4; x <= -0.8; x += 0.1) {
+        for (let z = -0.6; z <= 1.2; z += 0.1) {
+          for (const wide of [0.7, SIDEWAYS]) expect(seenAt(state, inRoom(x, z), wide).concealed, `${step}: ${x.toFixed(1)}, ${z.toFixed(1)}, ${wide}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it.each([[-3.5, 0.05], [-3.1, 0], [-2.8, -0.2], [-2.4, -0.8], [-3.9, -0.9], [-3.6, 0.3], [-2.2, 0.2]])("steps aside from what she has set among the coals to where she is seen, and hides neither it nor him: from %s, %s", (x, z) => {
+    const state = at("the-first-bowl");
+    const p = inRoom(x, z);
+    const { feet, company } = actOut(level, state, gather(level, state, p, state.checkpoint), "fills-0-3", p);
+    for (const wide of [0.7, SIDEWAYS]) expect(seenAt(state, { ...p, ...feet }, wide).hidden).toBeLessThanOrEqual(2);
+    const him = company.walkers.find((w) => w.id === "poor")!;
+    // She is before nobody and nothing that is aside of her as they are seen, nearer than she is, or so far behind her that the camera sees over her head.
+    const flat = Math.hypot(ISO_OFFSET.x, ISO_OFFSET.z);
+    const [cx, cz] = [ISO_OFFSET.x / flat, ISO_OFFSET.z / flat];
+    for (const seen of [by(COALS.x, COALS.z), him]) {
+      const [dx, dz] = [feet.x - seen.x, feet.z - seen.z];
+      const [aside, before] = [Math.abs(dx * cz - dz * cx), dx * cx + dz * cz];
+      expect(aside > 0.4 || before < 0 || (before * ISO_OFFSET.y) / flat > ELLI.height, `${feet.x - POOR.x}, ${feet.z - POOR.z}`).toBe(true);
     }
   });
 });

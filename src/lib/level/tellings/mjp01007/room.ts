@@ -116,11 +116,11 @@ const CLOSE_BY: AwayDef = { location: ROOM, at: by(COALS.x + 0.2, COALS.z - 0.15
 const ALONG = (x: number): AwayDef => ({ location: ROOM, at: top(x, TABLE.z + 0.3), distance: 0.5 });
 /** And as high over a place. */
 const overPlace = (at: At) => ({ ...top(PLACES[at].x, PLACES[at].z), y: FLOOR + TABLE.high + SPARKS_OVER });
-/** Before the coals as they are seen, where she would hide what stands among them. */
-const BEFORE_THEM = { x: [by(COALS.x - 0.3, 0).x, by(COALS.x + 0.95, 0).x], z: [by(0, COALS.z - 0.3).z, by(0, COALS.z + 0.95).z] } as const;
-/** What she has set down among them stands there, and she steps back from it. Then sparks rise round it, and it is gone in them. */
+/** Before the coals as they are seen, where she would hide what stands among them, and on from there to the frame of the door, which would hide her. What is left is the wall by the shutter, or the room's side of them. */
+const BEFORE_THEM = { x: [by(COALS.x - 0.45, 0).x, by(COALS.x + 1.6, 0).x], z: [by(0, COALS.z - 0.3).z, by(0, 1.3).z] } as const;
+/** What she has set down among them stands there, and she steps aside from it. Then sparks rise round it, and it is gone in them. */
 const goesInSparks = (load: Load): BeatDef[] => [
-  { seconds: 0.7, waits: 1.6, objects: { coals: { state: "glowing" } }, face: { poor: COALS_AT }, elli: { face: COALS_AT, leaves: BEFORE_THEM }, away: CLOSE_BY },
+  { seconds: 0.7, waits: 2.2, objects: { coals: { state: "glowing" } }, face: { poor: COALS_AT }, elli: { face: COALS_AT, leaves: BEFORE_THEM }, away: CLOSE_BY },
   { seconds: GOES.seconds, objects: { [load]: { state: "going" } }, face: { poor: COALS_AT }, elli: { face: COALS_AT } },
 ];
 /**
