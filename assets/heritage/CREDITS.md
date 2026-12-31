@@ -1223,6 +1223,40 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design of our own, grown in the way the other trees here are: a tree that leans over a bank, with one bough far longer and straighter than a tree would have, for hanging along.
 
+### Old bowl with a chip out of its rim
+
+`chipped-bowl`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and how a dried bowl splits at the rim.
+- Changed: Larger, 30 cm across, and with a piece as long as a finger broken out of its rim.
+- Guessed: The chip, and the spoon.
+
+### Clean bowl
+
+`clean-bowl`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and how a dried bowl splits at the rim.
+- Changed: Larger, 30 cm across, and paler, as if new.
+- Guessed: The spoon.
+
+### Clean bowls, one inside the next
+
+`bowl-stack`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and how a dried bowl splits at the rim.
+- Changed: Four alike, one inside the next.
+- Guessed: How they stand.
+
+### Steam from hot food
+
+`porridge-steam`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a few thin wisps that rise slowly.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.
@@ -1231,6 +1265,24 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - 2005-11-05 - United Kingdom - England - London - Covent Garden - Food Lovers Fairs - Bread, CGP Grey, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2005-11-05_-_United_Kingdom_-_England_-_London_-_Covent_Garden_-_Food_Lovers_Fairs_-_Bread_4888406864.jpg) · Licence: CC BY 2.0. Taken from it: A dark crust under flour, split in long cracks.
 - Changed: Darker than either, as black rye bread is.
 - Guessed: Its size. No photograph of a farm loaf from here was found.
+
+### Half a loaf of rye bread
+
+`bread-half`. Pending Kaisa Langer's review.
+
+- Bread loaf, Tiia Monto, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Bread_loaf.jpg) · Licence: CC BY-SA 4.0. Taken from it: The outline of a loaf baked on the oven floor: flat below, domed above, widest low down. How thick the crust is, and the crumb.
+- 2005-11-05 - United Kingdom - England - London - Covent Garden - Food Lovers Fairs - Bread, CGP Grey, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2005-11-05_-_United_Kingdom_-_England_-_London_-_Covent_Garden_-_Food_Lovers_Fairs_-_Bread_4888406864.jpg) · Licence: CC BY 2.0. Taken from it: A dark crust under flour, split in long cracks.
+- Changed: The loaf of rye bread, broken across its middle.
+- Guessed: How it breaks.
+
+### Piece torn off a loaf
+
+`bread-piece`. Pending Kaisa Langer's review.
+
+- Bread loaf, Tiia Monto, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Bread_loaf.jpg) · Licence: CC BY-SA 4.0. Taken from it: The outline of a loaf baked on the oven floor: flat below, domed above, widest low down. How thick the crust is, and the crumb.
+- 2005-11-05 - United Kingdom - England - London - Covent Garden - Food Lovers Fairs - Bread, CGP Grey, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2005-11-05_-_United_Kingdom_-_England_-_London_-_Covent_Garden_-_Food_Lovers_Fairs_-_Bread_4888406864.jpg) · Licence: CC BY 2.0. Taken from it: A dark crust under flour, split in long cracks.
+- Changed: A lump of the same bread, crust on one side.
+- Guessed: Its shape.
 
 ### Bread peel
 

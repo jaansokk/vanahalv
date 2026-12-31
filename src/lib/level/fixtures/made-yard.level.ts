@@ -202,6 +202,12 @@ const ROAD_THINGS: readonly Row[] = [
   ["stump-snow", "the wiped stump", "puhtaks pühitud känd", 204.6, 64],
   ["pole-fence-end", "the fence's end post", "aia otsapost", 212.4, 64],
   ["pole-fence-snow", "the snowy fence", "lumine aed", 216, 64],
+  ["chipped-bowl", "the chipped bowl", "täkkega kauss", 199, 61],
+  ["clean-bowl", "the clean bowl", "puhas kauss", 200.2, 61],
+  ["bowl-stack", "the pile of bowls", "kausivirn", 201.4, 61],
+  ["bread-half", "the half loaf", "pool pätsi", 202.6, 61],
+  ["bread-piece", "the piece of bread", "leivatükk", 203.8, 61],
+  ["porridge-steam", "the steam", "aur", 205, 61],
   // A room's oven, by itself. Its mouth is towards the green.
   ["baking-oven", "the baking oven", "leivaahi", 220, 50, 0, { reach: 2 }],
 ];
