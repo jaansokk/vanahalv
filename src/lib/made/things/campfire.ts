@@ -85,7 +85,7 @@ function campfire(): Drawn[] {
   return out.map((d) => above(d, -0.02));
 }
 
-// A smaller one with no stones, on ground that it thawed bare in the snow, among a tree's roots.
+// A smaller one with no stones, on ground that it thawed bare in the snow.
 
 /** How far the bare ground goes, about, and how high the snow stands round it. */
 const THAWED = { r: 0.5, high: 0.07 } as const;
@@ -174,7 +174,7 @@ const things: MadeThing[] = [
   },
   {
     id: "traveller-fire",
-    name: "Small fire among a tree's roots, in snow",
+    name: "Small fire on ground it thawed bare in the snow",
     category: "prop",
     settings: ["road", "forest"],
     draw: travellerFire,

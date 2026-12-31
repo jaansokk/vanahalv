@@ -1028,7 +1028,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - 76-vuotias kanteleensoittaja Fedja Happo 1917 (KK3015-45), Armas Otto Väisänen, 1917. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:76-vuotias_kanteleensoittaja_Fedja_Happo_1917_(KK3015-45).tif) · Licence: CC BY 4.0. Taken from it: The bare cheeks, the long hanging moustache, and the beard that narrows from the chin to thin wavy points.
 - Miihkali Perttunen, Ladvozero, 1894 (1), I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Miihkali_Perttunen,_Ladvozero,_1894_(1).jpg) · Licence: public domain. Taken from it: The beard from the side, hanging from the chin clear of the throat.
 - Changed: The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.
-- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.
+- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. The dark trousers under the coat, which only show as he holds up its hem. How the beard hangs when he bends.
 
 ### Witch with a hump
 
@@ -1403,7 +1403,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
 
-### Small fire among a tree's roots, in snow
+### Small fire on ground it thawed bare in the snow
 
 `traveller-fire`. Pending Kaisa Langer's review.
 

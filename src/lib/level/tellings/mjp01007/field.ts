@@ -140,7 +140,8 @@ export const fieldScene: Scene = {
       target: { place: { location: PLACE, ...BEFORE_HER } },
       stands: HOLDS_IT_OUT,
       prompt: "hold-out-hem",
-      reach: 3.2,
+      // From wherever they leave her once he has asked.
+      reach: 4.2,
       gesture: "hem",
       offered: (ctx) => ctx.solved("asked") && !ctx.solved("gift"),
       act: () => ({ stage: "the-gift", companions: { poor: waitsAt(BEFORE_THE_RAIL), bent: waitsAt(BENT, KEEPS_THE_FIRE.bent), tall: waitsAt(TALL, KEEPS_THE_FIRE.tall) }, objects: { shirt: { state: "full" } }, solve: "gift", checkpoint: "by-the-fire" }),

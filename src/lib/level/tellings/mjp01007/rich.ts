@@ -69,8 +69,8 @@ const AT_THE_DOOR = { x: D.x, z: D.z, y: 1.3 } as const;
 const OUT_TO_US = { x: D.x + 1.2, z: D.z + 5 } as const;
 /** He stands at the rail, with it down before him. */
 const AT_THE_RAIL: AwayDef = { location: "poor-yard", at: { ...BY_THE_RAIL, y: 1 }, distance: 0.6 };
-/** The whole porch is his as he comes and goes. */
-const THE_PORCH = { x: [D.x - 1.2, D.x + 1.2], z: [D.z, D.z + 1.7] } as const;
+/** The whole porch and its steps are his as he comes and goes. */
+const THE_PORCH = { x: [D.x - 1.2, D.x + 1.2], z: [D.z, D.z + 2.5] } as const;
 /** A knock that nobody answers: snow comes off the lintel, seen from before the house, since the porch hides it from above. */
 const KNOCKS = { shaken: "nobody-opens", "shaken-again": "nobody-opens-again" } as const;
 const HE_IS_THERE = { shaken: "he-stands-at-the-rail", "shaken-again": "he-stands-there-still" } as const;
@@ -141,7 +141,7 @@ const arrivals: ArrivalDef[] = [
     // As she comes up to the porch, and not from the end of the lane, where she couldn't see what he does.
     id: "he-tries-the-latch",
     area: { x: [D.x - 5, D.x + 1.8], z: [D.z, D.z + 6] },
-    active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 1.2),
+    active: (ctx) => ctx.solved("second-gift") && near(ctx, "rich", BEFORE_HIS_DOOR, 0.5),
     act: () => ({ stage: "elbow" }),
   },
 ];

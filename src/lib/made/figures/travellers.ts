@@ -72,7 +72,7 @@ const bent: MadeFigure = {
     from("singerInProfile", "The beard from the side, hanging from the chin clear of the throat"),
   ],
   changed: "The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.",
-  guessed: "Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.",
+  guessed: "Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. The dark trousers under the coat, which only show as he holds up its hem. How the beard hangs when he bends.",
   moves: movesOf(bentMoves),
   design: {
     build: stooped,

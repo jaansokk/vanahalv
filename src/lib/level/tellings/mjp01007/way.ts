@@ -55,7 +55,7 @@ export const byTheFire = (right: number, nearer: number) => ({ x: FIRE.x + 0.774
 export const BEFORE_THEM = byTheFire(-1.6, 3);
 /** The fire from far off, with the spruce it is by. */
 export const THEIR_FIRE: AwayDef = { location: FIELD.id, at: { ...byTheFire(-1.8, 0.4), y: 0.8 }, distance: 0.8 };
-/** The rich brother's porch at the one side and the fire at the other, with the field between them. */
+/** The way from the rich brother's lit windows round the corner of his house to the fire, as one picture. */
 export const FROM_HIS_PORCH: AwayDef = { location: FIELD.id, at: { ...byTheFire(-6.3, 0.6), y: 0.8 }, distance: 1.25 };
 /** The shirt, and the window in the gable of his house with its light on the snow. */
 export const OVER_THE_FIELD: AwayDef = { location: FIELD.id, at: { ...byTheFire(-4, 1.2), y: 0.8 }, distance: 0.92 };
