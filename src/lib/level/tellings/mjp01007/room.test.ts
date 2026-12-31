@@ -9,9 +9,9 @@ import { gather } from "../../companions";
 import { actOut } from "../../companionsTesting";
 import { stepFades } from "../../fading";
 import { CONCEALMENT, bodyHidden, hiddenBy, occluders } from "../../occlusion";
-import { does, offered } from "../../playTesting";
+import { comes, does, offered } from "../../playTesting";
 import { shotAt, shotPose } from "../../turns";
-import { COALS, SHELF, TABLE } from "./room";
+import { COALS, HEARTH as ASH, SHELF, TABLE } from "./room";
 import { through } from "./through";
 import { by, POOR, POOR_DOOR } from "./way";
 
@@ -29,12 +29,9 @@ describe("the table in the cold room", () => {
     for (const p of [...FRONT, END]) expect(offered(level, ASLEEP, p), JSON.stringify(p)).toBe("read:book");
   });
 
-  it("has the book along its front after that too, and the empty bowl to turn over past its end", () => {
+  it("has the book along its front after that too, and nothing past its end: his bowl is empty, as he has shown, and nothing comes of it yet", () => {
     for (const p of FRONT) expect(offered(level, AWAKE, p), JSON.stringify(p)).toBe("read:book");
-    expect(offered(level, AWAKE, END)).toBe("turn-the-bowl");
-    const over = does(level, AWAKE, "turn-the-bowl", END);
-    expect(over.world.objects["old-bowl"]!.state).toBe("over");
-    expect(does(level, over, "turn-the-bowl", END).world.objects["old-bowl"]!.state).toBe("empty");
+    expect(level.interactions!.filter((i) => "object" in i.target && i.target.object === "old-bowl")).toEqual([]);
   });
 });
 
@@ -47,6 +44,23 @@ describe("the stick in the cold ash", () => {
     expect([ASLEEP, once, twice].map(isOffered)).toEqual([true, true, false]);
     expect([AWAKE, held(AWAKE)].map(isOffered)).toEqual([true, false]);
     for (const s of [once, twice, held(AWAKE)]) expect(s.world.objects.hearth!.state).toBe("stick");
+  });
+
+  it("has him make room for her as she comes to it, so far that neither his arms nor hers are in the other", () => {
+    const lit = held(AWAKE);
+    expect(lit.world.companions!.poor!.stays!.does).not.toBe("warm-hands");
+    const { feet, company } = actOut(level, AWAKE, gather(level, AWAKE, HEARTH, AWAKE.checkpoint), "no-fire-for-him", HEARTH);
+    const him = company.walkers.find((w) => w.id === "poor")!;
+    expect(Math.hypot(him.x - feet.x, him.z - feet.z)).toBeGreaterThan(0.65);
+    const { place } = lit.world.companions!.poor!;
+    expect(Math.hypot(him.x - place!.x, him.z - place!.z)).toBeLessThan(0.1);
+  });
+
+  it("is what he goes to and looks at once the coals have gone cold", () => {
+    const { place, stays } = at("the-coals-are-cold").world.companions!.poor!;
+    const to = by(ASH.x, ASH.z);
+    expect(Math.hypot(to.x - place!.x, to.z - place!.z)).toBeLessThan(1.5);
+    expect(stays).toMatchObject({ does: "watch", yaw: expect.closeTo((Math.atan2(to.x - place!.x, to.z - place!.z) * 180) / Math.PI, 0) });
   });
 
   it("is offered again once the coals are in the room", () => {
@@ -127,5 +141,21 @@ describe("Elli in the room", () => {
         expect(concealed || hidden > 9, `${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(false);
       }
     }
+  });
+});
+
+describe("the coals he brings home", () => {
+  it("are tipped out as soon as he is at the door, with her right before him inside, and she steps out of his way", () => {
+    const home = at("he-is-through");
+    const [inside, threshold] = [inRoom(-2.1, 1.05), { location: "poor-yard", x: POOR_DOOR.x + 0.1, z: POOR_DOOR.z + 0.55, y: 0.45 }];
+    expect(comes(level, home, inside, "standing", { poor: { location: "poor-yard", x: -1.5, z: 0 } }).state.world.solved).not.toContain("coals-down");
+    expect(comes(level, home, inside, "standing", { poor: threshold }).state.world.solved).toContain("coals-down");
+    const company = gather(level, home, inside, home.checkpoint);
+    const him = company.walkers.find((w) => w.id === "poor")!;
+    const over = actOut(level, home, { ...company, walkers: [...company.walkers.filter((w) => w !== him), { ...him, ...threshold }] }, "coals-tipped-out", inside);
+    const ends = over.company.walkers.find((w) => w.id === "poor")!;
+    const { place } = at("the-coals-are-cold").world.companions!.poor!;
+    expect(Math.hypot(ends.x - place!.x, ends.z - place!.z)).toBeLessThan(0.1);
+    expect(over.seconds).toBeLessThan(20);
   });
 });

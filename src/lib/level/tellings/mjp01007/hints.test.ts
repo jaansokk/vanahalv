@@ -33,6 +33,8 @@ function hintAt(from: LevelState, feet: Spot): { hint: Id | null; seen: boolean;
 
 describe("the hints about the feast", () => {
   it.each([
+    ["out in the yard before any bowl is filled, with one or without", "the-new-house", byTheStep, "back-in-with-it-first-bowl"],
+    ["by the rail between two bowls", "the-first-bowl", byTheRail, "back-in-with-it-enough"],
     ["by the coals, with all the bowls laid", "enough", byTheCoals!, "go-out-to-them"],
     ["at the table's far end then", "enough", atTheFarEnd, "go-out-to-them"],
     ["by the step then", "enough", byTheStep, "call-them-in"],
