@@ -286,6 +286,29 @@ def test_a_dream_is_deleted_whole_and_what_was_on_its_way_is_refused(store):
     assert client.delete("/api/analytics/sessions/everything").status_code == 422
 
 
+def test_what_the_camp_told_before_a_dream_goes_with_the_dream(store):
+    client = client_of(store)
+    phone = {
+        "screen": "camp", "touch": True, "language": "et", "system": "android", "browser": "chrome",
+        "model": "Some Phone", "width": 412, "height": 923, "ratio": 263,
+    }  # fmt: skip
+
+    def begun() -> Page:
+        """A yes at the camp, and then a dream."""
+        camp = Page(level=None).tell(0, "page", **phone)
+        camp.dream = fresh()
+        return camp.tell(5000, "dream-began", path="wit")
+
+    mine, another = begun(), begun()
+    level = Page(mine.dream).tell(0, "acted", act="pull-rope")
+    # Who comes back to the camp later does so on another page load, which nothing links to the dream.
+    later = Page(level=None).tell(0, "page", **phone)
+    post(client, [*mine.events, *level.events, *another.events, *later.events])
+    assert client.delete(f"/api/analytics/sessions/{mine.dream}").json() == {"deleted": 3}
+    assert {e["page"] for session in store.sessions() for e in session} == {another.id, later.id}
+    assert store.count() == 3
+
+
 # The report
 
 

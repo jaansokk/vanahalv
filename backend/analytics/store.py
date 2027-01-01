@@ -4,9 +4,10 @@
 - **A cap.** A batch whose new events don't fit under it is refused whole, before it fills the disk. The
   events are counted once and then kept count of, so only one process may write to a file.
 - **Retention.** ``purge`` deletes what arrived more than the agreed number of days ago.
-- **Deletion.** ``forget`` deletes everything of a session: a dream, or a page load outside one. For five
-  minutes it refuses what was still on its way from the same page loads. A player who agrees again plays
-  on under a new page load's ID, so that is taken.
+- **Deletion.** ``forget`` deletes everything of a session: a dream, or a page load outside one. With a
+  dream goes what its page loads told outside it, as the camp does of the device before a dream has
+  begun. For five minutes it refuses what was still on its way from the same page loads. A player who
+  agrees again plays on under a new page load's ID, so that is taken.
 
 A lock serialises the writes here, and ``BEGIN IMMEDIATE`` those of another process.
 """
@@ -122,12 +123,15 @@ class Store:
         with self._lock, self.db:
             self.db.execute("BEGIN IMMEDIATE")
             pages = self.db.execute("SELECT DISTINCT page FROM events WHERE coalesce(dream, page) = ?", (session,))
+            sessions = {session, *(page for (page,) in pages)}
             self.db.executemany(
-                "INSERT OR REPLACE INTO forgotten VALUES (?, ?)",
-                [(page, stamp(now)) for page in {session, *(page for (page,) in pages)}],
+                "INSERT OR REPLACE INTO forgotten VALUES (?, ?)", [(each, stamp(now)) for each in sessions]
             )
+            # By a page load's ID go only those of its events that are outside a dream.
             return self._gone(
-                self.db.execute("DELETE FROM events WHERE coalesce(dream, page) = ?", (session,)).rowcount
+                self.db.executemany(
+                    "DELETE FROM events WHERE coalesce(dream, page) = ?", [(each,) for each in sessions]
+                ).rowcount
             )
 
     def sessions(self) -> Iterator[list[dict[str, Any]]]:
