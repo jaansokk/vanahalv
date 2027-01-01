@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playReport, rates, type Timed } from "./play";
 
-const run = (gap: number, count: number): Timed[] => Array.from({ length: count }, (_, i) => ({ at: 500 + (i + 1) * gap, work: 7, writes: 3, waits: 2, rest: 10, steps: 2, physics: 0.4 }));
+const run = (gap: number, count: number): Timed[] => Array.from({ length: count }, (_, i) => ({ at: 500 + (i + 1) * gap, work: 7, waits: 2, rest: 10, steps: 2, physics: 0.4 }));
 
 describe("the report of play", () => {
   it("counts the finished pictures in each whole ten seconds", () => {
@@ -19,7 +19,6 @@ describe("the report of play", () => {
     expect(text).toContain("40  40");
     expect(text).toContain("FLICKER at 12 s");
     expect(text).toContain("TROUBLE: lost");
-    expect(text).toContain("Writing the next picture out, meanwhile too: 3.0 ms");
     expect(text).toContain("The chip waits while the picture is handed over and shown: 2.0 ms");
   });
 });

@@ -5,7 +5,7 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 | File | What it has |
 | --- | --- |
 | [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`. |
-| [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out and write it out while the chip draws, and show a picture only once it is finished. |
+| [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. |
 | [finish.ts](finish.ts) | Smooth edges, bloom, colours, vignette and grain, and putting the finished picture on the screen. |
 | [lit.ts](lit.ts) | The one lit material, with the rooms' light and the limit on highlights. Models' own materials become it too. |
 | [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps. |

@@ -1,9 +1,8 @@
 // How the pictures of play follow one another. On an iPhone 16 the graphics chip slows itself down to about a
 // third, for as long as play goes on, once it is left waiting for a few ms between pictures, and Safari shows
 // a picture black that isn't finished when its turn comes. So the chip is never left waiting for the game: the
-// rules, the physics and all that moves are worked out for the next picture while the chip still draws this one,
-// and all it is to be told is written out by then too, which takes some ms by itself. And each picture is drawn
-// out of sight, and put on the canvas once it is finished.
+// rules, the physics and all that moves are worked out for the next picture while the chip still draws this one.
+// And each picture is drawn out of sight, and put on the canvas once it is finished.
 
 /** What each picture of play took, for the measuring mode (../bench/README.md). */
 export interface Shown {
@@ -11,11 +10,9 @@ export interface Shown {
   at: number;
   /** ms of the game's work for the picture after it, while the chip drew this one. */
   work: number;
-  /** ms of writing that one out for the chip, in the same time. */
-  writes: number;
-  /** ms of handing it over and putting it on the canvas, while the chip waits. */
+  /** ms of handing it to the chip and putting it on the canvas, while the chip waits. */
   waits: number;
-  /** ms the chip went on with it after all that was done. */
+  /** ms the chip went on with it after the work was done. */
   rest: number;
 }
 
@@ -28,10 +25,8 @@ export function watchPictures(each: (shown: Shown) => void): () => void {
 }
 
 export interface Pace {
-  /** Writes out the picture as the world stands, for the chip to draw once it is handed over. */
-  write(): void;
-  /** Hands the chip what is written. */
-  hand(): void;
+  /** Hands the chip the picture as the world stands. */
+  draw(): void;
   /** Resolves once the chip has finished what it was given. */
   drawn(): Promise<unknown>;
   /** Puts the finished picture on the canvas. */
@@ -47,29 +42,26 @@ export interface Pace {
  * Plays until the function it returns is called, no faster than the screen is refreshed. A picture shows the
  * world as it was worked out during the one before it, so what the player does shows one picture later.
  */
-export function play({ write, hand, drawn, show, work, refresh, now }: Pace): () => void {
+export function play({ draw, drawn, show, work, refresh, now }: Pace): () => void {
   let on = true;
   const run = async () => {
     let last = now();
-    write();
     while (on) {
       const next = refresh();
       const from = now();
-      hand();
+      draw();
       const handed = now();
       const finished = drawn();
       work((handed - last) / 1000);
       last = handed;
       const worked = now();
-      write();
-      const written = now();
       await finished;
       // Play may have stopped meanwhile, and the canvas with it.
       if (!on) return;
       const over = now();
       show();
       const at = now();
-      for (const each of watchers) each({ at, work: worked - handed, writes: written - worked, waits: handed - from + at - over, rest: over - written });
+      for (const each of watchers) each({ at, work: worked - handed, waits: handed - from + at - over, rest: over - worked });
       await next;
     }
   };
