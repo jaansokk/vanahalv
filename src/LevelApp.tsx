@@ -118,6 +118,7 @@ import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { FrameSamples } from "./world/FrameSamples";
 import { Landscape } from "./world/landscape/Landscape";
+import { BENCH } from "./world/bench/mode";
 import { DayClock } from "./world/DayClock";
 import { setDetail } from "./world/detail";
 import { LandscapeBackdrop } from "./world/landscape/LandscapeBackdrop";
@@ -167,7 +168,7 @@ const FAIL_MS = 2500;
 /** How far above her feet a spot lies that a moment has Elli watch and that gives no height, in metres. */
 const WATCH_HEIGHT = 0.8;
 /** The browser's local storage: the language preferences and, under keys of their own, the levels' saves. */
-const store = localStore();
+const store = BENCH ? BENCH.storage(localStore()) : localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
 const fresh = params.has("fresh");
 /** Whether the player asks for reduced motion, read as each failure shows. */
@@ -230,7 +231,9 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       // The playthrough kept on the device resumes; otherwise a new one starts and is saved at once.
       // A level whose time follows the player's starts a new playthrough at their own time of day.
       // In a dream, a level the dream hasn't opened yet starts afresh too.
-      const opened = openPlaythrough(store, module, options.vary, new Date(), (options.dream && levelOpens(store, id)) || fresh, playerTimeOfDay());
+      const opened = BENCH?.place
+        ? BENCH.open(module, BENCH.place, options.vary, new Date(), playerTimeOfDay())
+        : openPlaythrough(store, module, options.vary, new Date(), (options.dream && levelOpens(store, id)) || fresh, playerTimeOfDay());
       if (!opened.ok) return setPhase({ phase: "problems", id, message: opened.message, problems: [] });
       const o = opened.opened;
       // An ending the dream didn't hear of, as when the page closed at that very moment.
@@ -1656,7 +1659,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={still ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+      <Canvas shadows="soft" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={still ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
@@ -1694,6 +1697,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
               glow
               basket={basket && basketState !== undefined ? <ObjectBody def={basket} state={basketState} carried /> : undefined}
             />
+            {BENCH && <BENCH.Steps />}
           </Physics>
           {shown?.timeline.kind === "dead-end" && !shown.timeline.repeat && shown.world !== null && <DeadEndStone at={shown.at} />}
           {keepsTracks(module) && <LevelTracks module={module} terrain={() => traversal.terrain} />}
@@ -1739,7 +1743,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Opening onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
+        {BENCH && <BENCH.Probe />}
       </Canvas>
+      {BENCH && <BENCH.Panel />}
       <div ref={underwater} className="level-underwater" />
       {shown && <FailureVeil showing={shown} />}
       {!shown && <div className="level-veil" aria-hidden="true" data-kind="fade" data-phase={dark ? "dark" : "look"} style={{ "--phase-ms": "450ms" } as CSSProperties} />}

@@ -10,6 +10,7 @@ import {
   type Texture,
 } from "three";
 import { strawUrl, textureUrl } from "../lib/assets";
+import { canBeCalm, seenOf } from "./steady";
 
 // Surfaces for the slice, added to MeshStandardMaterial so lighting, shadows and fog still work.
 // - Procedural: colour, grain, patches and bump from 3D noise in the shader.
@@ -195,11 +196,25 @@ const COMMON_FRAGMENT = /* glsl */ `
                mix(mix(sHash(i + vec3(0, 0, 1)), sHash(i + vec3(1, 0, 1)), f.x),
                    mix(sHash(i + vec3(0, 1, 1)), sHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
-  float sFbm(vec3 p) {
+  // How much of a pattern to draw, by how many of its cells a pixel covers (./steady.ts).
+  #ifdef CALM
+    #define sSeen(cells) ${seenOf("cells")}
+  #else
+    #define sSeen(cells) 1.0
+  #endif
+  float sFbm(vec3 p, float cells) {
     float v = 0.0;
     float a = 0.5;
     for (int i = 0; i < 5; i++) {
-      v += a * sNoise(p);
+      #ifdef CALM
+        // Each octave has twice the cells of the one before, so once one is too fine to see, the rest are left at their mean.
+        float seen = sSeen(cells);
+        if (seen <= 0.0) return v + a - 0.015625;
+        v += a * mix(0.5, sNoise(p), seen);
+        cells *= 2.03;
+      #else
+        v += a * sNoise(p);
+      #endif
       p = p * 2.03 + vec3(13.1, 7.7, 3.3);
       a *= 0.5;
     }
@@ -255,10 +270,11 @@ const SURF_COLOR = /* glsl */ `
   float fw = length(fwidth(sp));
   float fineK = (1.0 - smoothstep(0.06, 0.2, fw)) * uSurfDetail;
   float midK = 1.0 - smoothstep(0.4, 1.2, fw);
-  float mid = mix(0.5, sFbm(sp), midK);
+  float mid = mix(0.5, sFbm(sp, fw), midK);
   float fine = mix(0.5, 0.5 * sNoise(sp * 5.7) + 0.5 * sNoise(sp * 12.3 + 3.1), fineK);
   vec3 surf = mix(uSurfA, uSurfB, smoothstep(0.3, 0.7, mid));
-  float patchN = sFbm(vSurfPos * uSurfAccentScale + vec3(5.2, 1.3, 8.4));
+  float metres = length(fwidth(vSurfPos));
+  float patchN = sFbm(vSurfPos * uSurfAccentScale + vec3(5.2, 1.3, 8.4), metres * uSurfAccentScale);
   float acc = smoothstep(1.0 - uSurfAccent, 1.0 - uSurfAccent + 0.12, patchN) * step(0.001, uSurfAccent);
   surf = mix(surf, uSurfC, acc);
   float surfH = (mid * 0.75 + fine * 0.25) + acc * 0.25;
@@ -271,8 +287,8 @@ const SURF_COLOR = /* glsl */ `
   #endif
   #ifdef SURF_BIRCH
     // Dark horizontal lenticels and blotches on white bark, black towards the root.
-    float marks = smoothstep(0.66, 0.74, sNoise(vSurfPos * vec3(7.0, 46.0, 7.0)));
-    float blotch = smoothstep(0.62, 0.7, sFbm(vSurfPos * vec3(2.2, 0.9, 2.2)));
+    float marks = smoothstep(0.66, 0.74, sNoise(vSurfPos * vec3(7.0, 46.0, 7.0))) * sSeen(46.0 * fwidth(vSurfPos.y));
+    float blotch = smoothstep(0.62, 0.7, sFbm(vSurfPos * vec3(2.2, 0.9, 2.2), 2.2 * metres));
     float dark = max(marks, blotch * 0.85);
     surf = mix(surf, uSurfC, dark);
     surf = mix(uSurfC * 1.4, surf, smoothstep(0.1, 1.3, vSurfY));
@@ -384,7 +400,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   };
   // The defines differ per material; the shader source does not.
   m.customProgramCacheKey = () => "surface";
-  return m;
+  return canBeCalm(m);
 }
 
 /** The project's surfaces, made once and shared. */

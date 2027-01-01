@@ -1,0 +1,42 @@
+// The measuring mode's way into the game: ?bench, on the dev server or in a build made with
+// VANAHALV_BENCH=1. Any other build leaves all of it out. See ./README.md.
+
+import { Suspense, lazy, type ComponentType } from "react";
+import { apartStore, nextPlace, openAtCheckpoint, readBenchOptions, readKept } from "../../lib/bench/options";
+
+export const KEPT_KEY = "vanahalv:bench";
+
+/** Loads one part of the mode by itself: waiting for it in the world's own Suspense would have React build the world again. */
+function part(name: "Probe" | "Steps" | "Panel"): ComponentType {
+  const Part = lazy(() => import("./Bench").then((m) => ({ default: m[name] })));
+  return () => (
+    <Suspense fallback={null}>
+      <Part />
+    </Suspense>
+  );
+}
+
+function asked() {
+  const { search } = window.location;
+  const options = readBenchOptions(search);
+  if (!options) return null;
+  const kept = readKept(window.sessionStorage.getItem(KEPT_KEY), search);
+  return {
+    options,
+    kept,
+    /** The checkpoint this page opens at, or null where play opens as it would. */
+    place: nextPlace(options, kept),
+    /** The pixel ratio the canvas is to have, or null for the game's own. React sets the canvas's ratio again whenever it draws the page anew, so it has to ask. */
+    ratio: { now: null as number | null },
+    storage: apartStore,
+    open: openAtCheckpoint,
+    /** Goes among the canvas's things. */
+    Probe: part("Probe"),
+    /** Goes inside the physics. */
+    Steps: part("Steps"),
+    /** Goes on the page, outside the canvas. */
+    Panel: part("Panel"),
+  };
+}
+
+export const BENCH = __BENCH__ ? asked() : null;

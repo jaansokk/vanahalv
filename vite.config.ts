@@ -125,7 +125,12 @@ export default defineConfig(({ command }) => {
     // builds it for a path instead: /p/ for the public one (deploy/deploy.sh).
     base: process.env.VANAHALV_BASE ?? "/",
     publicDir: false,
-    define: { "import.meta.env.VITE_RELEASE": JSON.stringify(command === "build" ? release() : "dev") },
+    define: {
+      "import.meta.env.VITE_RELEASE": JSON.stringify(command === "build" ? release() : "dev"),
+      // The measuring mode, ?bench: on the dev server, and in a build only when it is asked for with
+      // VANAHALV_BENCH=1, as for a test site. Otherwise none of its code is in the build.
+      __BENCH__: JSON.stringify(command === "serve" || process.env.VANAHALV_BENCH === "1"),
+    },
     // The selection prototype's service, on localhost only. VANAHALV_SERVICE points elsewhere, such
     // as http://127.0.0.1:8001 for the service run with --defaults.
     server: {

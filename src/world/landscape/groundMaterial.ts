@@ -1,5 +1,6 @@
 import { Color, MeshStandardMaterial } from "three";
 import { LAND_KINDS, type LandKind } from "../../lib/level/landscape/contract";
+import { canBeCalm, seenOf } from "../steady";
 import { photoMaps } from "../surface";
 
 // The land's one material: every kind of ground in it, blended by how much of each there is at a
@@ -129,7 +130,14 @@ const COLOUR = /* glsl */ `
 vec2 lp = vLand.xz;
 float lWide = lNoise( lp * 0.19 + 3.1 );
 float lMid = lNoise( lp * 0.83 - 5.7 ) * 0.6 + lNoise( lp * 2.1 + 1.9 ) * 0.4;
-float lFine = lNoise( lp * 6.3 ) * 0.6 + lNoise( lp * 14.7 + 9.1 ) * 0.4;
+// How much to draw of a pattern with so many cells in a metre (../steady.ts).
+#ifdef CALM
+  float lPixel = max( length( dFdx( lp ) ), length( dFdy( lp ) ) );
+  #define lSeen( cells ) ${seenOf("( cells ) * lPixel")}
+#else
+  #define lSeen( cells ) 1.0
+#endif
+float lFine = mix( 0.5, lNoise( lp * 6.3 ), lSeen( 6.3 ) ) * 0.6 + mix( 0.5, lNoise( lp * 14.7 + 9.1 ), lSeen( 14.7 ) ) * 0.4;
 float lNear = 1.0 - smoothstep( 14.0, 34.0, length( vViewPosition ) );
 
 // What is where, its edges broken up: each kind stands out by a pattern of its own where two meet.
@@ -191,7 +199,8 @@ float lStoneGrey = dot( texture2D( uLandStone, lp / 1.7 ).rgb, vec3( 0.33 ) );
 // Turned and pushed about, so that they lie in no rows, with silt between them here and there.
 vec2 lStrewn = vec2( lp.x * 0.81 - lp.y * 0.59, lp.x * 0.59 + lp.y * 0.81 ) + 0.5 * vec2( lNoise( lp * 1.3 ), lNoise( lp * 1.3 + 31.0 ) );
 vec2 lPeb = lPebbles( lStrewn * 8.0 );
-lPeb.x *= smoothstep( 0.22, 0.5, lMid * 0.7 + lFine * 0.3 );
+// A pebble has an edge, so it takes twice the pixels of a soft patch as large.
+lPeb.x *= smoothstep( 0.22, 0.5, lMid * 0.7 + lFine * 0.3 ) * lSeen( 16.0 );
 vec2 lBig = lPebbles( lStrewn.yx * 3.1 + 4.0 );
 float lCob = lBig.y > 0.62 && lBig.x > 0.08 ? 1.0 : 0.0;
 float lStones = max( lPeb.x * 0.6, lCob * ( 0.5 + lBig.x ) );
@@ -205,11 +214,12 @@ land += lA.y * lPhoto * mix( uKind[ 1 ], uKindToo[ 1 ], lPatch ) * ( 0.85 + 0.35
 float lGrit = 0.0;
 if ( vKindsA.z > 0.01 ) {
   // Fine gravel in the ruts and by them, with a larger stone here and there.
-  vec2 lFineGravel = lPebbles( lStrewn * 27.0 );
+  float lGravelSeen = lSeen( 27.0 );
+  vec2 lFineGravel = lGravelSeen > 0.0 ? lPebbles( lStrewn * 27.0 ) : vec2( 0.0 );
   vec2 lSmall = lPebbles( lStrewn.yx * 11.0 + 2.0 );
   float lStony = smoothstep( 0.46, 0.7, lNoise( lp * 0.55 + 40.0 ) * 0.75 + lFine * 0.25 );
-  float lGravelly = smoothstep( 0.72, 0.9, lFineGravel.y + 0.42 * lStony ) * smoothstep( 0.05, 0.4, lFineGravel.x ) * lNear;
-  float lStoneBy = step( 0.94 - 0.08 * lStony, lSmall.y ) * smoothstep( 0.05, 0.3, lSmall.x ) * mix( 0.6, 1.0, lNear );
+  float lGravelly = smoothstep( 0.72, 0.9, lFineGravel.y + 0.42 * lStony ) * smoothstep( 0.05, 0.4, lFineGravel.x ) * lNear * lGravelSeen;
+  float lStoneBy = step( 0.94 - 0.08 * lStony, lSmall.y ) * smoothstep( 0.05, 0.3, lSmall.x ) * mix( 0.6, 1.0, lNear ) * lSeen( 22.0 );
   lGrit = max( lGravelly * 0.5, lStoneBy );
   // The sand: palest where the wheels have ground it finest, darker where it holds the damp.
   float lDamp = smoothstep( 0.52, 0.8, lWide * 0.75 + lMid * 0.35 );
@@ -218,7 +228,8 @@ if ( vKindsA.z > 0.01 ) {
   vec3 lRoad = mix( lDirt, lSand, clamp( lRut * ( 0.62 + 0.75 * lMid ), 0.0, 1.0 ) );
   lRoad = mix( lRoad, mix( uKind[ 2 ], vec3( lStoneGrey ), 0.5 ) * ( 0.55 + 0.55 * lHash( floor( lStrewn * 27.0 ) ) ), clamp( lGravelly * 0.5 + lStoneBy, 0.0, 1.0 ) );
   // Needles and other litter, most by the edges and the grass, swept off where the wheels run.
-  float lLitter = lNeedles( lp ) * smoothstep( 0.3, 0.6, lNoise( lp * 0.8 + 23.0 ) * 0.6 + lMid * 0.4 ) * ( 1.0 - 0.75 * lRut ) * lNear;
+  float lNeedlesSeen = lSeen( 52.0 );
+  float lLitter = ( lNeedlesSeen > 0.0 ? mix( 0.12, lNeedles( lp ), lNeedlesSeen ) : 0.12 ) * smoothstep( 0.3, 0.6, lNoise( lp * 0.8 + 23.0 ) * 0.6 + lMid * 0.4 ) * ( 1.0 - 0.75 * lRut ) * lNear;
   lRoad = mix( lRoad, vec3( 0.13, 0.066, 0.034 ), 0.75 * lLitter );
   land += lA.z * lRoad;
 }
@@ -340,5 +351,5 @@ export function groundMaterial(peat = false, snow = false): MeshStandardMaterial
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${NO_SHINE}`);
   };
   m.customProgramCacheKey = () => "land-5";
-  return m;
+  return canBeCalm(m);
 }

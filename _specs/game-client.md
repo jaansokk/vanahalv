@@ -174,6 +174,7 @@ These URL options also work without `?dev`.
 | `?stage=farmyard/sauna` | Pin a stage and optionally its variant. |
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
+| `?bench`, `?bench=CHECKPOINT` | Time play where Elli stands, or at a level's checkpoints, and try changes one at a time, or several together for minutes on end, to see what they save. On the dev server, and in builds made with `VANAHALV_BENCH=1`. See the [guide](../src/world/bench/README.md). |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
 | `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations for a new playthrough. |
 | `?level=ID&dream` | Play a level as part of [the dream](#the-camp-and-its-dreams) the device keeps, as the camp opens it. |
@@ -187,7 +188,7 @@ These URL options also work without `?dev`.
 
 ## Hosting
 
-`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The build writes the web app manifests, `manifest.json` and `manifest.et.json`, beside the page for that path. Like the page, they must be asked for anew each time. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service.
+`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The build writes the web app manifests, `manifest.json` and `manifest.et.json`, beside the page for that path. Like the page, they must be asked for anew each time. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service. `VANAHALV_BENCH=1` adds the [measuring mode](../src/world/bench/README.md), for a test site. Leave it out of the public site's build.
 
 The public game is at [www.vanahalv.ee/p/](https://www.vanahalv.ee/p/), built with `VANAHALV_BASE=/p/` and with [analytics](analytics.md), and has no search service there. [`deploy/deploy.sh`](../deploy/deploy.sh) builds a merged commit and puts it there, keeps three releases and goes back to an earlier one. It needs SSH access to the host. The site's root is the landing page, which has a repository of its own.
 

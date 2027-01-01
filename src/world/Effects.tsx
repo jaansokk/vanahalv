@@ -11,6 +11,7 @@ import {
 import { BlendFunction, ToneMappingMode, type BloomEffect, type BrightnessContrastEffect, type HueSaturationEffect } from "postprocessing";
 import { useCallback, useRef, type RefObject } from "react";
 import { live, type Preset } from "../lib/atmosphere";
+import { keepComposer } from "./drawing";
 import { HIGHLIGHT } from "./highlights";
 import { ripple } from "./water";
 
@@ -52,7 +53,7 @@ export function Effects({ preset }: { preset?: Preset }) {
     if (grade.current) grade.current.contrast = p.contrast;
   });
   return (
-    <EffectComposer multisampling={4}>
+    <EffectComposer ref={keepComposer} multisampling={4}>
       <Bloom ref={onBloom as unknown as RefObject<never>} mipmapBlur intensity={start.bloom} luminanceThreshold={0.85} luminanceSmoothing={0.25} radius={0.75} />
       <ToneMapping mode={ToneMappingMode.AGX} />
       <HueSaturation ref={asEffectRef(hue)} saturation={start.saturation} />

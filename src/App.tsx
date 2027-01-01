@@ -37,6 +37,7 @@ import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
+import { BENCH } from "./world/bench/mode";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
@@ -446,7 +447,7 @@ export function App() {
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas shadows="soft" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />
@@ -458,6 +459,7 @@ export function App() {
             {inScene ? <StageScenery stage={stage} variant={variant} heritage={showHeritage} /> : <Camp />}
             {!inScene && <Lantern />}
             <ElliPlayer view={view} active={mode === "scene"} paused={move !== null || paused} targets={inScene ? sceneTargets : TARGETS} debug={debug} />
+            {BENCH && <BENCH.Steps />}
           </Physics>
           {mode === "scene" && scene && (
             <SceneStage
@@ -485,7 +487,9 @@ export function App() {
           <WorldClock redraw={menu !== null} />
         </Suspense>
         {showStats && <Stats />}
+        {BENCH && <BENCH.Probe />}
       </Canvas>
+      {BENCH && <BENCH.Panel />}
       <div ref={covered}>
         <Hud
           mode={mode}
