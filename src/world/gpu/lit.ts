@@ -8,7 +8,7 @@ import { HIGHLIGHT, LAMPLIGHT } from "../highlights";
 import { ROOMS, SOURCES, uniforms } from "../roomShaders";
 import { soundLight, soundNormal, softLight, tsl, type N } from "./tsl";
 
-const { If, BRDF_GGX, BRDF_Lambert, all, diffuseContribution, dot, float, getDistanceAttenuation, int, length, max, mix, normalView, normalWorld, positionWorld, renderGroup, roughness, select, specularColorBlended, specularF90, uniform, uniformArray, vec4 } = tsl;
+const { If, BRDF_GGX, BRDF_Lambert, F_Schlick, all, diffuseContribution, dot, float, getDistanceAttenuation, getRoughness, int, length, max, mix, normalView, normalViewGeometry, normalWorld, positionViewDirection, positionWorld, renderGroup, roughness, select, specularColorBlended, specularF90, uniform, uniformArray, vec3, vec4 } = tsl;
 
 /** Shared by all that is drawn in a picture. Three doesn't send a thing of a plain material its own values again until the material changes, so such a thing would never hear of a room or a lamp. */
 const shared = (values: unknown[], type: string): N => (uniformArray(values, type) as N).setGroup(renderGroup);
@@ -43,10 +43,32 @@ export interface Fallen {
   sun: { way: N; colour: N; falls: N } | null;
 }
 
+/** A clear coat over a surface, as what is wet has one. It lies smooth over the bumps, and mirrors the sun and the moon only: a room's own light is spread. */
+export interface Coat {
+  /** How much of one there is, from 0 to 1, and how rough it is. */
+  much: N;
+  rough: N;
+  /** What shines on top of it all, from the light that has fallen on the surface. */
+  glint?: (fallen: Fallen) => N;
+}
+/** What it gives back of light from straight ahead, as most things do that are not of metal. */
+const COATED = { f0: vec3(0.04), f90: float(1) };
+
 class Light extends LightingModel {
   private sun: Fallen["sun"] = null;
-  constructor(private readonly after: readonly ((fallen: Fallen) => void)[]) {
+  /** What the coat mirrors, and how rough it is with how fast the surface turns here. */
+  private mirrored: N = null;
+  private sheer: N = null;
+  constructor(private readonly after: readonly ((fallen: Fallen) => void)[], private readonly coat: Coat | null) {
     super();
+  }
+
+  override start(builder: N): void {
+    if (this.coat) {
+      this.mirrored = vec3(0).toVar();
+      this.sheer = getRoughness({ roughness: float(this.coat.rough) }).toVar();
+    }
+    super.start(builder);
   }
 
   override direct({ lightDirection, lightColor, lightNode, reflectedLight }: N): void {
@@ -58,6 +80,9 @@ class Light extends LightingModel {
     const irradiance: N = dot(normalView, lightDirection).clamp(0, 1).mul(lightColor).toVar();
     reflectedLight.directDiffuse.addAssign(irradiance.mul(BRDF_Lambert({ diffuseColor: diffuseContribution })));
     reflectedLight.directSpecular.addAssign(irradiance.mul(BRDF_GGX({ lightDirection, f0: specularColorBlended, f90: specularF90, roughness })));
+    if (!this.coat) return;
+    const coated = dot(normalViewGeometry, lightDirection).clamp(0, 1).mul(lightColor);
+    this.mirrored.addAssign(coated.mul(BRDF_GGX({ lightDirection, ...COATED, roughness: this.sheer, normalView: normalViewGeometry })));
   }
 
   /** After the sun's and the sky's light, which are summed by then. */
@@ -89,6 +114,16 @@ class Light extends LightingModel {
     reflectedLight.directSpecular.assign(softLight(reflectedLight.directSpecular, float(HIGHLIGHT.knee), float(HIGHLIGHT.most)));
     for (const change of this.after) change({ reflectedLight, sun: this.sun });
   }
+
+  /** The coat, over all the light the surface gives back. */
+  override finish({ context }: N): void {
+    if (!this.coat) return;
+    const { outgoingLight, reflectedLight } = context;
+    const much: N = float(this.coat.much).clamp(0, 1).toVar();
+    const keeps = F_Schlick({ ...COATED, dotVH: dot(normalViewGeometry, positionViewDirection).clamp(0, 1) }).mul(much).oneMinus();
+    outgoingLight.assign(outgoingLight.mul(keeps).add(softLight(this.mirrored, float(HIGHLIGHT.knee), float(HIGHLIGHT.most)).mul(much)));
+    if (this.coat.glint) outgoingLight.addAssign(this.coat.glint({ reflectedLight, sun: this.sun }));
+  }
 }
 
 /** A lit material, which stands in for three's MeshStandardMaterial wherever the game or a model uses one. */
@@ -102,9 +137,11 @@ export class Lit extends MeshStandardNodeMaterial {
   foggedNode: N = null;
   /** What is done to the light that has fallen on it, one after the other, as open water lays the sun's path on itself. */
   after: ((fallen: Fallen) => void)[] = [];
+  /** A clear coat over it. None by default. */
+  coat: Coat | null = null;
 
   override setupLightingModel(): N {
-    return new Light(this.after);
+    return new Light(this.after, this.coat);
   }
   override setupSpecular(): void {
     super.setupSpecular();

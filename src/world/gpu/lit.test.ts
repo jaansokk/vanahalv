@@ -59,3 +59,10 @@ it("lays only as much fog on a thing as it is told to", () => {
   expect(main(dark)).toMatch(/mix\( nodeVar\d+\.xyz, nodeVar\d+\.xyz, 0\.25 \)/);
   expect(main(new Lit({}))).not.toContain("0.25 )");
 });
+
+it("lays a clear coat over all that the surface gives back, its highlights kept as others are, and a glint on top", () => {
+  const wet = new Lit({});
+  wet.coat = { much: tsl.float(0.55), rough: tsl.float(0.38), glint: () => tsl.vec3(0.123) };
+  inOrder(main(wet), "outgoingLight = ( totalDiffuse + totalSpecular );", "outgoingLight = ", "outgoingLight * ", `, ${HIGHLIGHT.knee}, ${HIGHLIGHT.most} )`, "0.123", `vec3<f32>( ${HIGHLIGHT.frame}.0`);
+  expect(main(new Lit({})).split("outgoingLight = ").length).toBe(main(wet).split("outgoingLight = ").length - 2);
+});

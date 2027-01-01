@@ -2,19 +2,22 @@
 // needs it comes into the picture, and every picture waits for it: an iPhone 16 stood still for up to 1.8 s.
 // Asking for them to be made aside doesn't help, as Safari holds the pictures back for those too.
 
-import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Points, SkinnedMesh, type Material, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Points, SkinnedMesh, type Material, type Object3D } from "three";
 
 type Another = (worn: Material) => Material;
-const later = new WeakMap<Object3D, Another>();
+const later = new WeakMap<Object3D, readonly Another[]>();
 
-/** Tells that what is under `object` will wear another material at times in play, as a see-through one while it fades, and which that is for the one it wears now. */
-export function willWear(object: Object3D, another: Another): void {
-  later.set(object, another);
+/** Tells that what is under `object` will wear other materials at times in play, as a see-through one while it fades, and which each is for the one it wears now. */
+export function willWear(object: Object3D, ...others: Another[]): void {
+  later.set(object, others);
 }
 
 type Drawn = Mesh | Points;
 type Numbers = Float32ArrayConstructor;
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
+
+/** Whether numbers that lie side by side are for each time a thing is drawn, and not for each of its points. */
+const eachTime = (data: InterleavedBuffer): data is InstancedInterleavedBuffer => (data as InstancedInterleavedBuffer).isInstancedInterleavedBuffer === true;
 
 const isDrawn = (o: Object3D): o is Drawn => (o as Mesh).isMesh === true || (o as Points).isPoints === true;
 
@@ -28,7 +31,7 @@ function noSize(of: BufferGeometry): BufferGeometry {
     const Kind = a.array.constructor as Numbers;
     if ((a as InterleavedBufferAttribute).isInterleavedBufferAttribute) {
       const { data, offset } = a as InterleavedBufferAttribute;
-      if (!shared.has(data)) shared.set(data, new InterleavedBuffer(new Kind(3 * data.stride), data.stride));
+      if (!shared.has(data)) shared.set(data, eachTime(data) ? new InstancedInterleavedBuffer(new Kind(data.stride), data.stride, data.meshPerAttribute) : new InterleavedBuffer(new Kind(3 * data.stride), data.stride));
       geometry.setAttribute(name, new InterleavedBufferAttribute(shared.get(data)!, a.itemSize, offset, a.normalized));
     } else if ((a as InstancedBufferAttribute).isInstancedBufferAttribute) geometry.setAttribute(name, new InstancedBufferAttribute(new Kind(a.itemSize), a.itemSize, a.normalized));
     else geometry.setAttribute(name, new BufferAttribute(new Kind(3 * a.itemSize), a.itemSize, a.normalized));
@@ -40,7 +43,7 @@ function noSize(of: BufferGeometry): BufferGeometry {
 function kindOf(o: Drawn): string {
   const attributes = (Object.entries(o.geometry.attributes) as [string, Attribute][]).map(([name, a]) => {
     const { data, offset } = a as InterleavedBufferAttribute;
-    return [name, a.array.constructor.name, a.itemSize, a.normalized, data ? `${data.stride}+${offset}` : ""].join(" ");
+    return [name, a.array.constructor.name, a.itemSize, a.normalized, data ? `${data.stride}+${offset}${eachTime(data) ? " each" : ""}` : ""].join(" ");
   });
   const many = (o as InstancedMesh).isInstancedMesh ? `${(o as InstancedMesh).instanceMatrix.count} ${(o as InstancedMesh).instanceColor !== null}` : "";
   return [o.type, ...attributes.sort(), many, (o as SkinnedMesh).skeleton?.bones.length, o.receiveShadow, o.castShadow].join("|");
@@ -65,7 +68,8 @@ function standIn(o: Drawn, geometry: BufferGeometry, material: Material): Object
 /**
  * For each kind of thing in `scene` a triangle of no size, made as it otherwise is: also for what is hidden,
  * out of the picture or turned away from, for what each will wear later (`willWear`), and for what `coming`
- * has that isn't there yet. Drawn once, they have every shader made. The things themselves would do it too,
+ * has that isn't there yet. A material that isn't drawn for now, as Elli's glow, is stood in for by a copy that
+ * is: the shader is the same. Drawn once, they have every shader made. The things themselves would do it too,
  * but would take their shapes to the chip with them. Keep them for as long as the scene: a shader that nothing
  * uses any more is thrown away.
  */
@@ -73,17 +77,29 @@ export function standIns(scene: Object3D, coming: readonly Object3D[] = []): Obj
   const stands: Object3D[] = [];
   const has = new Map<Material, Set<string>>();
   const shapes = new Map<string, BufferGeometry>();
+  const drawn = new Map<Material, Material>();
+  const asked = new Map<Another, Set<string>>();
+  const add = (o: Drawn, kind: string, material: Material): void => {
+    const kinds = has.get(material) ?? has.set(material, new Set()).get(material)!;
+    if (kinds.has(kind)) return;
+    kinds.add(kind);
+    const shape = shapes.get(kind) ?? shapes.set(kind, noSize(o.geometry)).get(kind)!;
+    if (!material.visible && !drawn.has(material)) drawn.set(material, Object.assign(material.clone(), { visible: true }));
+    stands.push(standIn(o, shape, drawn.get(material) ?? material));
+  };
   const visit = (o: Object3D, others: readonly Another[]): void => {
-    const another = later.get(o);
-    const all = another ? [...others, another] : others;
+    const all = [...others, ...(later.get(o) ?? [])];
     if (isDrawn(o)) {
       const kind = kindOf(o);
       for (const worn of [o.material].flat()) {
-        const kinds = has.get(worn) ?? has.set(worn, new Set()).get(worn)!;
-        if (kinds.has(kind)) continue;
-        kinds.add(kind);
-        const shape = shapes.get(kind) ?? shapes.set(kind, noSize(o.geometry)).get(kind)!;
-        for (const material of [worn, ...all.map((to) => to(worn))]) stands.push(standIn(o, shape, material));
+        add(o, kind, worn);
+        for (const to of all) {
+          // It may make a new one each time, so only the first of a kind asks.
+          const of = `${worn.uuid} ${kind}`;
+          const before = asked.get(to) ?? asked.set(to, new Set()).get(to)!;
+          if (!before.has(of)) add(o, kind, to(worn));
+          before.add(of);
+        }
       }
     }
     for (const child of o.children) visit(child, all);

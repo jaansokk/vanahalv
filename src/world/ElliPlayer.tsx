@@ -9,7 +9,7 @@ import type { LookTarget } from "../lib/look";
 import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
 import { glowWith } from "./glow";
-import { Icing } from "./ice";
+import { Icing, mayMelt } from "./ice";
 import { traverseFrame, type TraversalSetup } from "./traverse";
 
 /** The grown Elli's take-off speed, `paced` for Elli's body. */
@@ -49,6 +49,8 @@ interface ElliPlayerProps {
   hidden?: boolean;
   /** In a level: a glow of her that shows through what fully hides her (./glow.ts). */
   glow?: boolean;
+  /** In a level: whether a staged moment may turn her to water, so that what she wears then is ready. */
+  melts?: boolean;
   /** In a level: what draws the basket that hangs from her arm (../lib/level/onArm.ts), or nothing. */
   basket?: ReactNode;
 }
@@ -57,7 +59,7 @@ interface ElliPlayerProps {
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false, basket }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false, melts = false, basket }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const shadow = useRef<Mesh>(null);
@@ -72,6 +74,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
   const seated = useRef(0);
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => () => icing.step(null, () => null), [icing]);
+  useEffect(() => (melts ? mayMelt(() => turn.current) : undefined), [melts]);
 
   useEffect(() => {
     const b = body.current;
