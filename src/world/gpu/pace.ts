@@ -36,13 +36,15 @@ export interface Pace {
   /** Resolves at the screen's next refresh. */
   refresh(): Promise<unknown>;
   now(): number;
+  /** The least ms from one picture to the next, for a pace slower than the screen's. 0 is the screen's own. */
+  apart?: number;
 }
 
 /**
  * Plays until the function it returns is called, no faster than the screen is refreshed. A picture shows the
  * world as it was worked out during the one before it, so what the player does shows one picture later.
  */
-export function play({ draw, drawn, show, work, refresh, now }: Pace): () => void {
+export function play({ draw, drawn, show, work, refresh, now, apart = 0 }: Pace): () => void {
   let on = true;
   const run = async () => {
     let last = now();
@@ -63,6 +65,8 @@ export function play({ draw, drawn, show, work, refresh, now }: Pace): () => voi
       const at = now();
       for (const each of watchers) each({ at, work: worked - handed, waits: handed - from + at - over, rest: over - worked });
       await next;
+      // By whole refreshes: one that comes within a few ms of the time is on time.
+      while (on && now() - from < apart - 5) await refresh();
     }
   };
   void run();

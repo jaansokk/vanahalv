@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 import { live, type Preset } from "../lib/atmosphere";
+import { BENCH } from "./bench/mode";
 import { Finish, drawn, grade } from "./gpu/finish";
 import { play } from "./gpu/pace";
 import { ripple } from "./water";
@@ -47,6 +48,7 @@ export function Effects({ preset, plays }: { preset?: Preset; plays?: boolean })
       },
       refresh: () => new Promise(requestAnimationFrame),
       now: () => performance.now(),
+      apart: BENCH?.options.cap ? 1000 / BENCH.options.cap : 0,
     });
     return () => {
       stop();

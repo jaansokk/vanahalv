@@ -40,6 +40,15 @@ export interface PlayRun {
   trouble: readonly string[];
 }
 
+/** The three longest waits for a picture, when they came, and what took the time. */
+function longest(pictures: readonly Timed[], from: number): string[] {
+  return pictures
+    .map((p, i) => ({ ...p, gap: i > 0 ? p.at - pictures[i - 1]!.at : 0 }))
+    .sort((a, b) => b.gap - a.gap)
+    .slice(0, 3)
+    .map((p) => `${Math.round(p.gap)} ms at ${Math.round((p.at - from) / 1000)} s (the game's work ${Math.round(p.work)}, the chip after it ${Math.round(p.rest)}, handing over ${Math.round(p.waits)})`);
+}
+
 export function playReport({ place, from, pictures, flickers, size, by, calls, triangles, trouble }: PlayRun): string[] {
   const perSecond = rates(pictures.map((p) => p.at), from);
   const gaps = pictures.slice(1).map((p, i) => p.at - pictures[i]!.at);
@@ -51,6 +60,7 @@ export function playReport({ place, from, pictures, flickers, size, by, calls, t
     `  The chip had each for, in ms:`,
     `  ${perSecond.map((_, i) => String(Math.round(middle(pictures.filter((p) => p.at > from + i * EACH_MS && p.at <= from + (i + 1) * EACH_MS).map((p) => p.work + p.rest)))).padStart(3)).join(" ")}`,
     `  The least in ten seconds: ${perSecond.length > 0 ? Math.round(Math.min(...perSecond)) : "–"}. The longest wait for a picture: ${ms(Math.max(...gaps))} ms, and 19 times in 20 within ${ms(worst(gaps))}.`,
+    `  The longest waits: ${longest(pictures, from).join("; ")}.`,
     flickers.length > 0 ? `  FLICKER at ${flickers.map((t) => Math.round(t / 1000)).join(", ")} s` : "  No flicker was tapped.",
     ...(trouble.length > 0 ? [`  TROUBLE: ${trouble.join("; ")}`] : []),
     `In the last third, for each picture:`,

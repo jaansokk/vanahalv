@@ -19,6 +19,7 @@ describe("the report of play", () => {
     expect(text).toContain("40  40");
     expect(text).toContain("had each for, in ms:\n   17  17");
     expect(text).toContain("FLICKER at 12 s");
+    expect(text).toContain("(the game's work 7, the chip after it 10, handing over 2)");
     expect(text).toContain("TROUBLE: lost");
     expect(text).toContain("The chip waits while the picture is handed over and shown: 2.0 ms");
   });

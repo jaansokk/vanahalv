@@ -16,21 +16,23 @@ export interface BenchOptions {
   joined: boolean;
   /** How many points the picture has to each of the page's own, each way, from `&sharp=1.5`. Null is the game's own, which is 2 on a phone. */
   sharp: number | null;
+  /** The most pictures a second, from `&cap=30`. Null is as many as the screen shows. */
+  cap: number | null;
 }
 
 const ids = (list: string | null): string[] => (list ?? "").split(",").map((p) => p.trim()).filter(Boolean);
 
-/** A sharpness that can be drawn, or null for the game's own. */
-const sharpness = (asked: string | null): number | null => {
-  const ratio = Number(asked);
-  return ratio >= 0.5 && ratio <= 3 ? ratio : null;
+/** What is asked for, if it can be had, or null for the game's own. */
+const between = (asked: string | null, least: number, most: number): number | null => {
+  const value = Number(asked);
+  return value >= least && value <= most ? value : null;
 };
 
 /** Reads `?bench` from the page's query string, or null without it. */
 export function readBenchOptions(search: string): BenchOptions | null {
   const params = new URLSearchParams(search);
   if (!params.has("bench")) return null;
-  return { places: ids(params.get("bench")), solved: ids(params.get("solved")), joined: params.has("joined"), sharp: sharpness(params.get("sharp")) };
+  return { places: ids(params.get("bench")), solved: ids(params.get("solved")), joined: params.has("joined"), sharp: between(params.get("sharp"), 0.5, 3), cap: between(params.get("cap"), 10, 120) };
 }
 
 /** What a run over several places has measured so far, kept across the page's reloads for the same address. */

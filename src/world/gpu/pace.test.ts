@@ -43,6 +43,15 @@ describe("the pictures of play", () => {
     expect(shown[3]).toMatchObject({ work: 7, waits: 0, rest: 13 });
   });
 
+  it("keeps to a slower pace when it is asked to, by whole refreshes of the screen", async () => {
+    const { pace } = stage(10, 7);
+    let time = 0;
+    const clock = { ...pace, drawn: () => Promise.resolve(), work: () => {}, now: () => time, refresh: () => Promise.resolve().then(() => void (time += 1000 / 60)) };
+    const apart = (shown: Shown[]) => shown.slice(1).map((s, i) => Math.round(s.at - shown[i]!.at));
+    expect(apart(await pictures({ ...clock, apart: 1000 / 30 }, 5))).toEqual([33, 33, 33, 33]);
+    expect(apart(await pictures(clock, 5))).toEqual([17, 17, 17, 17]);
+  });
+
   it("stops when it is told to, without showing what was under way", async () => {
     const { pace, did } = stage(20, 7);
     play(pace)();

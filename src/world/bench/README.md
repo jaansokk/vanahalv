@@ -17,6 +17,7 @@
 | `&solved=ID,ID` | With these solved as well. |
 | `&joined` | With everyone who goes with Elli in the level already beside her. |
 | `&sharp=1.5` | The same, with the picture drawn at that many points to each of the page's own, and not at the game's 2. To compare. |
+| `&cap=30` | The same, with no more than that many pictures a second. A phone that works less warms less, so it may keep its pace for longer. To compare. |
 | `?walk&bench` | The regular game, which is the search walk. Add `&fixtures&mode=scene` for an invented scene without the service. |
 
 A name the level doesn't have shows the ones it has. A player's save is read and never changed. What is played with `?bench` in the address isn't kept.
