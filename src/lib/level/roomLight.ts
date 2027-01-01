@@ -4,8 +4,10 @@
 // soft light of its own. Worked out from the world, the time of day and where Elli stands, never
 // saved. Pure, so it can be tested. See ./README.md.
 
+import { easeStep } from "../move";
 import type { TimeOfDay } from "../timeOfDay";
 import type { Vec3 } from "../traversal/body";
+import { borneIn, borneNow } from "./bearing";
 import type { Id, KeptState, LevelModule, LevelState, LightSourceDef, ObjectDef, Place, WorldState } from "./contract";
 import { mixed, type Shares } from "./daylight";
 import { contextAt } from "./light";
@@ -28,6 +30,9 @@ export const ROOM_LIGHT = {
   /** The brightest a source may be, and how far one may reach, in metres. */
   strength: 20,
   reach: [0.5, 12] as const,
+  /** How fast a source comes up or goes down, as a rate a second, and how many seconds one may take to come up, or to go down. */
+  comes: 3,
+  rises: [1, 20] as const,
   /**
    * The least strength, after its shares, at which one source counts as lighting a room: what
    * lights the floor round it as daylight does. A room where no light the player could get reaches
@@ -94,6 +99,15 @@ export interface Shining {
   strength: number;
   reach: number;
   room: number;
+  /** How long it takes to come up, and to go down, where the level says. */
+  rises?: number;
+  falls?: number;
+}
+
+/** Where a thing in a companion's hands is drawn now, or on its way to them or from them: its base, how far it is turned, in radians, and how much of whoever has it shows, from 0 to 1. */
+export interface InHands extends Vec3 {
+  yaw: number;
+  shown: number;
 }
 
 /**
@@ -106,6 +120,8 @@ export interface Feet {
   z: number;
   held?: Vec3 | null;
   heldYaw?: number;
+  /** Where what companions bear is drawn, by object (../../world/inHands.ts). */
+  borne?: ReadonlyMap<Id, InHands>;
 }
 
 const DEG = Math.PI / 180;
@@ -147,7 +163,8 @@ export function shareOf(s: LightSourceDef, module: LevelModule, state: LevelStat
   if (s.object !== undefined) {
     const def = module.objects?.find((o) => o.id === s.object);
     const o = state.world.objects[s.object];
-    if (!def || !o || o.place === "gone" || def.hiddenIn?.includes(o.state)) return 0;
+    // In a companion's hands it isn't seen where it lies, but it is seen.
+    if (!def || !o || o.place === "gone" || (def.hiddenIn?.includes(o.state) && !borneIn(module, s.object, o.state))) return 0;
     share *= Math.min(1, Math.max(0, s.states?.[o.state] ?? 1));
   }
   return share;
@@ -156,8 +173,9 @@ export function shareOf(s: LightSourceDef, module: LevelModule, state: LevelStat
 /**
  * Where a source shines from in `world`: its `at`; or where its object is, from the middle of the
  * object's boxes that glow with it, or else a little above it, turned with it, where it rests or in
- * Elli's hands; or 1 m above her feet while she carries it and where her hands are isn't known; or
- * `"carried"` while she carries it and where she is isn't known; or null when it is nowhere.
+ * Elli's hands, or in a companion's; or 1 m above her feet while she carries it and where her hands are isn't known; or
+ * `"carried"` while she carries it, or a companion who is there does, and where they are isn't known; or
+ * null when it is nowhere, as with a companion who is away.
  */
 function whereFrom(s: LightSourceDef, module: LevelModule, world: WorldState, feet: Feet | null): [number, number, number] | "carried" | null {
   if (s.at) return [s.at.x, s.at.y ?? ROOM_LIGHT.height, s.at.z];
@@ -167,7 +185,12 @@ function whereFrom(s: LightSourceDef, module: LevelModule, world: WorldState, fe
   if (!def || !o || o.place === "gone") return null;
   let origin: readonly [number, number, number];
   let yaw: number;
-  if (o.place === "carried") {
+  const borne = feet?.borne?.get(s.object);
+  if (borne) {
+    origin = [borne.x, borne.y, borne.z];
+    yaw = borne.yaw;
+  } else if (borneIn(module, s.object, o.state)) return !feet && borneNow(module, world, s.object) ? "carried" : null;
+  else if (o.place === "carried") {
     if (!feet) return "carried";
     if (!feet.held) return [feet.x, feet.y + ROOM_LIGHT.carried, feet.z];
     origin = [feet.held.x, feet.held.y, feet.held.z];
@@ -178,6 +201,13 @@ function whereFrom(s: LightSourceDef, module: LevelModule, world: WorldState, fe
   }
   const d = turned(glowMiddle(def, s.id) ?? [0, ROOM_LIGHT.resting, 0], yaw);
   return [origin[0] + d[0], origin[1] + d[1], origin[2] + d[2]];
+}
+
+/** Where source `id` would shine from now, lit or not, or null when that isn't known. */
+export function shinesFrom(module: LevelModule, world: WorldState, feet: Feet | null, id: Id): Shining["at"] | null {
+  const s = module.sources?.find((x) => x.id === id);
+  const at = s ? whereFrom(s, module, world, feet) : null;
+  return at === "carried" ? null : at;
 }
 
 /** The room a source shines in with the level in `world`, by its index, or -1 outside every room, as above one's ceiling, in Elli's hands or nowhere. */
@@ -197,6 +227,16 @@ const strengthOf = (s: LightSourceDef, share: number) => Math.min(ROOM_LIGHT.str
  * one whose check doesn't hold, isn't among them. `state` is the playthrough as shown.
  */
 export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDay | Shares, feet: Feet | null): Shining[] {
+  const all = allShining(module, state, time, feet);
+  const far = (s: Shining) => (feet ? Math.hypot(s.at[0] - feet.x, s.at[2] - feet.z) : 0);
+  return all.filter((s) => {
+    const nearer = all.filter((o) => o.room === s.room && (far(o) < far(s) || (far(o) === far(s) && all.indexOf(o) < all.indexOf(s))));
+    return nearer.length < ROOM_LIGHT.most;
+  });
+}
+
+/** Every source that isn't out, where it is now, those too far from Elli to light what is round them too: for what gives them back, as ice does. */
+export function allShining(module: LevelModule, state: LevelState, time: TimeOfDay | Shares, feet: Feet | null): Shining[] {
   const rooms = roomsOf(module);
   const all: Shining[] = [];
   for (const s of module.sources ?? []) {
@@ -205,13 +245,52 @@ export function shiningAt(module: LevelModule, state: LevelState, time: TimeOfDa
     const at = whereFrom(s, module, state.world, feet);
     if (!at || at === "carried") continue;
     const reach = Math.min(ROOM_LIGHT.reach[1], Math.max(ROOM_LIGHT.reach[0], s.reach));
-    all.push({ id: s.id, at, colour: s.colour, strength, reach, room: roomAt(rooms, ...at) });
+    // It comes and goes with whoever bears it.
+    const shown = (s.object !== undefined && !s.at ? feet?.borne?.get(s.object)?.shown : undefined) ?? 1;
+    if (shown <= 0) continue;
+    all.push({ id: s.id, at, colour: s.colour, strength: strength * shown, reach, room: roomAt(rooms, ...at), rises: s.rises, ...(s.falls !== undefined && { falls: s.falls }) });
   }
-  const far = (s: Shining) => (feet ? Math.hypot(s.at[0] - feet.x, s.at[2] - feet.z) : 0);
-  return all.filter((s) => {
-    const nearer = all.filter((o) => o.room === s.room && (far(o) < far(s) || (far(o) === far(s) && all.indexOf(o) < all.indexOf(s))));
-    return nearer.length < ROOM_LIGHT.most;
-  });
+  return all;
+}
+
+/** How strong a source is `dt` seconds on, from `was` on its way to `to`: soon there, or evenly over the seconds it `rises`, if it is coming up, or `falls`, if it is going down from `full`. */
+export function strengthAfter(was: number, to: number, dt: number, rises?: number, falls?: number, full = was): number {
+  if (rises !== undefined && to > was) return Math.min(to, was + (to * dt) / rises);
+  if (falls !== undefined && to < was) return Math.max(to, was - (full * dt) / falls);
+  const next = was + (to - was) * easeStep(dt, ROOM_LIGHT.comes, false);
+  return Math.abs(next - to) < 0.005 ? to : next;
+}
+
+/** A source on its way to how it is to shine: `full` is how strong it was when it last shone as it should, for how fast it `falls`, and `over`, that it has come from another room and isn't as strong here yet. */
+export interface Easing extends Shining {
+  full: number;
+  over?: true;
+}
+
+/**
+ * The sources that `was` shining, `dt` seconds on their way to those that shine `now`: each where it is
+ * now, and only its strength eased. One that goes from one room to another, as in the hands of somebody
+ * at a doorway, comes up in that one while it goes down in this, from where it is by then: it is one light on both
+ * sides of the sill. One that goes out does so where `where` has it by then. By source and room.
+ */
+export function eased(was: ReadonlyMap<string, Easing>, now: readonly Shining[], dt: number, where: (id: Id) => Shining["at"] | null = () => null): Map<string, Easing> {
+  const key = (s: Shining) => `${s.id}|${s.room}`;
+  const shone = new Set([...was.values()].map((s) => s.id));
+  const next = new Map<string, Easing>();
+  for (const s of now) {
+    const from = was.get(key(s));
+    // Carried over a sill it doesn't catch all over again.
+    const over = from ? from.over : shone.has(s.id);
+    const strength = strengthAfter(from?.strength ?? 0, s.strength, dt, over ? undefined : s.rises, s.falls, from?.full);
+    next.set(key(s), { ...s, strength, full: strength > s.strength ? (from?.full ?? strength) : strength, ...(over && strength < s.strength && { over }) });
+  }
+  for (const [k, s] of was) {
+    if (next.has(k)) continue;
+    const on = now.find((n) => n.id === s.id);
+    const strength = strengthAfter(s.strength, 0, dt, undefined, on ? undefined : s.falls, s.full);
+    if (strength > 0) next.set(k, { ...s, at: on?.at ?? where(s.id) ?? s.at, strength });
+  }
+  return next;
 }
 
 /**
@@ -265,7 +344,8 @@ function under<K extends object, V>(map: WeakMap<K, V>, key: K, make: () => V): 
  * the player could get from here reaches `ROOM_LIGHT.enough` in it: none shining now, and none after
  * anything the player can do, in any order, by the level's own rules: taking up what can be carried,
  * putting it down where the level first set it, and every interaction the level offers, as it is
- * offered. A light that shines while Elli carries it counts in every room, since she can carry it in.
+ * offered. A light that shines while Elli carries it counts in every room, since she can carry it in, and so
+ * does one that a companion who is there bears, since it can come in with it.
  * One that shines only at rest isn't tried in other rooms, so they have existing light even where she
  * could light them by putting it down there. A failure or an ending leads nowhere. The time of day is
  * taken as it is now: a later one a story event may bring isn't counted. The look stops after

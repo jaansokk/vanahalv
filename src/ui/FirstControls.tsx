@@ -20,7 +20,7 @@ interface FirstControlsProps {
   known: ReadonlySet<ControlPart>;
   /** Whether a book's page is up, and whether any of its lines turns. */
   page: Showing["page"];
-  /** Whether the level has books with lines to turn. */
+  /** Whether the level has books with lines to turn, as none do where the player reads one language alone. */
   books: boolean;
   /** Whether Act has done something, whether the player has turned a line, and whether she has gone past a book unread. */
   acted: boolean;
@@ -174,11 +174,11 @@ function Caps({ part, mode }: { part: ControlPart; mode: ModeId }) {
   );
 }
 
-/** A level's controls for its menu, on the keys or by touch, whichever the player last used. */
-export function ControlsCard({ input, mode }: { input: Input; mode: ModeId }) {
+/** A level's controls for its menu, on the keys or by touch, whichever the player last used, with how to turn a book's line only where lines turn. */
+export function ControlsCard({ input, mode, turns }: { input: Input; mode: ModeId; turns: boolean }) {
   return (
     <dl className="menu-keys menu-level-keys" data-input={input}>
-      {PARTS.map((part) => (
+      {PARTS.filter((part) => turns || part !== "translate").map((part) => (
         <div key={part}>
           <dt>{input === "touch" ? <Ui k={TOUCHES[part]} mode={mode} /> : part === "translate" ? <Ui k="key.pointer" mode={mode} /> : <Caps part={part} mode={mode} />}</dt>
           <dd>

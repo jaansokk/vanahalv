@@ -25,9 +25,6 @@ export interface LevelLine {
 interface LevelHudProps {
   /** The language the interface speaks. */
   language: ModeId;
-  title: WordRuns;
-  /** The name of Elli's location. */
-  place: WordRuns;
   /** What Interact does here, or null. */
   prompt: WordRuns | null;
   /** For a prompt that stays in sight until its moment: whether a press does it now. Null for any other. */
@@ -50,14 +47,14 @@ interface LevelHudProps {
   passage: PassageView | null;
   onClosePassage: () => void;
   onAgain: () => void;
+  /** The way back to the camp from the ending, in place of playing again, for a level played in a dream. */
+  onCamp?: () => void;
   onMenu: () => void;
   /** A test level's fog switch, or null in a level without one. */
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
-  /** The switch that draws the characters in their own detail, or null where nobody asked for it. */
-  detail?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, title, place, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onMenu, fog = null, detail = null }: LevelHudProps) {
+export function LevelHud({ language, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onCamp, onMenu, fog = null }: LevelHudProps) {
   // The ending itself takes the focus, not its button, or a jump still being pressed as it comes would start the level over.
   // Once, as it comes: its words are new at every render, and taking it again would take it from the button.
   const end = useRef<HTMLDivElement>(null);
@@ -68,21 +65,8 @@ export function LevelHud({ language, title, place, prompt, moment = null, readin
   return (
     <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky}>
       <div className="hud-top">
-        <div className="hud-corner">
-          <div className="title">
-            <Words words={title} mode={language} />
-          </div>
-          <div className="level-place">
-            <Words words={place} mode={language} />
-          </div>
-        </div>
         <div className="toggles">
-          {/* For whoever checks the figures or a building, so in English only, like the list of levels. */}
-          {detail && (
-            <button type="button" className="fog-switch" role="switch" lang="en" aria-checked={detail.on} onClick={() => detail.onChange(!detail.on)}>
-              Detail {detail.on ? "on" : "off"}
-            </button>
-          )}
+          {/* For whoever checks a building, so in English only, like the list of levels. */}
           {fog && (
             <button type="button" className="fog-switch" role="switch" lang="en" aria-checked={fog.on} onClick={() => fog.onChange(!fog.on)}>
               Fog {fog.on ? "on" : "off"}
@@ -132,8 +116,8 @@ export function LevelHud({ language, title, place, prompt, moment = null, readin
           <p>
             <Words words={ending} mode={language} />
           </p>
-          <button type="button" onClick={onAgain}>
-            <Ui k="@again" mode={language} />
+          <button type="button" onClick={onCamp ?? onAgain}>
+            <Ui k={onCamp ? "@camp" : "@again"} mode={language} />
           </button>
         </div>
       )}

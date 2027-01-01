@@ -11,6 +11,8 @@ export interface SurfaceRecipe extends Omit<SurfaceOptions, "space"> {
   metal?: number;
   /** It gives off light of its own, this colour, `strength` times as bright: embers and flames. It lights nothing round it. */
   glow?: { colour: string; strength: number };
+  /** It is only light, `glow`'s, laid over whatever lies behind it, as a window's on the snow: its pieces' tone says how much falls where. Each part's state can dim it (./contract.ts `PartPose.light`), and so can a level's light source (`ObjectDef.glowsWith`). */
+  lightens?: true;
   /** How much shows through it, from 0, nothing, to 1. */
   clear?: number;
   /** Seen from both sides, as thin cloth and leaves are. */
@@ -25,6 +27,9 @@ const wood = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {
 const cloth = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 14, bump: 0.002, accent: 0.12, accentScale: 1.6, detail: 0.6, roughness: [0.88, 1], ...more });
 const metal = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 16, bump: 0.0015, accent: 0.14, accentScale: 5, detail: 0.5, roughness: [0.45, 0.8], metal: 0.55, ...more });
 const earth = (colors: [string, string, string], more: Partial<SurfaceRecipe> = {}): SurfaceRecipe => ({ colors, scale: 4, bump: 0.02, accent: 0.2, accentScale: 1.1, roughness: [0.9, 1], ...more });
+
+/** Light by itself, of one colour. Its grain does nothing. */
+const light = (colour: string, strength: number): SurfaceRecipe => ({ colors: [colour, colour, colour], scale: 1, bump: 0, glow: { colour, strength }, lightens: true });
 
 const recipes = {
   // Wood. Its grain runs along each piece's own length.
@@ -82,6 +87,22 @@ const recipes = {
   bastPale: { colors: ["#c4ab7c", "#a88d5f", "#d6c199"], scale: 26, stretch: [1, 0.05, 1], bump: 0.002, detail: 0.9, roughness: [0.65, 0.9], bothSides: true },
   /** Birch leaves on a fresh whisk. */
   leavesBirch: { colors: ["#606f3b", "#4b5a2e", "#7a8246"], scale: 22, bump: 0.002, accent: 0.14, accentScale: 9, roughness: [0.6, 0.85], bothSides: true },
+  /** A blueberry's thin leaves, light green, and its green stems. */
+  leavesBlueberry: { colors: ["#4f6b2c", "#3d5522", "#6d7a36"], scale: 22, bump: 0.001, accent: 0.16, accentScale: 9, roughness: [0.8, 1], bothSides: true },
+  stemGreen: { colors: ["#66733a", "#4c582c", "#7d7a45"], scale: 30, bump: 0.001, accent: 0.1, roughness: [0.7, 0.9] },
+  /** A lingonberry's thick leaves, dark green and a little shiny. */
+  leavesLingonberry: { colors: ["#31502a", "#24401f", "#4b6332"], scale: 22, bump: 0.001, accent: 0.14, accentScale: 9, roughness: [0.62, 0.85], bothSides: true },
+  /** Wild ducks: she is brown, speckled, and he grey, with a brown breast, dark wings and a green head. */
+  duckBrown: { colors: ["#8a6b48", "#5b442d", "#a88a62"], scale: 60, bump: 0.001, accent: 0.3, accentScale: 40, roughness: [0.75, 0.95] },
+  duckGrey: { colors: ["#a19c90", "#827d73", "#b8b3a6"], scale: 60, bump: 0.001, accent: 0.2, accentScale: 40, roughness: [0.75, 0.95] },
+  duckDark: { colors: ["#5d5246", "#40382f", "#756a5b"], scale: 40, stretch: [0.3, 1, 1], bump: 0.001, accent: 0.2, roughness: [0.7, 0.9] },
+  duckBreast: { colors: ["#5e3522", "#452618", "#74462d"], scale: 40, bump: 0.001, accent: 0.2, roughness: [0.75, 0.95] },
+  duckGreen: { colors: ["#1f5a3c", "#153f2d", "#2f7a4c"], scale: 30, bump: 0, accent: 0.25, roughness: [0.35, 0.55] },
+  duckBill: { colors: ["#b99a3a", "#9c7f2c", "#c8ad55"], scale: 40, bump: 0, detail: 0.2, roughness: [0.5, 0.7] },
+  duckBillBrown: { colors: ["#9a6a35", "#6c4a29", "#b07f45"], scale: 40, bump: 0, accent: 0.3, accentScale: 30, detail: 0.3, roughness: [0.5, 0.7] },
+  /** Ripe berries: a blueberry with its pale bloom, and a lingonberry. */
+  berryBlue: { colors: ["#4e5f9e", "#333f78", "#7685b8"], scale: 40, bump: 0, accent: 0.2, accentScale: 24, detail: 0.2, roughness: [0.5, 0.7] },
+  berryRed: { colors: ["#b8242a", "#8f1a22", "#cf4a3a"], scale: 30, bump: 0, accent: 0.16, accentScale: 18, detail: 0.2, roughness: [0.25, 0.42] },
   /** A standing birch's trunk: white, with dark marks across it. */
   birchTrunk: { colors: ["#c9c4b6", "#a39d8f", "#1d1b18"], scale: 3, bump: 0.006, birch: true, roughness: [0.7, 0.9] },
   birchBark: { colors: ["#c8b79a", "#a48d6c", "#5d4d3c"], scale: 9, stretch: [0.3, 1.4, 0.3], bump: 0.003, accent: 0.14, accentScale: 6, roughness: [0.7, 0.9] },
@@ -97,6 +118,8 @@ const recipes = {
   /** Forged iron in use for years, grey brown and dull, so that it still shows in poor light. */
   ironWorn: metal(["#6b6660", "#4b4743", "#6e4c38"], { metal: 0.2, roughness: [0.5, 0.75], bump: 0.003, scale: 22, accent: 0.2 }),
   ironRust: metal(["#6a4632", "#442d22", "#875b3e"], { metal: 0.2, roughness: [0.8, 1], bump: 0.003 }),
+  /** Gold, warm and worn. It gives a little light back of its own accord, as there is nothing round it to mirror. */
+  gold: metal(["#fab40a", "#a06002", "#ffe564"], { metal: 0.3, roughness: [0.18, 0.4], scale: 30, accent: 0.24, glow: { colour: "#c27a00", strength: 0.56 } }),
   copper: metal(["#a8623d", "#7e4529", "#5e7a63"], { metal: 0.8, roughness: [0.3, 0.6], accent: 0.06 }),
   /** Copper pans in daily use, wiped but not polished. Less metallic than `copper`, so that they still show in a dark room. */
   copperDull: metal(["#a5633f", "#985a39", "#8a5236"], { metal: 0.3, scale: 9, roughness: [0.36, 0.55], accent: 0.1, bump: 0.001 }),
@@ -208,6 +231,7 @@ const recipes = {
   coalAshy: { colors: ["#4a4642", "#2a2725", "#8d8981"], scale: 20, bump: 0.01, accent: 0.34, accentScale: 24, roughness: [0.95, 1] },
   /** Coal smoke, drawn in many thin layers one inside the other, so that its edge is soft. */
   smoke: { colors: ["#6f6d69", "#5d5b58", "#85827d"], scale: 1.6, bump: 0, accent: 0.1, accentScale: 0.9, detail: 0.2, roughness: [1, 1], clear: 0.87 },
+  steam: { colors: ["#b9bcbd", "#a9adaf", "#c9cccc"], scale: 1.6, bump: 0, accent: 0.1, accentScale: 0.9, detail: 0.2, roughness: [1, 1], clear: 0.8, bothSides: true },
   ash: { colors: ["#8d8981", "#6c6861", "#b0aca3"], scale: 16, bump: 0.008, roughness: [0.98, 1] },
   soot: { colors: ["#2a2725", "#191716", "#3b3733"], scale: 9, bump: 0.004, roughness: [0.92, 1] },
 
@@ -295,6 +319,8 @@ const recipes = {
   thatchBurnt: { colors: ["#625e59", "#46423e", "#827d75"], scale: 30, stretch: [1, 0.06, 1], bump: 0.012, detail: 1, accent: 0.16, accentScale: 1.6, roughness: [0.9, 1] },
   shingle: wood(["#7c7467", "#565047", "#8d8b72"], { bump: 0.008 }),
   leaves: { colors: ["#5e6c33", "#3c4a20", "#8a8339"], scale: 9, bump: 0.03, accent: 0.18, accentScale: 1.2, roughness: [0.8, 1], bothSides: true },
+  /** Broad fresh leaves on a twig that has to be found by lantern light and at dusk: greener than any others here. */
+  leavesFresh: { colors: ["#73a846", "#619438", "#8abb58"], scale: 16, bump: 0.002, accent: 0.14, accentScale: 7, roughness: [0.6, 0.85], bothSides: true },
   /** Fireweed's flowers, a dull purple pink. */
   fireweed: { colors: ["#93517a", "#7a3f64", "#a96a90"], scale: 30, bump: 0.001, accent: 0.14, accentScale: 9, roughness: [0.75, 0.95], bothSides: true },
   needles: { colors: ["#2d4430", "#0f1a11", "#5a6232"], scale: 8, bump: 0.05, accent: 0.22, accentScale: 0.9, roughness: [0.8, 0.95], bothSides: true },
@@ -330,6 +356,15 @@ const recipes = {
   /** A window's pane by day, with a dark room behind it, and by night, with a candle in that room. */
   paneDark: { colors: ["#1f2322", "#191d1c", "#2a2e2c"], scale: 1.4, bump: 0.0012, accent: 0.1, accentScale: 0.9, detail: 0.1, roughness: [0.24, 0.42] },
   paneLit: { colors: ["#c98a3f", "#b97a34", "#d79c52"], scale: 0.5, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#e2933a", strength: 0.95 } },
+  /** Light from a fire behind it: through a window's panes, and where it falls on snow or a floor. */
+  paneGlow: light("#ff8a2a", 0.95),
+  lightFallen: light("#ff9a48", 0.4),
+  /** Light from snow by night, where it falls in under a roof. */
+  snowLightFallen: light("#86a9ea", 0.34),
+  /** Fire seen through the cloth it is held in. */
+  clothGlow: light("#ff5a1a", 1.5),
+  /** The blue of a winter evening, seen through a gap in a wall. */
+  gapBlue: light("#6f9ae0", 0.5),
   /** The day, seen from far down through a hole, and its light where it falls through dust. */
   daylight: { colors: ["#aab4b8", "#9eaab0", "#b6bfc1"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.6 } },
   daylightFall: { colors: ["#aab4b8", "#a2adb2", "#b2bbbe"], scale: 0.6, bump: 0, accent: 0, detail: 0, roughness: [1, 1], glow: { colour: "#a9bcc6", strength: 0.3 }, clear: 0.965, bothSides: true },

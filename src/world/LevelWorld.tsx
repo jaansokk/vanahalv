@@ -10,15 +10,19 @@ import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../
 import { heldAt } from "../lib/level/gesture";
 import { landShapes } from "../lib/level/landscape/land";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
+import { everBorne } from "../lib/level/bearing";
 import { elliParts, figureRadius } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
 import { caughtBy, eyesOpen, roundsAt, stepRounds, type Rounds } from "../lib/level/movers";
 import { CONCEALMENT, SEEN, glowStrength, hiddenBy, occluders, stepConcealment, type Body, type Concealment, type Sight } from "../lib/level/occlusion";
+import { HOISTS, endIn, hoistedTurn, noLower, partsOf } from "../lib/level/hoisting";
 import { groundDistance, locate, locationAt } from "../lib/level/place";
 import { blocksIn, boxesIn, inSight, reachPoint, worldTerrain } from "../lib/level/reach";
-import { arrivalAt, encounterAt, footing, offerAt, offersNear, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
+import { arrivalAt, dueFor, encounterAt, footing, offerAt, offersNear, type Due, type HangsFrom, type Offer, type Stands } from "../lib/level/state";
 import { sweptBy, type Sweeps } from "../lib/level/sweeps";
-import { movementView, shotAt } from "../lib/level/turns";
+import { leanOf } from "../lib/level/gliding";
+import { glidersOf } from "../lib/level/moments";
+import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
 import { madeCover } from "../lib/made/cover";
@@ -31,9 +35,12 @@ import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { layInHand } from "./besideHand";
 import { useDetail } from "./detail";
+import { glides } from "./glides";
 import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
+import { HANDS_LATE } from "./inHands";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
+import { LevelIce } from "./LevelIce";
 import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
@@ -106,6 +113,25 @@ export function useFader(ref: RefObject<Object3D>, key: string | undefined, with
       faders.delete(fader);
     };
   }, [ref, key, withShadows]);
+}
+
+/** What isn't there while the walls `key` names are gone. It goes at once, half-way through their fade: its materials may be other things' too. */
+interface Leaver {
+  object: Object3D;
+  key: string;
+}
+const leavers = new Set<Leaver>();
+
+function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
+  useEffect(() => {
+    const object = ref.current;
+    if (!object || key === undefined) return;
+    const leaver = { object, key };
+    leavers.add(leaver);
+    return () => {
+      leavers.delete(leaver);
+    };
+  }, [ref, key]);
 }
 
 /** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
@@ -242,12 +268,13 @@ export function concealedNow(): { concealed: boolean; glow: number; points: { hi
 
 interface OcclusionProps {
   module: LevelModule;
-  location: MutableRefObject<Id>;
+  /** What the picture shows with her feet there: where she is, or what a staged moment leaves her for. */
+  shot: (feet: Vec3) => Shot;
   /** The world on show, whose objects can hide Elli. */
   world: WorldState;
   /** The movers' rounds, for where they stand. */
   rounds: MutableRefObject<Rounds>;
-  /** Whether a mistake is being shown, as branches closing over her: then what hides her is meant to. */
+  /** Whether a mistake is being shown, as branches closing over her, or the picture has left her: then what hides her is meant to. */
   lost: () => boolean;
 }
 
@@ -259,7 +286,7 @@ interface OcclusionProps {
  * about play changes. After Elli is put somewhere, as at a restore, what is hidden from there is
  * hidden at once, and her glow starts afresh.
  */
-export function Occlusion({ module, location, world, rounds, lost }: OcclusionProps) {
+export function Occlusion({ module, shot: shotNow, world, rounds, lost }: OcclusionProps) {
   const last = useRef<Vector3 | null>(null);
   const shownWorld = useRef(world);
   shownWorld.current = world;
@@ -278,9 +305,10 @@ export function Occlusion({ module, location, world, rounds, lost }: OcclusionPr
     const to = elliNow();
     const put = last.current === null || last.current.distanceTo(to) > PUT;
     (last.current ??= new Vector3()).copy(to);
-    const shot = shotAt(module, location.current, { x: to.x, y: to.y - inPlay.center, z: to.z });
+    const shot = shotNow({ x: to.x, y: to.y - inPlay.center, z: to.z });
     // By the clock, not by `dt`, so a fade takes as long on a slow device.
     fades.current = stepFades(module, shownWorld.current, shot, put ? null : fades.current, rawDt);
+    for (const l of leavers) l.object.visible = goneBy(fades.current, l.key) < 0.5;
     for (const f of faders) {
       f.gone = goneBy(fades.current, f.key);
       for (const mesh of f.shadows) mesh.castShadow = f.gone < 0.5;
@@ -389,9 +417,9 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
 /**
  * The level's static geometry. A shape hidden from Elli's location, as a roof, still blocks her and
  * casts its shadow: `Occlusion` hides it. Water never blocks: the traversal (./traverse.ts) has her
- * wade and swim in it.
+ * wade and swim in it. Of it all, only the snow on a building's roofs goes by `world`.
  */
-export function LevelShapes({ module, location }: { module: LevelModule; location: Id }) {
+export function LevelShapes({ module, location, world }: { module: LevelModule; location: Id; world: WorldState }) {
   const shapes = module.shapes ?? [];
   const land = landShapes(module);
   return (
@@ -402,13 +430,14 @@ export function LevelShapes({ module, location }: { module: LevelModule; locatio
         ))}
       </RigidBody>
       {/* A shape that stands for a part of a building shows that part's own drawing, not its box, a made place draws its own ground, and a landscape its land (./landscape/). */}
-      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn && !land.has(s.id)).map((s) => (
+      {shapes.filter((s) => s.of?.part === undefined && !s.undrawn && !s.ice && !land.has(s.id)).map((s) => (
         <ShapeMesh key={s.id} shape={s} visible={!s.hiddenFrom?.includes(location)} />
       ))}
       {shapes.filter((s) => land.has(s.id) && s.grip === "ledge").map((s) => (
         <LedgeMarks key={s.id} shape={s} />
       ))}
-      {module.buildings && <LevelBuildings module={module} />}
+      <LevelIce module={module} />
+      {module.buildings && <LevelBuildings module={module} world={world} />}
     </>
   );
 }
@@ -429,30 +458,30 @@ function Carried({ children }: { children: ReactNode }) {
     return () => void g?.removeFromParent();
   }, []);
   useFrame(() => {
-    const g = ref.current;
-    if (!g) return;
-    glowWith(g);
-    if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) {
-      placed.current = true;
-      return;
-    }
-    // Put down, her hands are empty a frame or two before the world draws it where it rests: it
-    // stays where her hand left it.
-    if (!playerState.held && placed.current) return;
-    const p = playerState.position;
-    const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
-    g.position.set(h.x, h.y, h.z);
-    if (playerState.held && playerState.heldTurn) g.quaternion.copy(playerState.heldTurn);
-    else g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
-    placed.current = true;
+    if (ref.current) placed.current = carry(ref.current, placed.current);
   });
   return <group ref={ref}>{children}</group>;
 }
 
+/** Puts `g` where Elli's hands have it now, unless they are just empty and it was `placed` there before. Gives whether it has been. */
+export function carry(g: Group, placed: boolean): boolean {
+  glowWith(g);
+  if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) return true;
+  // Put down, her hands are empty a frame or two before the world draws it where it rests: it
+  // stays where her hand left it.
+  if (!playerState.held && placed) return true;
+  const p = playerState.position;
+  const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
+  g.position.set(h.x, h.y, h.z);
+  if (playerState.held && playerState.heldTurn) g.quaternion.copy(playerState.heldTurn);
+  else g.rotation.set(playerState.held ? -playerState.heldTilt : 0, playerState.held ? playerState.heldYaw : playerState.yaw, 0, "YXZ");
+  return true;
+}
+
 /** An object's model or boxes. What Elli carries doesn't hide her: it is hers. */
-function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
+export function ObjectBody({ def, state, carried = false }: { def: ObjectDef; state: string; carried?: boolean }) {
   const made = def.asset ? madeId(def.asset) : null;
-  if (made !== null) return <Made thing={findThing(made)!} state={state} />;
+  if (made !== null) return <Made thing={findThing(made)!} state={state} glowsWith={def.glowsWith} />;
   if (def.asset) {
     return (
       <LevelModel id={def.asset} hides={!carried}>
@@ -474,10 +503,76 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
   );
 }
 
-function LevelObject({ def, state, stands, door }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean }) {
+/** Draws what is in it where a staged moment has it glide to, and tilted as that has it, in place of where it stands (./glides.ts): all of it, or the one part that goes. */
+function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  const gone = useRef<Object3D | null>(null);
+  useFrame(() => {
+    const now = glides.get(id);
+    const goes = now && ref.current ? (now.part === undefined ? ref.current : (ref.current.getObjectByName(now.part) ?? null)) : null;
+    if (gone.current && gone.current !== goes) gone.current.position.set(0, 0, 0), gone.current.quaternion.identity();
+    gone.current = goes;
+    if (!now || !goes) return;
+    goes.quaternion.copy(leanOf(now.tilt, yaw));
+    goes.position.set(now.x, now.y, now.z);
+    if (now.part === undefined) goes.position.sub(tilted.set(at.x, at.y, at.z).applyQuaternion(goes.quaternion));
+    else {
+      // A part goes in the thing's own space, which stands where it stood and is turned as that is.
+      const turn = facesNow.setFromAxisAngle(UP, yaw * DEG);
+      goes.quaternion.multiply(turn);
+      turn.invert();
+      goes.quaternion.premultiply(turn);
+      goes.position.sub(tilted.set(at.x, at.y, at.z)).applyQuaternion(turn);
+    }
+  });
+  return <group ref={ref}>{children}</group>;
+}
+/** Draws what is in it with its end between Elli's palms while she hoists that, turned about its pin, and from them on its way to where it lies once she lets go: all of it, or the parts that go (../lib/level/hoisting.ts). */
+function Hoisted({ def, state, at, children }: { def: ObjectDef; state: ObjectState; at: Vec3; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  const lift = useRef<{ hands: Vector3; by: number; let: number; rest: Vector3 | null; state: string } | null>(null);
+  const parts = useMemo(() => partsOf(def), [def]);
+  useFrame((_, rawDt) => {
+    const { pin, grip } = def.hoisted!;
+    const [part] = parts;
+    const g = part === undefined ? ref.current : ref.current?.getObjectByName(part);
+    if (!g) return;
+    const { hoists, restartedAt } = playerState;
+    if (performance.now() - restartedAt < 300) lift.current = null;
+    if (hoists?.object === def.id && !(lift.current && hoists.by < lift.current.by)) lift.current = { hands: (lift.current?.hands ?? new Vector3()).copy(hoists.at as Vector3), by: hoists.by, let: 0, rest: lift.current?.rest ?? null, state: state.state };
+    else if (lift.current && ((lift.current.let += Math.min(rawDt, 1 / 20)) >= HOISTS.waits || lift.current.state !== state.state)) lift.current = null;
+    const others = parts.slice(1).map((name) => ref.current!.getObjectByName(name));
+    for (const o of [g, ...others]) o?.quaternion.identity(), o?.position.set(0, 0, 0);
+    const own = lift.current && (part === undefined ? endIn(def, state.state) : pinned.fromArray(grip as readonly number[]).applyMatrix4((g.children[0]!.updateMatrix(), g.children[0]!.matrix)));
+    if (!lift.current || !own) return;
+    const u = Math.max(0, 1 - lift.current.let / HOISTS.lies);
+    const by = lift.current.by * u * u * (3 - 2 * u);
+    // All of it stands in the level, and a part in the thing's own space.
+    const turn = facesNow.setFromAxisAngle(UP, state.yaw * DEG);
+    const inLevel = (v: Vector3) => v.applyQuaternion(turn).add(at as Vector3);
+    const from = tilted.set(...pin);
+    const [end, hands, lies] = [own, lift.current.hands.clone(), endIn(def, state.state) ?? own.clone()];
+    // Let go of, it is there once its own way there, which may be a longer one, has brought it as far.
+    if (u === 0 && end.distanceTo(lies) < 0.01) return void (lift.current = null);
+    if (part === undefined) inLevel(from), inLevel(end), inLevel(lies);
+    else hands.sub(at as Vector3).applyQuaternion(turn.clone().invert());
+    noLower(from, hands, (lift.current.rest ??= end.clone()));
+    hoistedTurn(from, end, lies.lerp(hands, by), g.quaternion);
+    g.position.copy(from).sub(pinned.copy(from).applyQuaternion(g.quaternion));
+    for (const o of others) o?.quaternion.copy(g.quaternion), o?.position.copy(g.position);
+  }, HANDS_LATE);
+  return <group ref={ref}>{children}</group>;
+}
+const pinned = new Vector3();
+const tilted = new Vector3();
+const facesNow = new Quaternion();
+
+function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
+  const shown = handed ? null : <ObjectShown def={def} state={state} door={door} />;
+  const at = typeof state.place === "object" ? { x: state.place.x, y: state.place.y ?? 0, z: state.place.z } : null;
   return (
     <>
-      <ObjectShown def={def} state={state} door={door} />
+      {glides && at ? <Gliding id={def.id} at={at} yaw={state.yaw}>{shown}</Gliding> : def.hoisted && at ? <Hoisted def={def} state={state} at={at}>{shown}</Hoisted> : shown}
       <ObjectSolid def={def} state={stands} />
     </>
   );
@@ -498,9 +593,16 @@ function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState;
   const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
     <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
-      {def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}
+      <Outside def={def}>{def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}</Outside>
     </group>
   );
+}
+
+/** What leans on a wall outside goes while the wall does. */
+function Outside({ def, children }: { def: ObjectDef; children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useLeaves(ref, wallsKey(def.hiddenFrom));
+  return <group ref={ref}>{children}</group>;
 }
 
 /** What an object blocks with its boxes, as it stands, shown or not. */
@@ -522,11 +624,14 @@ function ObjectSolid({ def, state }: { def: ObjectDef; state: ObjectState }) {
  * a staged moment only shows them otherwise, `stands` is the world as it is, which says what is solid.
  */
 export function LevelObjects({ module, world, stands = world }: { module: LevelModule; world: WorldState; stands?: WorldState }) {
+  const gliders = useMemo(() => glidersOf(module), [module]);
+  // What a companion ever bears is drawn apart, wherever it is (./HandedThings.tsx).
+  const handed = useMemo(() => everBorne(module), [module]);
   return (
     <>
       {(module.objects ?? []).map((def) => (
         // A thing built in code is never a leaf alone: the house it stands for would go with its door.
-        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} />
+        <LevelObject key={def.id} def={def} state={world.objects[def.id]!} stands={stands.objects[def.id]!} door={def.boxes !== undefined && !(def.asset && madeId(def.asset)) && roomOfDoor(module, def.id) !== null} glides={gliders.has(def.id)} handed={handed.has(def.id)} />
       ))}
     </>
   );
@@ -801,6 +906,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
   const looked = useRef<string | null>(null);
   const encounter = useRef<Id | null>(null);
   const light = useRef<string | null>(null);
+  /** How long what waits a while before it happens has been due. */
+  const due = useRef<Due>({});
   useFrame((_, rawDt) => {
     // A hidden tab can hand over a long frame: count no more than a short one.
     const dt = Math.min(rawDt, 1 / 20);
@@ -810,7 +917,7 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     const went = last.current ? groundDistance(last.current, at) : 0;
     last.current = at;
     const moving = rawDt > 0 && went < PUT && went / rawDt > MOVING;
-    const here = locate(module.locations, at, location.current);
+    const here = locate(module.locations, at, location.current, module.turns);
     if (here !== location.current) onLocation(here);
     // The light the world on show and where she stands call for. While a failure is shown, that is
     // the world before it or its consequence, until Elli is put back under the veil, when the light
@@ -820,6 +927,11 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     if (key !== light.current) {
       light.current = key;
       onLight(lit);
+    }
+    // What was offered before a failure isn't when she is put back.
+    if (shown && offered.current !== null) {
+      offered.current = prompted.current = null;
+      onOffer(null);
     }
     if (!active || !running() || performance.now() < holdUntil.current) return;
     const f = footing(module, state.current, at, inside.current);
@@ -849,7 +961,8 @@ export function LevelWatcher({ module, state, location, holdUntil, active, runni
     inside.current = f.inside;
     for (const id of f.entered) onReach(id);
     const people = module.companions?.length ? stands?.() : undefined;
-    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people);
+    due.current = dueFor(module, state.current, at, landed(), due.current, dt, people);
+    const arrival = arrivalAt(module, state.current, at, landed(), hanging?.(), people, due.current);
     if (arrival) {
       onArrive(arrival.id, at);
       // It failed the attempt, or a moment is staged.

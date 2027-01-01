@@ -12,7 +12,7 @@ const nothing = () => {};
 const says = (text: string): Words => [{ text, lang: "en", fallback: false }];
 const over = (more: Partial<Props>) =>
   renderToStaticMarkup(
-    <LevelHud language="en" title={says("A level")} place={says("A room")} prompt={says("Strike")} input="keys" hint={null} line={null} ending={null} passage={null} onClosePassage={nothing} onAgain={nothing} onMenu={nothing} {...more} />,
+    <LevelHud language="en" prompt={says("Strike")} input="keys" hint={null} line={null} ending={null} passage={null} onClosePassage={nothing} onAgain={nothing} onMenu={nothing} {...more} />,
   );
 const prompt = (html: string) => html.match(/<p class="level-prompt"[^>]*>.*?<\/p>/)?.[0] ?? null;
 
@@ -27,5 +27,15 @@ describe("the prompt over a level", () => {
     expect(prompt(over({ moment: "waits" }))).toMatch(/data-moment="waits".*Strike/);
     expect(prompt(over({ moment: "now" }))).toMatch(/data-moment="now".*Strike/);
     expect(prompt(over({}))).not.toMatch(/data-moment/);
+  });
+});
+
+describe("a level's ending", () => {
+  it("offers to play again, or in a dream the way back to the camp instead", () => {
+    const alone = over({ ending: says("Home again.") });
+    expect(alone).toMatch(/Home again\..*Play again/);
+    const dreamt = over({ ending: says("Home again."), onCamp: nothing });
+    expect(dreamt).toMatch(/Home again\..*Back to the camp/);
+    expect(dreamt).not.toContain("Play again");
   });
 });

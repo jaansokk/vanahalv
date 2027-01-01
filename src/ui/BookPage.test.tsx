@@ -5,9 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PassageDef } from "../lib/level/contract";
 import { bookRoom, layoutBook } from "../lib/level/bookLayout";
-import { pagePhrases, passageView } from "../lib/level/passages";
+import { pagePhrases, quoteView } from "../lib/level/passages";
 import { planPage, type ReadingShown } from "../lib/level/reading";
 import { SETO_TAG, type ModeId } from "../lib/language/modes";
+import type { QuotesId } from "../lib/language/quotes";
 import { BookPage, createWordsUp } from "./BookPage";
 import { thickness } from "./smoke";
 
@@ -27,8 +28,8 @@ const SECOND: PassageDef = { ...PASSAGE, id: "another", original: "Veel üks. Ja
 const SHOWN: ReadingShown = { book: "a-book", passages: ["a-page"], page: 1, pages: 1, phase: "reading", inHands: true, hurried: false, full: false };
 
 const ROOM = bookRoom(1280, 800);
-function page({ shown = {}, up = 0, mode = "en", passages = [PASSAGE] }: { shown?: Partial<ReadingShown> | null; up?: number; mode?: ModeId; passages?: PassageDef[] } = {}): string {
-  const views = passages.map((p) => passageView(p, mode));
+function page({ shown = {}, up = 0, mode = "en", quotes = "both", passages = [PASSAGE] }: { shown?: Partial<ReadingShown> | null; up?: number; mode?: ModeId; quotes?: QuotesId; passages?: PassageDef[] } = {}): string {
+  const views = passages.map((p) => quoteView(p, mode, quotes));
   const layout = layoutBook(views.map((v) => ({ passage: v.id, phrases: pagePhrases(v) })), ROOM);
   const words = createWordsUp();
   words.set(up);
@@ -94,6 +95,20 @@ describe("a book's page", () => {
     const html = page({ passages: [bare] });
     expect(written(html)).toBe(PASSAGE.original);
     expect(html).not.toMatch(/tabindex|data-side/);
+  });
+
+  it("comes up in one language, with nothing to turn, where the player reads it alone", () => {
+    const up = { up: 99, shown: { full: true }, passages: [PASSAGE, SECOND] };
+    const [seto, reading] = [page({ ...up, quotes: "seto" }), page({ ...up, quotes: "reading" })];
+    expect(written(seto)).toBe(PASSAGE.original! + SECOND.original!);
+    expect(written(reading)).toBe(PASSAGE.readings!.en!.text + SECOND.readings!.en!.text);
+    for (const html of [seto, reading]) expect(html).not.toMatch(/tabindex|data-side|role="note"/);
+    expect(seto).toContain(`<span class="book-side" lang="${SETO_TAG}">`);
+    expect(reading).toContain('<span class="book-side" lang="en">');
+    expect(reading).not.toContain(SETO_TAG);
+    // A screen reader hears the language on the page.
+    expect(inside(seto, "book-heard", "</p>")).toBe(`${PASSAGE.original} ${SECOND.original}`);
+    expect(inside(reading, "book-heard", "</p>")).toBe(`${PASSAGE.readings!.en!.text} ${SECOND.readings!.en!.text}`);
   });
 
   it("keeps a verse's lines", () => {

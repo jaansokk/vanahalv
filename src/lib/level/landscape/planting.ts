@@ -25,7 +25,15 @@ export interface PlantSize {
   apart: number;
 }
 
-export const PLANTS: Readonly<Record<PlantId, PlantSize>> = Object.freeze({
+/** The plants of a land under snow, and which of the others each stands and is put down as. */
+const IN_SNOW = { "spruce-snow": "spruce", "pine-snow": "pine", "birch-snow": "birch", "bush-snow": "bush", "stone-snow": "stone", "dry-stalks": "tall-grass" } as const satisfies Partial<Record<PlantId, PlantId>>;
+export type PlantInSnow = keyof typeof IN_SNOW;
+export type PlantInLeaf = Exclude<PlantId, PlantInSnow>;
+export const isInSnow = (id: PlantId): id is PlantInSnow => id in IN_SNOW;
+/** What `id` is with no snow about, by which every rule here goes. */
+export const formOf = (id: PlantId): PlantInLeaf => (isInSnow(id) ? IN_SNOW[id] : id);
+
+const IN_LEAF: Readonly<Record<PlantInLeaf, PlantSize>> = {
   spruce: { tall: 7.3, spread: 2.1, shoulder: 1.6, room: 1.9, apart: 2.1 },
   pine: { tall: 9.6, spread: 1.9, shoulder: 8, room: 0.7, apart: 2.3 },
   birch: { tall: 6.9, spread: 1.9, shoulder: 5.6, room: 0.7, apart: 2 },
@@ -35,11 +43,28 @@ export const PLANTS: Readonly<Record<PlantId, PlantSize>> = Object.freeze({
   reeds: { tall: 1.5, spread: 0.3, shoulder: 1.2, room: 0.4, apart: 0.16 },
   stone: { tall: 0.5, spread: 0.6, shoulder: 0.3, room: 0.7, apart: 0.8 },
   "fallen-wood": { tall: 0.4, spread: 1.9, shoulder: 0.4, room: 0.35, apart: 1.6 },
+  "low-shrub": { tall: 0.26, spread: 0.36, shoulder: 0.16, room: 0, apart: 0.3 },
+  "moss-cushion": { tall: 0.09, spread: 0.36, shoulder: 0.04, room: 0, apart: 0.5 },
+  fern: { tall: 0.42, spread: 0.5, shoulder: 0.26, room: 0, apart: 0.7 },
+  sedge: { tall: 0.5, spread: 0.3, shoulder: 0.3, room: 0, apart: 0.24 },
+  "lily-pads": { tall: 0.03, spread: 0.6, shoulder: 0.02, room: 0, apart: 0.9 },
+};
+export const PLANTS: Readonly<Record<PlantId, PlantSize>> = Object.freeze({
+  ...IN_LEAF,
+  "spruce-snow": IN_LEAF.spruce,
+  "pine-snow": IN_LEAF.pine,
+  "birch-snow": IN_LEAF.birch,
+  "bush-snow": IN_LEAF.bush,
+  "stone-snow": IN_LEAF.stone,
+  "dry-stalks": { tall: 0.9, spread: 0.36, shoulder: 0.45, room: 0.25, apart: 0.3 },
 });
 
-const LOW: ReadonlySet<PlantId> = new Set(["tall-grass", "reeds"]);
+/** What is low and soft enough to grow where anyone walks. */
+const UNDERGROWTH: ReadonlySet<PlantId> = new Set(["low-shrub", "moss-cushion", "fern", "sedge", "lily-pads"]);
+export const isUndergrowth = (id: PlantId): boolean => UNDERGROWTH.has(id);
+const LOW: ReadonlySet<PlantId> = new Set(["tall-grass", "reeds", "dry-stalks", ...UNDERGROWTH]);
 const TREES: ReadonlySet<PlantId> = new Set(["spruce", "pine", "birch", "alder"]);
-export const isTree = (id: PlantId): boolean => TREES.has(id);
+export const isTree = (id: PlantId): boolean => TREES.has(formOf(id));
 
 /** One plant. */
 export interface Plant {
@@ -57,6 +82,8 @@ export interface Plant {
   tone: number;
   /** Whether it stands so far off that a simpler shape of it does, which casts no shadow. */
   far: boolean;
+  /** Whether moss has grown over it: a stone or a trunk that lies on mossy ground. */
+  mossy?: boolean;
 }
 
 /** From how far beyond where anyone walks a plant is drawn simply, in metres: a tree, and what is as low as grass. */
@@ -101,20 +128,28 @@ function keepsClear(module: LevelModule, land: Land): (id: PlantId, x: number, y
     const { extent } = land;
     if (x < extent.x[0] + 1 || x > extent.x[1] - 1 || z < extent.z[0] + 1 || z > extent.z[1] - 1) return false;
     const spread = p.spread * size;
+    const under = UNDERGROWTH.has(id);
     // A fallen trunk by its two ends and its middle, and everything else round its foot.
     const feet = id === "fallen-wood" ? [-1, 0, 1].map((k) => [x + Math.cos(yaw) * spread * k, z - Math.sin(yaw) * spread * k] as const) : [[x, z] as const];
     for (const [fx, fz] of feet) {
-      if (land.loose(fx, fz) < p.room * (id === "fallen-wood" ? 1 : size)) return false;
+      if (!under && land.loose(fx, fz) < p.room * (id === "fallen-wood" ? 1 : size)) return false;
       const road = land.way(fx, fz);
       if (road && Math.abs(road.side) < road.half + (LOW.has(id) ? 0.1 + 0.4 * roll(fx, fz) : 0.4 + p.room * 0.4)) return false;
-      if (blocks.some((a) => outside(a, fx, fz) < (LOW.has(id) ? 0.15 : 0.3 + p.room * 0.5))) return false;
-      if (things.some((t) => Math.hypot(t.x - fx, t.z - fz) < 1 + p.room)) return false;
+      if (blocks.some((a) => outside(a, fx, fz) < (under ? 0.05 : LOW.has(id) ? 0.15 : 0.3 + p.room * 0.5))) return false;
+      if (things.some((t) => Math.hypot(t.x - fx, t.z - fz) < (under ? 0.4 + spread * 0.5 : 1 + p.room))) return false;
       if (clear.some((c) => c.inside(fx, fz) > (isTree(id) ? -spread * 0.6 : 0))) return false;
     }
     if (id === "reeds") {
       // In the shallows, and a step up the shore.
       if (!land.waters.some((v) => outside(v.area, x, z) < 1.5 && v.y - y > -0.2 && v.y - y < 0.5)) return false;
+    } else if (id === "lily-pads") {
+      const surface = land.water(x, z);
+      if (surface === null || surface - y < 0.35) return false;
+    } else if (id === "sedge") {
+      if (y < (land.water(x, z) ?? y) - 0.16) return false;
     } else if (land.water(x, z) !== null) return false;
+    // Hers to wade through: it comes up to her shins, or a fern to her knees.
+    if (under && land.loose(x, z) <= 0) return true;
     // Under every line from the camera to her feet, its top in its middle and its shoulder round it.
     if (y + p.tall * size > land.line(x, z)) return false;
     for (let k = 0; k < 8; k++) {
@@ -128,6 +163,11 @@ function keepsClear(module: LevelModule, land: Land): (id: PlantId, x: number, y
     return true;
   };
 }
+
+const MOSS = LAND_KINDS.indexOf("moss");
+const SNOW = LAND_KINDS.indexOf("snow");
+/** That a stone or a trunk is `mossy`, where the ground it lies on is. */
+const overgrown = (land: Land, id: PlantId, x: number, z: number): Pick<Plant, "mossy"> => ((id === "stone" || id === "fallen-wood") && land.kinds(x, z)[MOSS]! > 0.4 ? { mossy: true } : {});
 
 /** Everything the level's `planting` scatters. */
 export function plantsOf(module: LevelModule, land: Land): Plant[] {
@@ -157,13 +197,14 @@ export function plantsOf(module: LevelModule, land: Land): Plant[] {
           const { x, z } = at.pick(random(), random());
           // In clumps with glades between, and thinning out towards the stretch's edge.
           if (random() > (0.25 + 1.5 * ease(0.25, 0.7, roll(x / 6 + n * 3.7, z / 6))) * ease(-0.2, 1.6, at.inside(x, z))) continue;
-          const y = land.height(x, z);
-          if (!may(id, x, y, z, size, yaw)) continue;
+          const foot = land.height(x, z);
+          if (!may(id, x, foot, z, size, yaw)) continue;
+          const y = id === "lily-pads" ? land.water(x, z)! : foot;
           const among = LOW.has(id) ? small : big;
           if (!among.free(x, z, p.apart * size)) continue;
           among.add(x, z, p.apart * size);
-          const lean = isTree(id) ? 0.07 : id === "stone" ? 0.5 : 0.1;
-          out.push({ id, x, y: y - sunk(id, size), z, yaw, size: [size, size, size], lean: [lx * lean, lz * lean], tone, far: land.loose(x, z) > (LOW.has(id) ? FAR_LOW : FAR) });
+          const lean = id === "lily-pads" ? 0 : isTree(id) ? 0.07 : id === "stone" ? 0.5 : 0.1;
+          out.push({ id, x, y: y - sunk(id, size), z, yaw, size: [size, size, size], lean: [lx * lean, lz * lean], tone, far: land.loose(x, z) > (LOW.has(id) ? FAR_LOW : FAR), ...overgrown(land, id, x, z) });
           break;
         }
       }
@@ -173,7 +214,7 @@ export function plantsOf(module: LevelModule, land: Land): Plant[] {
 }
 
 /** How far a plant's foot goes into the ground, so that none floats where the ground falls away. */
-export const sunk = (id: PlantId, size: number): number => (id === "stone" ? 0.12 : id === "fallen-wood" ? 0.07 : isTree(id) ? 0.12 : 0.03) * size;
+export const sunk = (id: PlantId, size: number): number => (formOf(id) === "stone" ? 0.12 : id === "fallen-wood" ? 0.07 : isTree(id) ? 0.12 : id === "lily-pads" ? -0.012 : 0.03) * size;
 
 /** The size a stone, a bush and a fallen trunk have as they are drawn at size 1: what a shape's box is measured against. */
 export const FITS = Object.freeze({ stone: [1.2, 0.8, 1.2], bush: [1.7, 1, 1.7], "fallen-wood": [3.8, 0.4, 0.4] } as const);
@@ -190,12 +231,13 @@ export function standingOf(module: LevelModule, land: Land): Plant[] {
       const bottom = s.at[1] - s.size[1] / 2;
       const tone = random() * 2 - 1;
       const turn = random();
-      if (of === "stone" || of === "bush" || of === "fallen-wood") {
-        const [w, h, d] = FITS[of];
+      const form = formOf(of);
+      if (form === "stone" || form === "bush" || form === "fallen-wood") {
+        const [w, h, d] = FITS[form];
         // A trunk lies along its box's longer side.
         const across = of === "fallen-wood" && s.size[2] > s.size[0];
         const [long, wide] = across ? [s.size[2], s.size[0]] : [s.size[0], s.size[2]];
-        out.push({ id: of, x, y: bottom, z, yaw: across ? Math.PI / 2 : of !== "fallen-wood" && turn < 0.5 ? Math.PI : 0, size: [long / w, s.size[1] / h, wide / d], lean: [0, 0], tone, far: false });
+        out.push({ id: of, x, y: bottom, z, yaw: across ? Math.PI / 2 : of !== "fallen-wood" && turn < 0.5 ? Math.PI : 0, size: [long / w, s.size[1] / h, wide / d], lean: [0, 0], tone, far: false, ...overgrown(land, of, x, z) });
       } else out.push({ id: of, x, y: Math.min(bottom, land.height(x, z)) - 0.05, z, yaw: turn * Math.PI * 2, size: [size, size, size], lean: [0, 0], tone, far: false });
     }
   }
@@ -205,6 +247,8 @@ export function standingOf(module: LevelModule, land: Land): Plant[] {
 /** The thick of each tree's crown at size 1, as boxes one over another: from how high, up to how high, and how far out. */
 const CROWNS: Readonly<Partial<Record<PlantId, readonly (readonly [number, number, number])[]>>> = {
   spruce: [[0.7, 2.8, 1.4], [2.8, 4.8, 0.9], [4.8, 6.6, 0.45]],
+  // The snow weighs its lowest branches down to the ground. She can walk in under them, and a box doesn't hide what it holds, so there is a narrower one within the first.
+  "spruce-snow": [[0, 2.8, 0.75], [0.7, 2.8, 1.4], [2.8, 4.8, 0.9], [4.8, 6.6, 0.45]],
   pine: [[6.6, 9, 1.2]],
   birch: [[3.9, 6.5, 1.3]],
   alder: [[1.9, 5, 1.2]],
@@ -215,7 +259,7 @@ export function crownsOf(module: LevelModule): Solid[] {
   const land = landOf(module);
   if (!land) return [];
   return standingOf(module, land).flatMap((p) =>
-    (CROWNS[p.id] ?? []).map(([from, to, out]) => ({
+    (CROWNS[p.id] ?? CROWNS[formOf(p.id)] ?? []).map(([from, to, out]) => ({
       id: `${p.id}@${p.x},${p.z}`,
       center: { x: p.x, y: p.y + ((from + to) / 2) * p.size[1], z: p.z },
       half: { x: out * p.size[0], y: ((to - from) / 2) * p.size[1], z: out * p.size[2] },
@@ -234,7 +278,7 @@ export interface Tufts {
 export const TUFT = 6;
 
 /** How thickly short grass grows on each kind of land, in the order of `LAND_KINDS`. */
-const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.04, "stream-bed": 0.03, sand: 0.05, cinders: 0.01 })[k]);
+const GROWS = LAND_KINDS.map((k) => ({ meadow: 1, forest: 0.12, road: 0, mud: 0.04, "stream-bed": 0.03, sand: 0.05, cinders: 0.01, moss: 0.1, peat: 0, snow: 0 })[k]);
 /** The side of the square each tuft has, on Elli's ground, in metres. */
 const TUFT_CELL = 0.38;
 
@@ -277,6 +321,8 @@ export function roadStonesOf(land: Land): Plant[] {
     // Further off they are too small to see. By a footpath there are fewer.
     if (land.loose(x, z) > 9 || random() > half * 1.4 || roll(x / 1.7 + 3, z / 1.7) < 0.45) continue;
     if (land.gap(x, z) || land.water(x, z) !== null || land.def.gaps?.some((g) => outside(g, x, z) < 0.2)) continue;
+    // Under snow they don't show.
+    if (land.kinds(x, z)[SNOW]! > 0.3) continue;
     out.push({ id: "stone", x, y: land.height(x, z) - 0.3 * size, z, yaw, size: [size, size * 0.75, size * (0.8 + 0.4 * random())], lean: [lx * 0.5, lz * 0.5], tone, far: true });
   }
   return out;
@@ -315,6 +361,7 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
       const share = ease(27, 3, off);
       if (c > share) continue;
       const kinds = land.kinds(px, pz);
+      if (kinds[SNOW]! > 0.95) continue;
       let grows = 0;
       for (let k = 0; k < kinds.length; k++) grows += kinds[k]! * GROWS[k]!;
       if (d > grows * (0.45 + 0.9 * roll(px / 2.3, pz / 2.3))) continue;
@@ -340,9 +387,9 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
     const way = land.way(p.x, p.z);
     const out = way ? Math.abs(way.side) - way.half : 0;
     if (a > ease(-0.4, 0.15, out + 0.5 * (roll(p.x / 1.5 + 21, p.z / 1.5) - 0.5)) * (0.15 + 1.1 * roll(p.x / 1.9, p.z / 1.9 + 13))) continue;
-    // Stones, sand and mud don't turn green because a road runs by.
+    // Stones, sand, mud and snow don't turn green because a road runs by.
     const kinds = land.kinds(p.x, p.z);
-    if (b < kinds[LAND_KINDS.indexOf("stream-bed")]! + kinds[LAND_KINDS.indexOf("mud")]! + kinds[LAND_KINDS.indexOf("cinders")]!) continue;
+    if (b < kinds[LAND_KINDS.indexOf("stream-bed")]! + kinds[LAND_KINDS.indexOf("mud")]! + kinds[LAND_KINDS.indexOf("cinders")]! + kinds[SNOW]! * 1.1) continue;
     stand(p.x, p.z, off, (0.45 + 0.75 * b) * (out < 0 ? 0.75 : 1), c * 40, c * 2 - 1);
   }
   return { data: new Float32Array(data), count: data.length / TUFT };

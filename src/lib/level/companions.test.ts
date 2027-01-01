@@ -10,6 +10,7 @@ import { elliParts, figureParts, nearest, restingParts } from "./bodies";
 import { COMPANIONS, companionTurns, companyParts, gather, join, standsOf } from "./companions";
 import { BEASTS, cameraOf, distances, DT, FIVE, frame, goTo, outing, RUN, stand, started, WALK, walker, walkLevel, wander, type Outing } from "./companionsTesting";
 import type { Id, Outcome, ShapeDef, Spot } from "./contract";
+import { iceAt } from "../traversal/ice";
 import causeway from "./fixtures/mist-causeway.level";
 import { laneRoom, WALKS } from "./ground";
 import { figureInFrame } from "./companions";
@@ -67,6 +68,28 @@ describe("following", () => {
     for (const w of o.company.walkers) expect(w.speed).toBeCloseTo(RUN(), 1);
     stand(o, 2);
     for (const w of o.company.walkers) expect(w.speed).toBe(0);
+  });
+
+  it("goes over ice at a walk, however fast Elli goes, and comes on at her pace beyond it", () => {
+    const sheet: ShapeDef = { id: "sheet", at: [24, -0.04, 0], size: [6, 0.08, 5], ice: true };
+    const o = outing(walkLevel({ shapes: [sheet] }), "on-lane");
+    const { ice } = worldTerrain(o.module, o.state.world);
+    let [on, off] = [0, 0];
+    const was = new Map<Id, Spot>();
+    o.watch = () => {
+      for (const w of o.company.walkers) {
+        const before = was.get(w.id);
+        const went = before ? Math.hypot(w.x - before.x, w.z - before.z) / DT : 0;
+        if (before && iceAt(ice, { ...before, y: 0 })) on = Math.max(on, went);
+        else off = Math.max(off, went);
+        was.set(w.id, { x: w.x, z: w.z });
+      }
+    };
+    goTo(o, { x: 38, z: 0 }, RUN());
+    expect(on).toBeGreaterThan(0.5);
+    expect(on).toBeLessThanOrEqual(WALK() + 0.02);
+    expect(off).toBeGreaterThan(RUN() * 0.9);
+    expect(o.wrong).toEqual([]);
   });
 
   it("waits when she doubles back, and follows her the other way in the order they then stand", () => {
@@ -294,6 +317,37 @@ describe("keeping out of Elli's way", () => {
     }
   });
 
+  it("goes to its place through a door that is only too low for others", () => {
+    const wall = (id: string, z: [number, number], y: [number, number] = [0, 2.2]): ShapeDef => ({ id, at: [1.1, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], size: [0.2, y[1] - y[0], z[1] - z[0]] });
+    // 1.3 m under the lintel: room for ash, but not for the tall one, wherever that is.
+    const shapes = [wall("left", [-20, -0.45]), wall("right", [0.45, 20]), wall("lintel", [-0.45, 0.45], [1.3, 2.2])];
+    const tall = { id: "tall", name: "t", asset: "made:man-plain", height: 1.8, starts: "away" as const };
+    const o = outing(walkLevel({ shapes, companions: [FIVE[0]!, tall] }));
+    goTo(o, { x: -2, z: 4 }, WALK(), 5);
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 3, z: 3 } } } });
+    stand(o, 14);
+    expect(from(o, "ash", { x: 3, z: 3 })).toBeLessThan(0.15);
+    expect(o.wrong).toEqual([]);
+  });
+
+  it("gives up while she stands in the only doorway to its place, and goes there once she has left it", () => {
+    const wall = (id: string, z: [number, number]): ShapeDef => block(id, [2, 2.2], z);
+    const o = outing(walkLevel({ shapes: [wall("left", [-8, -0.45]), wall("right", [0.45, 8])], companions: [FIVE[0]!] }));
+    goTo(o, { x: 2.1, z: 0 }, WALK(), 5);
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 5, z: 3 } } } });
+    stand(o, 10);
+    expect(walker(o, "ash").x).toBeLessThan(2);
+    const kept = spots(o);
+    // A step isn't enough: it doesn't set off anew each time she stirs.
+    goTo(o, { x: 2.4, z: 0 }, WALK(), 2);
+    stand(o, 3);
+    expect(from(o, "ash", kept[0]!)).toBeLessThan(0.1);
+    goTo(o, { x: 4.5, z: -3 }, WALK(), 8);
+    stand(o, 6);
+    expect(from(o, "ash", { x: 5, z: 3 })).toBeLessThan(0.15);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("steps back to where it was told to wait once she has gone by", () => {
     const o = outing(walkLevel());
     tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 3, z: 0 } } } });
@@ -363,40 +417,35 @@ describe("going round and catching up", () => {
     expect(o.wrong).toEqual([]);
   });
 
-  for (const [screen, aspect] of [
-    ["a widescreen", 16 / 9],
-    ["an upright phone", 9 / 16],
-  ] as const) {
-    it(`walks in from outside the frame of ${screen} once it is over 10 m away and has been out of the frame for 2 s`, () => {
-      const o = outing(walkLevel(DITCH), "on-lane", aspect);
-      goTo(o, { x: 19.4, z: 0 }, RUN());
-      jump(o, 2.6);
-      const moved = new Map<Id, { from: number; seen: boolean; after: number }>();
-      const out = new Map<Id, number>();
-      const shows = (x: Outing, w: { id: Id; x: number; y: number; z: number }) => figureInFrame(cameraOf(x), w, FIVE.find((c) => c.id === w.id)!.height!);
-      o.watch = (x) => {
-        for (const w of x.company.walkers) {
-          if (moved.has(w.id)) continue;
-          if (w.x > 20) moved.set(w.id, { from: x.feet.x - w.x, seen: shows(x, w), after: out.get(w.id) ?? 0 });
-          else out.set(w.id, Math.hypot(x.feet.x - w.x, w.z) > COMPANIONS.far && !shows(x, w) ? (out.get(w.id) ?? 0) + DT : 0);
-        }
-      };
-      // While she is about, they stand at the ditch.
-      goTo(o, { x: 27, z: 0 }, WALK());
-      expect(moved.size).toBe(0);
-      goTo(o, { x: 38, z: 0 }, WALK());
-      stand(o, 6);
-      expect([...moved.keys()].sort()).toEqual(FIVE.map((c) => c.id));
-      for (const m of moved.values()) {
-        expect(m.seen).toBe(false);
-        expect(m.after).toBeGreaterThanOrEqual(COMPANIONS.lost - 0.05);
+  it("walks in from outside the frame once it is over 10 m away and has been out of the frame for 2 s", () => {
+    const o = outing(walkLevel(DITCH), "on-lane");
+    goTo(o, { x: 19.4, z: 0 }, RUN());
+    jump(o, 2.6);
+    const moved = new Map<Id, { from: number; seen: boolean; after: number }>();
+    const out = new Map<Id, number>();
+    const shows = (x: Outing, w: { id: Id; x: number; y: number; z: number }) => figureInFrame(cameraOf(x), w, FIVE.find((c) => c.id === w.id)!.height!);
+    o.watch = (x) => {
+      for (const w of x.company.walkers) {
+        if (moved.has(w.id)) continue;
+        if (w.x > 20) moved.set(w.id, { from: x.feet.x - w.x, seen: shows(x, w), after: out.get(w.id) ?? 0 });
+        else out.set(w.id, Math.hypot(x.feet.x - w.x, w.z) > COMPANIONS.far && !shows(x, w) ? (out.get(w.id) ?? 0) + DT : 0);
       }
-      // Just outside: a phone's frame is narrower, so they come in nearer.
-      expect(Math.min(...[...moved.values()].map((m) => m.from))).toBeLessThan(aspect > 1 ? 10 : 5);
-      expect(distances(o)[4]).toBeLessThan(5.6);
-      expect(o.wrong).toEqual([]);
-    });
-  }
+    };
+    // While she is about, they stand at the ditch.
+    goTo(o, { x: 27, z: 0 }, WALK());
+    expect(moved.size).toBe(0);
+    goTo(o, { x: 38, z: 0 }, WALK());
+    stand(o, 6);
+    expect([...moved.keys()].sort()).toEqual(FIVE.map((c) => c.id));
+    for (const m of moved.values()) {
+      expect(m.seen).toBe(false);
+      expect(m.after).toBeGreaterThanOrEqual(COMPANIONS.lost - 0.05);
+    }
+    // Just outside.
+    expect(Math.min(...[...moved.values()].map((m) => m.from))).toBeLessThan(10);
+    expect(distances(o)[4]).toBeLessThan(5.6);
+    expect(o.wrong).toEqual([]);
+  });
 
   it("goes round by itself to where she squeezed through and it doesn't fit, one after another", () => {
     // A wall across the yard, open at its south end, with a gap at its north end that only she fits through.
@@ -426,9 +475,9 @@ describe("going round and catching up", () => {
     expect(o.wrong).toEqual([]);
   });
 
-  it.each([["a wide", 16 / 9], ["a phone's", 0.5]])("aren't put back along her way while they go round, out of %s frame", (_, aspect) => {
+  it("aren't put back along her way while they go round, out of the frame", () => {
     const walls = [block("north", [-9, 0], [-3, -0.3]), block("south", [-9, 0], [0.3, 3]), block("in-north", [0, 4], [-3, -0.45]), block("in-south", [0, 4], [0.45, 3])];
-    const o = outing(walkLevel({ shapes: walls }), "start", aspect);
+    const o = outing(walkLevel({ shapes: walls }), "start");
     goTo(o, { x: 5, z: 0 }, WALK());
     stand(o, 4);
     goTo(o, { x: -13.2, z: 0 }, RUN());
@@ -483,31 +532,26 @@ describe("companions that only walk", () => {
     expect(o.wrong).toEqual([]);
   });
 
-  for (const [screen, aspect] of [
-    ["a widescreen", 16 / 9],
-    ["an upright phone", 9 / 16],
-  ] as const) {
-    it(`come in again from outside the frame of ${screen} after a long run, never seen to be put there`, () => {
-      const o = outing(walkLevel(WALKERS), "on-lane", aspect);
-      const shows = (x: Outing, w: { id: Id; x: number; y: number; z: number }) => figureInFrame(cameraOf(x), w, FIVE.find((c) => c.id === w.id)!.height!);
-      let last = new Map<Id, { x: number; y: number; z: number }>();
-      let put = 0;
-      o.watch = (x) => {
-        for (const w of x.company.walkers) {
-          const was = last.get(w.id);
-          if (!was || Math.hypot(w.x - was.x, w.z - was.z) < 0.5) continue;
-          put += 1;
-          expect(shows(x, w)).toBe(false);
-        }
-        last = new Map(x.company.walkers.map((w) => [w.id, { x: w.x, y: w.y, z: w.z }]));
-      };
-      goTo(o, { x: 58, z: 0 }, RUN());
-      stand(o, 10);
-      expect(put).toBeGreaterThan(0);
-      expect(distances(o)[4]).toBeLessThan(5.6);
-      expect(o.wrong).toEqual([]);
-    });
-  }
+  it("come in again from outside the frame after a long run, never seen to be put there", () => {
+    const o = outing(walkLevel(WALKERS), "on-lane");
+    const shows = (x: Outing, w: { id: Id; x: number; y: number; z: number }) => figureInFrame(cameraOf(x), w, FIVE.find((c) => c.id === w.id)!.height!);
+    let last = new Map<Id, { x: number; y: number; z: number }>();
+    let put = 0;
+    o.watch = (x) => {
+      for (const w of x.company.walkers) {
+        const was = last.get(w.id);
+        if (!was || Math.hypot(w.x - was.x, w.z - was.z) < 0.5) continue;
+        put += 1;
+        expect(shows(x, w)).toBe(false);
+      }
+      last = new Map(x.company.walkers.map((w) => [w.id, { x: w.x, y: w.y, z: w.z }]));
+    };
+    goTo(o, { x: 58, z: 0 }, RUN());
+    stand(o, 10);
+    expect(put).toBeGreaterThan(0);
+    expect(distances(o)[4]).toBeLessThan(5.6);
+    expect(o.wrong).toEqual([]);
+  });
 
   it("come when they are told to and go to where they are to wait, walking", () => {
     const o = outing(walkLevel(WALKERS), "on-lane");

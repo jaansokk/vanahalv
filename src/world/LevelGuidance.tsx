@@ -1,7 +1,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { DoubleSide, MeshStandardMaterial, Vector3, type Group, type Mesh, type PerspectiveCamera } from "three";
+import { DoubleSide, Matrix4, MeshStandardMaterial, Vector3, type Group, type InstancedMesh, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
@@ -12,10 +12,12 @@ import { bankOf, bendOf } from "../lib/turning";
 import type { GuideDef, GuidanceStepDef, Id, LevelModule, LevelState, Spot } from "../lib/level/contract";
 import { elliParts } from "../lib/level/bodies";
 import { companyParts, type Company } from "../lib/level/companions";
-import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
+import { cameraSees, GUIDE, guideSpeed, guideTurns, guideWay, hasLanded, runAt, type Camera, type Cue, type Guidance, type GuideRun } from "../lib/level/guidance";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Lifecycle } from "../lib/level/lifecycle";
-import { prepareModel } from "./libraryModel";
+import { alongPoints, SPECKS, speckAt } from "../lib/level/stirring";
+import { useDetail } from "./detail";
+import { ownCopies, prepareModel } from "./libraryModel";
 import { playerState } from "./input";
 import { feetPlace } from "./LevelWorld";
 import { ModelBoundary } from "./ModelBoundary";
@@ -29,9 +31,13 @@ const DEG = Math.PI / 180;
 /** A guide's tone: lighter than the muted cast, so a small animal reads against the ground, with a faint warmth for dusk. *Claude's choice, to revisit.* */
 const GUIDE_COLOUR = "#b8a27e";
 const GUIDE_GLOW = "#3a2a14";
+/** How much of its own colours one drawn in them gives off, so that it still reads against the ground at night. */
+const GUIDE_OWN = 0.2;
 /** How many leaves a stir twirls, and their colour unless the level gives one. */
 const LEAVES = 6;
 const LEAF = "#d4a63a";
+/** The colours of a stir of snow or sparks, unless the level gives one, and how much of it they give off. */
+const SPECK = { snow: { colour: "#eef3fa", glows: 0.25 }, sparks: { colour: "#ff9b45", glows: 3 } } as const;
 
 /** A figure drawn for a guide: its group, the materials it fades, and how to show it going or still. */
 interface Figure {
@@ -96,7 +102,10 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
   const missing = useRef(new Set<Id>());
   const fading = useRef(new Map<Id, Fading>());
   const leaves = useRef<Group>(null);
+  const specks = useRef<InstancedMesh>(null);
   const stirFade = useRef(0);
+  // How far a stir has gone from sight while play is held, as in a staged moment: it would hang in the air.
+  const hushed = useRef(0);
   const reduced = useMemo(prefersReducedMotion, []);
   const steps = useMemo(() => new Map((module.guidance?.steps ?? []).map((s) => [s.id, s])), [module]);
 
@@ -144,17 +153,25 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
     }
     // The stir: leaves twirling up near the relevant place, or one drifting along its way.
     const g = leaves.current;
-    if (!g) return;
+    const s = specks.current;
+    if (!g || !s) return;
     const step = cue?.kind === "stir" ? steps.get(cue.step) : undefined;
     if (!step || !cue) {
       if (stirFade.current > 0) {
         stirFade.current -= dt;
-        for (const m of g.children as Mesh[]) fade([m.material as MeshStandardMaterial], Math.max(0, stirFade.current / 0.4));
-      } else g.visible = false;
+        for (const m of [...(g.children as Mesh[]), s]) fade([m.material as MeshStandardMaterial], Math.max(0, stirFade.current / 0.4));
+      } else g.visible = s.visible = false;
       return;
     }
-    g.visible = true;
-    showStir(g, step, cue, reduced);
+    s.visible = step.stir.of === "snow" || step.stir.of === "sparks";
+    g.visible = !s.visible;
+    if (s.visible) showSpecks(s, step, cue, reduced);
+    else showStir(g, step, cue, reduced);
+    hushed.current = Math.min(1, Math.max(0, hushed.current + (life.watch.held.length > 0 ? dt : -dt) / 0.4));
+    if (hushed.current > 0) for (const m of [...(g.children as Mesh[]), s]) {
+      const material = m.material as MeshStandardMaterial;
+      material.opacity *= 1 - hushed.current;
+    }
   });
 
   if (!module.guidance) return null;
@@ -177,8 +194,28 @@ export function LevelGuidance({ module, guidance, life, state, location, closed,
           </mesh>
         ))}
       </group>
+      <instancedMesh ref={specks} args={[undefined, undefined, SPECKS]} visible={false} frustumCulled={false}>
+        <icosahedronGeometry args={[0.5, 0]} />
+        <meshStandardMaterial roughness={0.9} transparent />
+      </instancedMesh>
     </>
   );
+}
+
+const placed = new Matrix4();
+/** Places a stir's snow or sparks for `cue`. */
+function showSpecks(m: InstancedMesh, { stir }: GuidanceStepDef, cue: Cue, reduced: boolean) {
+  const kind = SPECK[stir.of === "sparks" ? "sparks" : "snow"];
+  const material = m.material as MeshStandardMaterial;
+  material.color.set(stir.colour ?? kind.colour);
+  material.emissive.set(stir.colour ?? kind.colour);
+  material.emissiveIntensity = kind.glows;
+  material.opacity = 1;
+  for (let i = 0; i < SPECKS; i++) {
+    const p = speckAt(stir, i, cue.ran / GUIDE.stir, reduced);
+    m.setMatrixAt(i, placed.makeScale(p.size, p.size, p.size).setPosition(p.x, p.y, p.z));
+  }
+  m.instanceMatrix.needsUpdate = true;
 }
 
 /** Places a stir's leaves for `cue`: twirling up and settling at its spot, or one leaf drifting along its way. Under reduced motion they rise and fall without spinning. */
@@ -212,30 +249,23 @@ function showStir(g: Group, step: GuidanceStepDef, cue: Cue, reduced: boolean) {
   });
 }
 
-/** The point a share `t` of the way along `points`. */
-function alongPoints(points: readonly Spot[], t: number): Spot {
-  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.z - points[i]!.z));
-  let left = Math.max(0, Math.min(1, t)) * lengths.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < lengths.length; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    if (left <= lengths[i]! || i === lengths.length - 1) {
-      const k = lengths[i]! === 0 ? 0 : Math.min(1, left / lengths[i]!);
-      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * k };
-    }
-    left -= lengths[i]!;
-  }
-  return points[0]!;
-}
-
-/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing. */
+/** A guide drawn as a library figure, running or flying while it moves and idling while it waits. One that flies waits in the air, on the wing, unless it lands. */
 function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map<Id, Figure>> }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
   const group = useRef<Group>(null);
-  const { model, mixer, material, draw } = useMemo(() => {
-    const material = new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
-    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, material);
+  const detail = useDetail();
+  const { model, mixer, materials, draw } = useMemo(() => {
+    const plain = detail ? null : new MeshStandardMaterial({ color: GUIDE_COLOUR, emissive: GUIDE_GLOW, emissiveIntensity: 0.6, roughness: 0.9 });
+    const { model, mixer, box } = prepareModel(gltf.scene, gltf.animations, plain);
+    // Copies of its own, so it fades and glows without any other of its kind.
+    const materials = plain ? [plain] : ownCopies(model);
+    if (!plain)
+      for (const m of materials) {
+        m.emissive.copy(m.color);
+        m.emissiveMap = m.map;
+        m.emissiveIntensity = GUIDE_OWN;
+      }
     const size = box.max.y - box.min.y || 1;
     const height = def.height ?? GUIDE.height;
     const scale = height / size;
@@ -244,17 +274,19 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
     const turns = guideTurns(def);
     const carrier = !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model);
     const clips = figureClips(gltf.animations.map((c) => c.name), height, figure.gaits);
-    const moves = clipMoves(mixer, gltf.animations, model, turns && turns.air > 0 && clips.run ? { ...clips, idle: clips.run.name } : clips, turns !== null);
+    const moves = clipMoves(mixer, gltf.animations, model, turns && turns.air > 0 && clips.run && !def.lands ? { ...clips, idle: clips.run.name } : clips, turns !== null);
     const how: Carriage = { yaw: 0, bend: 0, look: 0, bank: 0, walks: false };
     const draw = (dt: number, run: GuideRun | null) => {
       const speed = run ? guideSpeed(run) : 0;
-      how.walks = speed > 0;
+      // A bird that lands is on the wing until it stands, also where it turns in the air. As it fades it stays as it was.
+      if (!def.lands) how.walks = speed > 0;
+      else if (run) how.walks = !hasLanded(run);
       const h = run?.heading;
       if (h && turns) {
         how.yaw = h.yaw;
         how.look = h.look;
         how.bend = bendOf(h, how.walks ? run.speed : 0, turns);
-        how.bank = bankOf(h, speed, turns);
+        how.bank = run && hasLanded(run) ? 0 : bankOf(h, speed, turns);
         // What has no feet to step round with, a snake, crawls as it turns.
         if (h.turning && !carrier && !turns.free) how.walks = true;
       }
@@ -262,18 +294,18 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
       if (carrier) carrier.carry(mixer, dt, how);
       else mixer.update(dt);
     };
-    return { model, mixer, material, draw };
-  }, [gltf, def, figure]);
+    return { model, mixer, materials, draw };
+  }, [gltf, def, figure, detail]);
   useEffect(() => {
     const g = group.current;
     if (!g) return;
-    into.current.set(def.id, { group: g, materials: [material], draw });
+    into.current.set(def.id, { group: g, materials, draw });
     return () => {
       into.current.delete(def.id);
       mixer.stopAllAction();
-      material.dispose();
+      for (const m of materials) m.dispose();
     };
-  }, [def.id, into, material, mixer, draw]);
+  }, [def.id, into, materials, mixer, draw]);
   return (
     <group ref={group} visible={false}>
       <primitive object={model} />

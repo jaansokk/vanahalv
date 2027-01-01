@@ -6,7 +6,7 @@ import type { BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
 import type { BodyBox, MadeThing } from "../contract";
 import { Leaves, along, branch, grown, mix, plus, ridged, rolls, stem, toned, unit, wooden, type Random } from "../growing";
-import { bent, box, circle, cut, merged, put, rod, sheet, type Drawn, type V2, type V3 } from "../kit";
+import { ball, bent, box, circle, cut, merged, put, rod, sheet, type Drawn, type V2, type V3 } from "../kit";
 
 const PI = Math.PI;
 
@@ -131,6 +131,26 @@ function block(): Drawn[] {
   return [...stump({ at: [0, 0, 0], r: 0.27, high: 0.42, seed: 9, foot: 0.12, ridges: 12 }), { surface: "woodPale", geometry: merged([...lying.flatMap(([body, end]) => [toned(body!, 0.72), end!]), chips(90, [0.1, 0.12], 1.15, random)]) }];
 }
 
+const OLD = { r: 0.29, high: 0.4 } as const;
+
+/** A stump felled long ago: its top has gone grey, and moss has come up one side of it and over the edge. Its middle is bare and level, for something to lie on. */
+function oldStump(): Drawn[] {
+  const random = mulberry32(83);
+  const moss: BufferGeometry[] = [];
+  for (let i = 0; i < 150; i++) {
+    const up = random();
+    // Thickest at its foot, and on the side away from the sun.
+    const a = up < 0.45 ? random() * PI * 2 : PI * (0.55 + 0.9 * random());
+    const y = up < 0.45 ? 0.1 * random() : OLD.high * (0.15 + 0.88 * random());
+    const over = y > OLD.high * 0.93;
+    const out = over ? OLD.r * (0.82 + 0.16 * random()) : OLD.r * (1.02 + 0.42 * (1 - y / OLD.high) ** 3);
+    const size = 0.03 + 0.035 * random();
+    moss.push(put(ball(size, [1.3, over ? 0.35 : 0.8, 1.1], 0.4, 1), [Math.cos(a) * out, over ? OLD.high + 0.004 : y, Math.sin(a) * out], [0, -a, 0]));
+  }
+  const [bark, wood] = stump({ at: [0, 0, 0], r: OLD.r, high: OLD.high, seed: 14, foot: 0.5, ridges: 16 });
+  return [{ ...bark!, geometry: toned(bark!.geometry, 0.8) }, { ...wood!, geometry: toned(wood!.geometry, 0.62) }, { surface: "moss", geometry: merged(moss) }];
+}
+
 /** An axe struck into wood at the origin and left there, its handle up and out along +x. As large as the library's hand axe at 0.45 m. */
 function stuckAxe(): Drawn[] {
   const TILT: V3 = [0, 0, 0.42];
@@ -184,6 +204,7 @@ const plain = (id: string, name: string, category: MadeThing["category"], settin
 export default [
   plain("willow-stump", "Willow stump sending up rods", "foliage", ["water", "road", "field"], willow, [across([0, 0, 0], 0.62, 0.5, 0.62)]),
   plain("felled-stumps", "Four stumps of felled trees", "foliage", ["forest", "road"], felled, FELLED.map(({ at, r, high }) => across(at, r * 2, high, r * 2))),
+  plain("old-stump", "Old stump grown with moss", "foliage", ["forest"], oldStump, [across([0, 0, 0], OLD.r * 2, OLD.high, OLD.r * 2)]),
   plain("split-logs", "Pile of split logs", "prop", ["forest", "yard", "village"], pile, [across([0, 0, 0], PILE.wide + 0.1, PILE.high + 0.06, PILE.deep)]),
   plain("splitting-block", "Block for splitting logs, with its chips", "foliage", ["forest", "yard"], block, [across([0, 0, 0], 0.52, 0.42, 0.52)]),
   plain("stuck-axe", "Axe left standing in wood", "prop", ["forest", "yard"], stuckAxe, [{ at: [0.15, 0.13, 0], size: [0.42, 0.26, 0.06] }]),

@@ -5,7 +5,7 @@
 
 import { FOV, ISO_OFFSET, SIDE_OFFSET, type Vec3, type View } from "../controls";
 import { sized } from "../traversal/body";
-import type { Id, LevelModule, LocationDef, Spot, TurnDef } from "./contract";
+import type { AwayDef, Id, LevelModule, LocationDef, Spot, TurnDef } from "./contract";
 import { inArea, LOCATION_MARGIN } from "./place";
 
 /** A location's camera: its view, the z of its lane in a side view, and its distance as a share of the view's. */
@@ -128,6 +128,8 @@ export function bandOf(shot: Shot): Band | null {
   const fromSide = from.view === "side";
   const toSide = to.view === "side";
   if (fromSide && toSide) return { center: from.lane + (to.lane - from.lane) * blend, half: 0 };
+  // At its wide end, all turned, nothing holds her any more: held to the edge of the turn's ground, she could never step over it.
+  if ((toSide && blend <= 0) || (fromSide && blend >= 1)) return null;
   if (toSide) return blend >= 1 ? { center: to.lane, half: 0 } : { center: to.lane, half: (1 - blend) * shot.span };
   if (fromSide) return blend <= 0 ? { center: from.lane, half: 0 } : { center: from.lane, half: blend * shot.span };
   return null;
@@ -188,6 +190,35 @@ function orbit(lens: Lens) {
     lift: sized(lift),
     fov: FOV[lens.view],
   };
+}
+
+/** How near the camera may come to what it leaves Elli for, and how far from it stay, as shares of the view's distance. */
+export const AWAY = Object.freeze({ near: 0.15, far: 1.25 });
+
+/** The shot of what a staged moment leaves Elli for: its location's lens, from as near as it asks, wherever she is. */
+export function shotAway(module: LevelModule, away: AwayDef): Shot {
+  const own = lensOf(module.locations.find((l) => l.id === away.location) ?? module.locations[0]!);
+  // Seen from the side, it is looked at where it is and not on the lane.
+  const lens = { ...own, lane: away.at.z, distance: away.distance ?? own.distance };
+  return { from: lens, to: lens, blend: 0, turn: null, progress: 0, span: 0, places: { from: away.location, to: away.location } };
+}
+
+/** Where the camera wants to be for `away`: looking at its spot, at the height it gives. */
+export function awayPose(module: LevelModule, away: AwayDef): Pose {
+  const { position, target, fov } = shotPose(shotAway(module, away), { x: away.at.x, y: 0, z: away.at.z });
+  const up = away.at.y === undefined ? 0 : away.at.y - target.y;
+  return { position: { ...position, y: position.y + up }, target: { ...target, y: target.y + up }, fov };
+}
+
+/**
+ * Whether the picture cuts from one place to the next, and doesn't glide there: where the two spots it
+ * looks at lie further apart than its two cameras together stand off from them. All that such a glide
+ * would show is what happens to be on the way, as the inside of a tree and a roof from close by. From
+ * nearer the one place comes into the picture as the other leaves it, and it is seen how they lie.
+ */
+export function cuts(from: Pick<Pose, "position" | "target">, to: Pick<Pose, "position" | "target">): boolean {
+  const off = ({ position: p, target: t }: Pick<Pose, "position" | "target">) => Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z);
+  return Math.hypot(to.target.x - from.target.x, to.target.z - from.target.z) > off(from) + off(to);
 }
 
 /** The camera while Elli reads a book, as trial values: how near it comes, as a share of its distance, and how far down the screen she moves, as a share of its height, so that she stands in the lower third of it, and the page clear above her. */

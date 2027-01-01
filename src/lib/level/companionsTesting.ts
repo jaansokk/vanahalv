@@ -3,16 +3,20 @@
 // is seen to jump, and in a side view nobody who is off Elli's lane comes onto it near her.
 
 import { SPEED } from "../locomotion";
-import { paced, type Vec3 } from "../traversal/body";
+import { paced, type Flat, type Vec3 } from "../traversal/body";
 import { groundBelow } from "../traversal/terrain";
-import { elliParts, heights, nearest, type Part } from "./bodies";
-import { COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
-import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type Spot } from "./contract";
+import { elliParts, heights, heldUp, inTheWay, nearest, type Part } from "./bodies";
+import { bodyAt, COMPANIONS, companyGround, companyParts, figureInFrame, gather, heightIn, NO_COMPANY, stepCompany, type Company, type Walker } from "./companions";
+import { defineLevel, type Area, type CompanionDef, type Id, type LevelModule, type LevelState, type Place, type SeatDef, type Spot } from "./contract";
 import { laneRoom, onHerLane } from "./ground";
-import { play, seatIn, settle, stage, type Staging } from "./moments";
+import { comesTo, ELLI, hasHold, stepGoing, type Going, type Short, type Stand as Standing } from "./holding";
+import { setOff, stepLeaving, wayOff, type Leaving } from "./leaving";
+import { carriedIn, holdingIn, leavesIn, ontoIn, play, seatIn, settle, stage, stagedState, watched, type Staging } from "./moments";
+import { hopOnto, stepHop, type Hop } from "./onto";
 import { groundDistance, locationAt } from "./place";
 import { worldTerrain } from "./reach";
-import { stepSitting, type Sitting } from "./sitting";
+import { setsIn, stepSetting, type Setting } from "./setDown";
+import { stepSitting, takenAlong, wayTo, wayToSeat, type Sitting } from "./sitting";
 import { startLevel } from "./state";
 import { bandOf, bandVelocity, shotAt, shotPose } from "./turns";
 import { CELL, walkable, type Stand } from "./walking";
@@ -145,7 +149,9 @@ function check(o: Outing, was: ReadonlyMap<Id, Walker>, seen: (at: Vec3, height:
     const w = o.company.walkers.find((x) => x.id === p.id)!;
     if (nearest(her, p) < -0.02) say(`${p.id} is ${(-nearest(her, p)).toFixed(3)} m into Elli`);
     for (const q of posts.slice(i + 1)) if (nearest([p], q) < -0.005) say(`${p.id} is in ${q.id}`);
-    for (const q of [...o.others, ...solids.filter((s) => heights(s)[1] > p.y0 + 0.35)]) if (nearest([p], q) < -0.005) say(`${p.id} is in ${q.id}`);
+    // One on its seat is in the seat, and its knees are under the table.
+    const around = bodyAt(w) === w ? solids.filter((s) => heights(s)[1] > p.y0 + 0.35) : [];
+    for (const q of [...o.others, ...around]) if (nearest([p], q) < -0.005) say(`${p.id} is in ${q.id}`);
     const before = was.get(p.id);
     if (!before) return;
     const went = Math.hypot(w.x - before.x, w.z - before.z);
@@ -299,26 +305,112 @@ export function stand(o: Outing, seconds: number): void {
 export const walker = (o: Outing, id: Id): Walker => o.company.walkers.find((w) => w.id === id)!;
 export const distances = (o: Outing): number[] => o.company.walkers.map((w) => Math.hypot(w.x - o.feet.x, w.z - o.feet.z)).sort((a, b) => a - b);
 
-/** Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame. Elli stands at `at`, or goes to the seat it gives her. */
-export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging) => void) {
-  const taken = elliParts({ x: at.x, y: at.y ?? 0, z: at.z });
-  const first = stage(m, s, company, id, taken)!;
+/** What Elli does in a moment beside where her feet are: whether she is on her way to a seat or on it, sets down her basket, or has hold of something. */
+export interface Doing {
+  sitting: Sitting | null;
+  setting: Setting | null;
+  holds: boolean;
+  /** Whether something she stands on takes her along. */
+  carried: boolean;
+}
+
+/** How long her arm takes to set down the basket or to take it up, about, in seconds. */
+const HANDS_IT = 0.7;
+
+/**
+ * Plays the moment an outcome staged to its end, `dt` a frame, telling `each` of every frame, where her
+ * feet are and what she does. Elli stands at `at`, steps off the ground it has her leave, or goes as play
+ * has her go to the seat it gives her, to where she sets down her basket, or to what she takes hold of.
+ */
+export function actOut(m: LevelModule, s: LevelState, company: Company, id: Id, at: Place, dt = 1 / 60, each?: (c: Company, st: Staging, feet: Vec3, her: Doing) => void) {
+  const first = stage(m, s, company, id, elliParts({ x: at.x, y: at.y ?? 0, z: at.z }))!;
   let { staging: st, company: c } = first;
   const said = [...first.say];
   let frames = 0;
   let feet = { x: at.x, y: at.y ?? 0, z: at.z };
   let sitting: Sitting | null = null;
+  let [ground, leaving, yaw]: [Area | null, Leaving | null, number] = [null, null, 0];
+  let [going, short]: [Going | null, Short | undefined] = [null, undefined];
+  let [seat, round]: [SeatDef | null, readonly Flat[]] = [null, []];
+  let [beat, setting, reached]: [number, Setting | null, number] = [-1, null, 0];
+  let from: Vec3 | null = null;
+  const turn = (to: Flat) => {
+    if (to.x === 0 && to.z === 0) return;
+    const off = Math.atan2(to.x, to.z) - yaw;
+    yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-6 * dt));
+  };
+  let [hop, asked]: [Hop | null, number] = [null, -1];
   for (;;) {
-    const sat = stepSitting(sitting, seatIn(m, st), feet, 0, dt);
+    const [leaves, watch, shown] = [leavesIn(m, st), watched(m, st), stagedState(m, s, st)];
+    /** She goes no further than whatever is in her way, and any of `people`, lets her, as the physics has it, or slides along them. `low` is how high what she steps up on may be. */
+    const goes = (v: Flat, low: number, slides: boolean, people = companyParts(m, c)) => {
+      const way = inTheWay(m, shown.world, feet.y + low, people);
+      const [dx, dz] = [v.x * dt, v.z * dt];
+      // Past somebody she slips to the side, however straight at them she goes.
+      const aside = people
+        .filter((p) => nearest(elliParts(feet), p) < 0.05)
+        .map((p) => {
+          const [nx, nz] = [p.x - feet.x, p.z - feet.z];
+          const n = Math.hypot(nx, nz) || 1;
+          const along = (-nz * dx + nx * dz) / n;
+          const far = Math.sign(along || 1) * Math.max(Math.abs(along), Math.hypot(dx, dz) * 0.3);
+          return [(-nz / n) * far, (nx / n) * far] as const;
+        });
+      const to = (slides ? [[dx, dz], ...aside, [0, dz], [dx, 0]] : [[dx, dz]]).map(([x, z]) => ({ ...feet, x: feet.x + x!, z: feet.z + z! })).find((p) => !heldUp(elliParts(feet), elliParts(p), way, 0));
+      if (to) feet = to;
+    };
+    if (leaves && leaves !== ground) leaving = setOff(wayOff(m, shown, feet, leaves, watch, companyParts(m, c)), feet, watch);
+    ground = leaves;
+    const off = stepLeaving(leaving, feet, yaw, watch, dt);
+    leaving = off.next;
+    if (off.face) turn(off.face);
+    if (off.velocity) goes(off.velocity, 0.3, true);
+    if (st.beat !== beat) {
+      beat = st.beat;
+      [setting, reached] = [setsIn(m, s, shown.world, st, feet, companyParts(m, c)), 0];
+    }
+    if (setting && !setting.done) {
+      const { next, velocity, face, reaches } = stepSetting(setting, feet, yaw, dt);
+      setting = next;
+      goes(velocity, 0.1, true);
+      if (face) turn(face);
+      else turn(velocity);
+      if (reaches || reached > 0) setting = { ...setting, done: (reached += dt) > HANDS_IT };
+    }
+    const sits = seatIn(m, st);
+    if (sits && sits !== seat) round = wayToSeat(m, s, feet, sits, companyParts(m, c));
+    seat = sits;
+    const taken = carriedIn(m, s.world, st);
+    from = taken ? (from ?? { ...feet }) : null;
+    const sat = stepSitting(from ? takenAlong(sitting, from) : sitting, seat, from ?? feet, yaw, dt, round);
     sitting = sat.next;
-    if (sat.velocity) feet = { ...feet, x: feet.x + sat.velocity.x * dt, z: feet.z + sat.velocity.z * dt };
+    if (sat.velocity && !from) goes(sat.velocity, 0.1, true);
+    if (sat.face) turn(sat.face);
+    else if (sat.velocity) turn(sat.velocity);
     if (sat.place) feet = { ...sat.place };
-    c = stepCompany(m, c, dt, { state: s, elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
-    const next = play(m, s, c, st, dt, taken);
+    if (from) feet = { x: (sat.place ?? from).x + taken!.x, y: (sat.place ?? from).y + taken!.y, z: (sat.place ?? from).z + taken!.z };
+    const onto = ontoIn(m, st);
+    if (onto && st.beat !== asked) hop = hopOnto(onto, feet);
+    asked = st.beat;
+    if (hop) ({ next: hop, place: feet } = stepHop(hop, dt));
+    const holds = holdingIn(m, s.world, st, ELLI, feet.y);
+    if (holds && !hasHold(holds)) {
+      going ??= { way: wayTo(m, shown, feet, holds.place, companyParts(m, c), true), walked: 0 };
+      const step = stepGoing(going, holds.place, feet, dt);
+      going = step.next;
+      // She steps up on nothing on the way, so whatever is higher than the floor stops her, or she slides along it.
+      // Those who take hold with her go by at the same time, and don't count.
+      if (step.velocity) goes(step.velocity, 0.1, true, []);
+    }
+    const holding: (Standing & { short: Short }) | null = holds && hasHold(holds) ? comesTo(holds, { x: feet.x, z: feet.z, yaw: (yaw * 180) / Math.PI }, short) : null;
+    short = holding?.short;
+    if (holding) [feet, yaw] = [{ ...feet, ...holding.place }, (holding.yaw * Math.PI) / 180];
+    c = stepCompany(m, c, dt, { state: stagedState(m, s, st), elli: { feet, going: { x: 0, z: 0 }, held: null, ground: true }, others: [], seen: () => true }, true);
+    const next = play(m, s, c, st, dt, elliParts(feet), setting?.done === false);
     ({ staging: st, company: c } = next);
     said.push(...next.say);
     frames += 1;
-    each?.(c, st);
-    if (next.over || frames > 10_000) return { company: settle(m, s, c), seconds: frames * dt, said, frames };
+    each?.(c, st, feet, { sitting, setting, holds: holding !== null, carried: from !== null });
+    if (next.over || frames > 10_000) return { company: settle(m, s, c), seconds: frames * dt, said, frames, feet };
   }
 }

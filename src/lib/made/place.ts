@@ -6,7 +6,7 @@ import type { ActorDef, BookDef, Box, Id, ObjectBox, ObjectDef, ShapeDef, Downhi
 import type { BodyBox, Lying, MadeThing } from "./contract";
 import { findPerson, findThing, statesOf } from "./catalogue";
 
-export interface Placing extends Pick<ObjectDef, "prevents" | "keeps" | "hiddenIn" | "appears"> {
+export interface Placing extends Pick<ObjectDef, "prevents" | "keeps" | "hiddenIn" | "hiddenFrom" | "glowsWith" | "appears"> {
   id: Id;
   name: TextKey;
   location: Id;

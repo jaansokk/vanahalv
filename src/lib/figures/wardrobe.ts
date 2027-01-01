@@ -27,6 +27,17 @@ export const jacket = (of: SurfaceId): Worn[] => [
   { piece: "hanging", of, ...JACKET },
 ];
 
+/** A shirt worn loose outside the trousers without a belt, so that its front can be gathered up by the hem. */
+const LOOSE = { folds: 8, deep: 0.016, at: 0.01 };
+export const looseShirt = (of: SurfaceId, ease = 0.016): Worn[] => [
+  { piece: "bodice", of, ease, loose: 1, belted: false, collar: 0.02, into: LOOSE },
+  { piece: "sleeves", of, ease: 0.014, full: 0.024 },
+  { piece: "hanging", of, ...LOOSE },
+];
+
+/** A waistcoat worn open over a shirt, down to the belt. */
+export const waistcoat = (of: SurfaceId): Worn => ({ piece: "bodice", of, ease: 0.034, loose: 0.9, belted: false, open: 0.5, collar: 0 });
+
 /** A long coat that falls straight from the shoulders to the person's hem, closed in front. */
 export const coat = (of: SurfaceId, folds = 9, deep = 0.026): Worn[] => {
   const falls = { folds, deep, at: 0.024 };
@@ -89,7 +100,7 @@ export const WOMANLY: Manner = { ...PLAIN, step: 1.05, lift: 0.28, armOut: 11, s
 /** A person's movements as the gallery and a level know them: those everyone has, then their own. */
 export function movesOf(own: Readonly<Record<string, Move>>): Record<string, MadeMove> {
   const all: Record<string, MadeMove> = { stand: { label: "Stand", loops: true }, walk: { label: "Walk", loops: true }, run: { label: "Run", loops: true } };
-  for (const [id, { label, loops, lies, seat }] of Object.entries(own)) all[id] = { label, loops, ...(lies ? { lies } : {}), ...(seat ? { seat } : {}) };
+  for (const [id, { label, loops, lies, seat, arms, tool }] of Object.entries(own)) all[id] = { label, loops, ...(lies ? { lies } : {}), ...(seat ? { seat } : {}), ...(arms === true && !tool ? { arms } : {}), ...(arms && tool ? { onTheGo: true } : {}) };
   return all;
 }
 

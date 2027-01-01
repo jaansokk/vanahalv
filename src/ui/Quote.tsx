@@ -3,12 +3,13 @@ import type { ModeId } from "../lib/language/modes";
 import { uiPlain } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
 import { useOverlay } from "./overlay";
+import { screenNow, watchScreen } from "./screen";
 import { Ui, Words } from "./Words";
 
 // A passage of the tale the player has just acted out, at the foot of the screen, which play goes on
-// over: the original and its reading, over a dark that comes from nothing at half the screen's height.
-// It comes out of a blur and goes back into one by itself, and under reduced motion only fades
-// (../styles.css, .level-quote). What it is and who made its reading is with it in the menu
+// over: the original and its reading, or the one the player chose to see, over a dark that comes from nothing at half the screen's height.
+// It comes out of a blur and goes back into one by itself, and under reduced motion only fades. Where
+// another follows at once, the dark stays and only the words change (../styles.css, .level-quote). What it is and who made its reading is with it in the menu
 // (./Passage.tsx).
 
 /** How long one takes to leave, in ms, before the next comes in its place (../styles.css, `quote-out`). */
@@ -33,35 +34,39 @@ export function Quote({ view, mode, onClose }: QuoteProps) {
     return () => window.clearTimeout(timer);
   }, [leaving, view?.id]);
   const shown = leaving ? last : view;
-  return shown && <Shown key={shown.id} view={shown} mode={mode} leaving={leaving} onClose={onClose} />;
+  return shown && <Shown view={shown} mode={mode} leaving={leaving} followed={leaving && view !== null} onClose={onClose} />;
 }
 
-function Shown({ view, mode, leaving, onClose }: { view: PassageView; mode: ModeId; leaving: boolean; onClose: () => void }) {
+function Shown({ view, mode, leaving, followed, onClose }: { view: PassageView; mode: ModeId; leaving: boolean; followed: boolean; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // What else stands at the foot, as what Act does, stands clear above it until it has gone (../styles.css, --foot).
   useLayoutEffect(() => {
     const screen = box.current?.closest<HTMLElement>(".hud")?.parentElement;
     if (!screen) return;
-    const measure = () => screen.style.setProperty("--foot", `${Math.round(window.innerHeight - box.current!.getBoundingClientRect().top)}px`);
+    const measure = () => screen.style.setProperty("--foot", `${Math.round(screenNow().height - box.current!.getBoundingClientRect().top)}px`);
     measure();
-    window.addEventListener("resize", measure);
+    const unwatch = watchScreen(measure);
     return () => {
-      window.removeEventListener("resize", measure);
+      unwatch();
       screen.style.removeProperty("--foot");
     };
-  }, [view.id, view.reading?.lang]);
+  }, [view.id, view.original?.lang, view.reading?.lang]);
   return (
-    <aside className="level-quote" role="status" data-leaving={leaving} aria-label={uiPlain(mode, "reading.new")}>
+    <aside className="level-quote" role="status" data-leaving={leaving} data-followed={followed} aria-label={uiPlain(mode, "reading.new")}>
       {!leaving && <Escapes onClose={onClose} />}
-      <div ref={box} className="level-quote-words">
-        {view.original ? (
+      {/* New with each quote, so that its words come in afresh over a dark that is there already. */}
+      <div key={view.id} ref={box} className="level-quote-words">
+        {view.original || view.reading ? (
           <>
             {/* The original as written: shown whole, with its spaces and line breaks. */}
-            <p className="level-quote-original" lang={view.original.lang}>
-              {view.original.text}
-            </p>
+            {view.original && (
+              <p className="level-quote-original" lang={view.original.lang}>
+                {view.original.text}
+              </p>
+            )}
+            {/* A reading alone stands where the original would, and as large. */}
             {view.reading && (
-              <p className="level-quote-reading">
+              <p className={view.original ? "level-quote-reading" : "level-quote-original"}>
                 <Words words={[{ text: view.reading.text, lang: view.reading.lang, fallback: view.reading.fallback }]} mode={mode} />
               </p>
             )}

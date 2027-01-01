@@ -1,6 +1,6 @@
 # Measuring how fast a place runs
 
-`?bench` times play where Elli stands, then tries changes one at a time and shows what each saves. It works in any level and in the regular game. Use it on the device in question, before and after a change that should make the game faster.
+`?bench` times play where Elli stands, then tries changes one at a time and shows what each saves. It works in any level and in the regular game, but not at the camp. Use it on the device in question, before and after a change that should make the game faster.
 
 ## Running it
 
@@ -17,7 +17,7 @@
 | `?level=ID&bench` | Where the player's save opens, or wherever Elli has walked to since. |
 | `?level=ID&bench=CHECKPOINT` | At one of the level's checkpoints, with the rest of the level as it starts. The same each time, so it suits comparing two builds or two phones. |
 | `?level=ID&bench=ONE,TWO` | At several checkpoints, one after another, in one report. The page reloads between them. |
-| `?bench` | The regular game. Add `&fixtures&mode=scene` for an invented scene without the service. |
+| `?walk&bench` | The regular game, which is the search walk. Add `&fixtures&mode=scene` for an invented scene without the service. |
 
 A name the level doesn't have shows the ones it has. At a checkpoint opened this way, companions who would have joined by then are missing. To measure with them, play there and use `?bench` alone.
 

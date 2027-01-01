@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { KEY_WORDS, controlsGuide } from "../dev";
 import { INTERFACE, copyStatus, isDraft, type Copy } from "./catalogue";
 import { DEFAULT_MODE, MODES, OFFERED, SETO_TAG, isMode, type ModeId } from "./modes";
-import { LANGUAGE_KEY, keepLanguage, startLanguage, type PreferenceStore } from "./preference";
+import { LANGUAGE_KEY, QUOTES_KEY, keepLanguage, keepQuotes, startLanguage, startQuotes, type PreferenceStore } from "./preference";
+import { QUOTES, isQuotes } from "./quotes";
 import { fill, plain, uiText } from "./text";
 
 const placeholders = (s: string) => [...s.matchAll(/\{[a-z]+\}/g)].map((m) => m[0]).sort();
@@ -32,7 +33,9 @@ describe("the interface copy", () => {
 
   it("holds Estonian as a model's draft, every string unreviewed until a person lists it", () => {
     expect(INTERFACE.et.by).toBe("model");
-    expect(INTERFACE.et.reviewed).toEqual([]);
+    // So far only what a player is asked about their data, and the words for getting the app.
+    const asked = Object.keys(INTERFACE.et.strings).filter((k) => k.startsWith("ask.") || k.startsWith("app.") || ["menu.records", "menu.app"].includes(k));
+    expect([...INTERFACE.et.reviewed].sort()).toEqual(asked.sort());
     expect(isDraft("et")).toBe(true);
     expect(isDraft("en")).toBe(false);
     expect(copyStatus("en", "menu.resume")).toBe("source");
@@ -125,5 +128,32 @@ describe("the language preference", () => {
   it("goes on in English when the storage refuses", () => {
     expect(startLanguage(null, memory(true))).toBe("en");
     expect(keepLanguage(memory(true), "et")).toBe(false);
+  });
+});
+
+describe("how quotes appear", () => {
+  it("is the Seto with its translation until a player chooses, and each choice has a name in every language", () => {
+    expect(startQuotes(null, memory())).toBe("both");
+    expect(startQuotes(null, null)).toBe("both");
+    for (const q of QUOTES) for (const mode of OFFERED) expect(uiText(mode, `quotes.${q}`).every((w) => !w.fallback), `${mode} ${q}`).toBe(true);
+    expect(isQuotes("toString")).toBe(false);
+  });
+
+  it("takes ?quotes, then the kept choice, apart from the language", () => {
+    const store = memory();
+    expect(startQuotes("reading", store)).toBe("reading");
+    expect(keepQuotes(store, "seto")).toBe(true);
+    expect([...store.values]).toEqual([[QUOTES_KEY, "seto"]]);
+    expect(startQuotes(null, store)).toBe("seto");
+    expect(startQuotes("both", store)).toBe("both");
+    expect(startQuotes("nonsense", store)).toBe("seto");
+    expect(startLanguage(null, store)).toBe("en");
+    store.values.set(QUOTES_KEY, "nonsense");
+    expect(startQuotes(null, store)).toBe("both");
+  });
+
+  it("goes on as it was when the storage refuses", () => {
+    expect(startQuotes(null, memory(true))).toBe("both");
+    expect(keepQuotes(memory(true), "seto")).toBe(false);
   });
 });

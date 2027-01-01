@@ -64,6 +64,14 @@ describe("the ground companions walk", () => {
     expect(g.foot(0, 20, 0)).toBeNull();
   });
 
+  it("goes as deep into water as whoever walks there wades", () => {
+    const m = walkLevel({ shapes: [{ id: "pool", at: [-4, 0.1, 0], size: [2, 0.2, 2], water: true }] });
+    const s = started(m);
+    expect(groundOf(m, s, 1.2).foot(-4, 0, 0)).toBeCloseTo(0);
+    expect(groundOf(m, s, 1.2, 0.05).foot(-4, 0, 0)).toBeNull();
+    expect(groundOf(m, s, 1.2).foot(-4, 0, 0)).toBeCloseTo(0);
+  });
+
   it("finds a way round a wall, and none out of a closed ring", () => {
     const wall = over({ shapes: [block("wall", [1, 1.3], [-4, 2], 2)] });
     const way = wayRound(wall, { x: 0, y: 0, z: 0 }, { x: 3, z: 0 }, () => true)!;

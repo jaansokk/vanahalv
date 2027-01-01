@@ -69,3 +69,11 @@ Two plates that only levels use were generated on 27 December 2026, with the ima
 | `reed-shore` | [image](early-morning/reed-shore.jpg), [prompt](generation/prompts/times/early-morning/reed-shore.txt) | [image](sunrise/reed-shore.jpg), [prompt](generation/prompts/times/sunrise/reed-shore.txt) | [image](daytime/reed-shore.jpg), [prompt](generation/prompts/times/daytime/reed-shore.txt) | [image](sunset/reed-shore.jpg), [prompt](generation/prompts/times/sunset/reed-shore.txt) | [image](evening/reed-shore.jpg), [prompt](generation/prompts/times/evening/reed-shore.txt) | [image](night/reed-shore.jpg), [prompt](generation/prompts/times/night/reed-shore.txt) | 17,859 |
 
 `usage.json` now records all 82 calls.
+
+### Snowy fields
+
+`snowy-fields.jpg` and its six variants were painted on 31 December 2026 by [a script](generation/paint-snowy-fields.py) that Claude wrote, from shapes and noise. No image model was used, and no photo is in it. Jaan hasn't reviewed it.
+
+- **What it follows:** Claude looked at these photos from Wikimedia Commons and took the lie of the land from them, not their compositions. [Puu ja mets](https://commons.wikimedia.org/wiki/File:Puu_ja_mets.jpg), Boreaallane, 2021, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): an even field up to a dark edge of forest, with a frosted tree before it. [Haanja 2010 01 1](https://commons.wikimedia.org/wiki/File:Haanja_2010_01_1.jpg), Vaido Otsar, 2010, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/): fields between woods, one behind another. [Võõpsu alevik 1921](https://commons.wikimedia.org/wiki/File:V%C3%B5%C3%B5psu_alevik_1921.jpg), maker not stated, public domain: low white roofs over dark walls.
+- **Its colours:** each time of day's sky, mist and dark come from `river-valley`'s variant for that time.
+- **Guessed:** the farm, a house and an outbuilding with no light in them.

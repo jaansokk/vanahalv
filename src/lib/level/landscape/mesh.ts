@@ -4,7 +4,8 @@
 // it can be tested; the drawing is in ../../../world/landscape/.
 
 import type { Area } from "../contract";
-import { outside, type Break, type Land } from "./land";
+import { LAND_KINDS, type LandKind } from "./contract";
+import { outside, type Break, type Land, type Way } from "./land";
 import { ease } from "./lines";
 
 /** The mesh's trial values, in metres. */
@@ -23,13 +24,21 @@ export const MESH = Object.freeze({
 /** A road's side is this far where no road runs near. */
 const NO_ROAD = 60;
 
+/** How far out from a road's edge a place is, no further than its verge reaches. Two roads that meet have the same there, whichever is the nearer. */
+export const outOf = (road: Way | null): number => (road ? Math.min(VERGE, Math.abs(road.side) - road.half) : VERGE);
+const VERGE = 2.5;
+
 /** One piece of the surface. */
 export interface LandPiece {
   positions: Float32Array;
   normals: Float32Array;
-  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the last three with how wet it is. */
+  /** The share of each kind at each point, in the order of `LAND_KINDS`: the first four, and the next three with how wet it is. Moss is what they, the peat and the snow leave, since all add up to one. */
   kindsA: Uint8Array;
   kindsB: Uint8Array;
+  /** The share of peat at each point, and how low it lies by water with a shore of it, from 0 to 1. Null in a level that has none. */
+  peat: Float32Array | null;
+  /** The share of snow at each point, and how far it is out from the edge of the nearest road, below 0 on it, which is where the snow is trodden. Null in a level that has none. */
+  snow: Float32Array | null;
   /** The road at each point: how far from its middle, half its width, how deep its ruts are, and how much grows between them. */
   way: Float32Array;
   indices: Uint32Array;
@@ -65,9 +74,16 @@ function pointsAlong(from: number, to: number, breaks: readonly number[], step: 
 
 const within = (breaks: readonly Break[], lo: number, hi: number) => breaks.filter((b) => b.to >= lo && b.from <= hi).map((b) => b.at);
 
+/** Whether the land has peat and snow anywhere, which its material draws only where they are. */
+export function drawsIn({ def }: Pick<Land, "def">): { peaty: boolean; snowy: boolean } {
+  const has = (kind: LandKind) => def.around === kind || [...def.ground, ...(def.patches ?? []), ...(def.roads ?? [])].some((d) => d.of === kind) || (def.water ?? []).some((w) => w.shore === kind);
+  return { peaty: has("peat"), snowy: has("snow") };
+}
+
 /** The land's pieces. */
 export function landPieces(land: Land): LandPiece[] {
   const { extent } = land;
+  const { peaty, snowy } = drawsIn(land);
   const pieces: LandPiece[] = [];
   const spacing = (away: number) => Math.min(MESH.far, MESH.near + Math.max(0, away - 3) * MESH.grow);
   const toFirm = (at: number, axis: "x" | "z", among: readonly Area[]) => among.reduce((d, a) => Math.min(d, Math.max(0, a[axis][0] - at, at - a[axis][1])), 200);
@@ -78,12 +94,12 @@ export function landPieces(land: Land): LandPiece[] {
     const here = land.firm.filter((a) => a.x[1] > x0 - 6 && a.x[0] < x1 + 6);
     const xs = pointsAlong(x0, x1, within(land.breaks.x, -Infinity, Infinity), (x) => spacing(toFirm(x, "x", land.firm)));
     const zs = pointsAlong(extent.z[0], extent.z[1], within(land.breaks.z, x0, x1), (z) => spacing(here.length > 0 ? toFirm(z, "z", here) : 10 + toFirm(z, "z", land.firm)));
-    pieces.push(piece(land, xs, zs));
+    pieces.push(piece(land, xs, zs, peaty, snowy));
   }
   return pieces;
 }
 
-function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPiece {
+function piece(land: Land, xs: readonly number[], zs: readonly number[], peaty: boolean, snowy: boolean): LandPiece {
   const [w, h] = [xs.length, zs.length];
   // Each point once, and once more down the skirt along both ends.
   const total = w * h + 2 * h;
@@ -91,6 +107,8 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPi
   const normals = new Float32Array(total * 3);
   const kindsA = new Uint8Array(total * 4);
   const kindsB = new Uint8Array(total * 4);
+  const peat = peaty ? new Float32Array(total * 2) : null;
+  const snow = snowy ? new Float32Array(total * 2) : null;
   const way = new Float32Array(total * 4);
   const heights = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) heights[i + w * j] = land.height(xs[i]!, zs[j]!);
@@ -118,7 +136,9 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPi
       for (let n = 0; n < 4; n++) kindsA[at * 4 + n] = Math.round(k[n]! * 255);
       for (let n = 4; n < 7; n++) kindsB[at * 4 + n - 4] = Math.round(k[n]! * 255);
       kindsB[at * 4 + 3] = Math.round(damp(land, x, z, heights[at]!) * 255);
+      peat?.set([k[PEAT]!, low(land, x, z, heights[at]!)], at * 2);
       const road = land.way(x, z);
+      snow?.set([k[SNOW]!, outOf(road)], at * 2);
       way.set(road ? [road.side, road.half, road.ruts, road.grown] : [NO_ROAD, 1, 0, 0], at * 4);
     }
   }
@@ -142,23 +162,35 @@ function piece(land: Land, xs: readonly number[], zs: readonly number[]): LandPi
       put(at, from, i, j, MESH.skirt);
       kindsA.copyWithin(at * 4, from * 4, from * 4 + 4);
       kindsB.copyWithin(at * 4, from * 4, from * 4 + 4);
+      peat?.copyWithin(at * 2, from * 2, from * 2 + 2);
+      snow?.copyWithin(at * 2, from * 2, from * 2 + 2);
       way.copyWithin(at * 4, from * 4, from * 4 + 4);
       if (j + 1 === h || !open(Math.min(i, w - 2), j)) continue;
       if (end === 0) indices.push(from, at, at + 1, from, at + 1, from + w);
       else indices.push(from, at + 1, at, from, from + w, at + 1);
     }
   }
-  return { positions, normals, kindsA, kindsB, way, indices: new Uint32Array(indices) };
+  return { positions, normals, kindsA, kindsB, peat, snow, way, indices: new Uint32Array(indices) };
 }
 
-/** How wet the ground is there, from 0 to 1: under water and just above it. */
+const PEAT = LAND_KINDS.indexOf("peat");
+const SNOW = LAND_KINDS.indexOf("snow");
+
+/** How wet the ground is there, from 0 to 1: under water and just above it. By a shore of peat it is `low` instead, which darkens it and never makes it shine. */
 function damp(land: Land, x: number, z: number, y: number): number {
   let wet = 0;
   for (const v of land.waters) {
     const off = outside(v.area, x, z);
-    if (off < 2) wet = Math.max(wet, ease(0.3, 0.02, y - v.y) * ease(0.8, 0, off) * (v.ours ? ease(0, 0.6, land.loose(x, z)) : 1));
+    if (off < 2 && !v.peaty) wet = Math.max(wet, ease(0.3, 0.02, y - v.y) * ease(0.8, 0, off) * (v.ours ? ease(0, 0.6, land.loose(x, z)) : 1));
   }
   return wet;
+}
+
+/** How low the ground lies by water with a shore of peat, from 0 a hand above it to 1 at its edge and under it. */
+function low(land: Land, x: number, z: number, y: number): number {
+  let most = 0;
+  for (const v of land.waters) if (v.peaty) most = Math.max(most, ease(0.1, 0, y - v.y) * ease(1.2, 0, outside(v.area, x, z)));
+  return most;
 }
 
 /** A sheet of still water, with how much of it shows at each point: none at the shore's edge. */
@@ -167,11 +199,13 @@ export interface WaterSheet {
   /** How deep it is at each point, in metres, below 0 where the land rises out of it. */
   depths: Float32Array;
   indices: Uint32Array;
+  /** Whether it is a forest lake's dark water. */
+  dark: boolean;
 }
 
 /** The land's still water. Where two stretches overlap, only the first is drawn, so that neither shines through the other. */
 export function waterSheets(land: Land): WaterSheet[] {
-  return land.waters.map(({ y, area }, n) => {
+  return land.waters.map(({ y, area, dark }, n) => {
     const earlier = land.waters.slice(0, n).map((v) => v.area);
     const step = (v: number) => Math.max(0.5, v / 90);
     const along = (axis: "x" | "z") => {
@@ -199,6 +233,6 @@ export function waterSheets(land: Land): WaterSheet[] {
         indices.push(a, a + w, a + w + 1, a, a + w + 1, a + 1);
       }
     }
-    return { positions, depths, indices: new Uint32Array(indices) };
+    return { positions, depths, indices: new Uint32Array(indices), dark };
   });
 }

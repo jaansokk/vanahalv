@@ -13,7 +13,7 @@ import guidedWood from "./fixtures/guided-wood.level";
 import practiceYard from "./fixtures/practice-yard.level";
 import sluiceCrossing from "./fixtures/sluice-crossing.level";
 import traversalCourse from "./fixtures/traversal-course.level";
-import { APPROACH_S, CARRY, HESITATE_S, HOLD, MOVE, READING, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, gripsAt, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, holdOf, reachFor, readAt, readingWay, squatFor, stepApproach, stepGesture, toesFor, type Gesture } from "./gesture";
+import { APPROACH_S, CARRY, HESITATE_S, HOLD, MOVE, READING, REACH_S, STEP_SPEED, approach, busy, createPressGate, gesturePose, gripsAt, handedAt, handedWeight, handover, handsMeet, heldAt, hesitate, holdOf, reachFor, readAt, readingWay, squatFor, stepApproach, stepGesture, toesFor, walkUp, type Gesture } from "./gesture";
 import { THINGS } from "../made/catalogue";
 import type { Vec3 } from "../traversal/body";
 import { REACH_HIGH, TIPTOE, carriedOf, tiptoeGain } from "./reach";
@@ -52,6 +52,18 @@ describe("one action a press", () => {
 });
 
 describe("a reach and a hesitation", () => {
+  it("keeps her hand on what goes on turning under it, and arrives no later for it", () => {
+    const short = reachFor({ x: 0, y: 0.6, z: 0.4 });
+    const long = { ...short, stays: 0.6 } as Gesture;
+    const at = (g: Gesture | null, t: number) => gesturePose(g && { ...g, t }).reach;
+    expect(at(long, MOVE.reach.contact)).toBe(1);
+    expect(at(short, REACH_S)).toBe(0);
+    expect(at(long, REACH_S)).toBe(1);
+    expect(at(long, REACH_S + 0.6)).toBe(0);
+    expect(stepGesture({ ...long, t: REACH_S }, 0.1)).not.toBeNull();
+    expect(stepGesture({ ...long, t: REACH_S + 0.55 }, 0.1)).toBeNull();
+  });
+
   it("reaches for a moment, during which further presses wait", () => {
     let g: Gesture | null = reachFor({ x: 1, y: 1, z: 0 });
     expect(busy(g)).toBe(true);
@@ -233,6 +245,22 @@ describe("a short approach", () => {
       frames += 1;
     }
     expect(frames).toBeLessThanOrEqual(Math.ceil(APPROACH_S / DT) + 1);
+  });
+
+  it("walks her all the way up to a spot further off, and only then her hand goes out", () => {
+    const [target, to] = [{ x: 2.4, z: 0 }, { x: 1.9, z: 0 }];
+    const { approach: a, before } = walkUp({ x: 0, z: 0 }, target, to);
+    let on: ReturnType<typeof approach> | null = a;
+    let g: Gesture | null = { ...reachFor({ ...target, y: 0.1 }, { x: 0, y: 0, z: 0 }, { way: "put", thing: { ...target, y: 0.1 }, yaw: 0 }), t: -before } as Gesture;
+    let feet = { x: 0, z: 0 };
+    while (g && !handsMeet(g, DT)) {
+      if (feet.x < 1.8) expect([handedWeight(g), gesturePose(g).crouch]).toEqual([1, 0]);
+      const s: ReturnType<typeof stepApproach> | null = on && stepApproach(on, feet, DT);
+      if (s) feet = { x: feet.x + s.velocity.x * DT, z: feet.z + s.velocity.z * DT };
+      on = s?.next ?? null;
+      g = stepGesture(g, DT);
+    }
+    expect(feet.x).toBeCloseTo(1.9, 1);
   });
 });
 

@@ -6,13 +6,17 @@ import type { LevelSource } from "./registry";
 export interface LevelOptions {
   /** `?level=ID` plays a level, and `?level` alone lists them. Null without it: the regular game. */
   level: string | null;
+  /** `?dream` plays it as part of the dream the device keeps (../journey/dream.ts), whose end leads back to the camp. */
+  dream: boolean;
   /** `?lang=et` shows the level in a language its strings cover. */
   lang: string | null;
+  /** `?quotes=both`, `seto` or `reading` shows quotes and books so, over the player's own choice. */
+  quotes: string | null;
   /** `?vary=time:evening,wind:west` chooses variations for the playthrough. */
   vary: Record<string, string>;
   /** `?fog=off` starts a test level that has a fog switch with its fog cleared. */
   fog: boolean;
-  /** `?detail` shows a switch that draws the level's characters in their own colours and faces, on from the start unless it says `off`. Null without it. */
+  /** `?detail` draws the level's characters in their own colours and faces, and `?detail=off` in the cast's one dark tone, whatever the level says. Null without it. */
   detail: boolean | null;
 }
 
@@ -41,5 +45,5 @@ export function readLevelOptions(search: string): LevelOptions {
     const [id, option, ...rest] = pair.split(":");
     if (id && option && rest.length === 0) vary[id] = option;
   }
-  return { level: params.get("level"), lang: params.get("lang"), vary, fog: params.get("fog") !== "off", detail: params.has("detail") ? params.get("detail") !== "off" : null };
+  return { level: params.get("level"), dream: params.has("dream"), lang: params.get("lang"), quotes: params.get("quotes"), vary, fog: params.get("fog") !== "off", detail: params.has("detail") ? params.get("detail") !== "off" : null };
 }

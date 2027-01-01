@@ -7,10 +7,10 @@ import { describe, expect, it } from "vitest";
 import { BUILDINGS, solids, type Box as BuildingBox, type LogStyle, type Wall } from "../buildings";
 import { roomFor, terrainOf } from "../traversal/terrain";
 import { WALK_INS, partBoxes, ramp, type PartBox, type WalkIn } from "../walkIn";
-import { hidesFrom, openDoors, without, writeOut, type BuildingUse } from "./building";
+import { hidesFrom, openDoors, snowIn, without, writeOut, type BuildingUse } from "./building";
 import { wallHiddenFrom } from "./fading";
 import { inBuilding, placeBuilding } from "./placeBuilding";
-import type { BuildingDef, LevelContext, LevelModule, ShapeDef } from "./contract";
+import type { BuildingDef, LevelContext, LevelModule, ShapeDef, WorldState } from "./contract";
 import { ID_PATTERN, LIBRARY_CATALOG, validateLevel } from "./validate";
 import { walkLevel } from "./walkLevel";
 
@@ -352,6 +352,39 @@ describe("a roof's covering", () => {
     expect(said(level(placed), { catalog: catalogOf })).toEqual([]);
     const thatched = placed.buildings.map((b) => ({ ...b, covering: "thatch" as const }));
     expect(said(level({ ...placed, buildings: thatched }), { catalog: catalogOf })).toEqual([expect.stringMatching(/^bad-building .*thatch/)]);
+  });
+});
+
+describe("snow on a roof", () => {
+  const uses = use({ rooms: {} });
+  const snow = { lies: "thin", thawed: [{ x: 1, z: 0, radius: 1.2 }] } as const;
+
+  it("is written down when a level asks for it", () => {
+    expect(writeOut(twoRooms, uses).buildings[0]).not.toHaveProperty("snow");
+    expect(writeOut(twoRooms, { ...uses, snow }).buildings[0]!.snow).toEqual(snow);
+  });
+
+  it("is a problem where it lies in a way there isn't, or is thawed nowhere in particular", () => {
+    const { opened: _, leaves: __, ...placed } = writeOut(twoRooms, { ...uses, snow });
+    const lying = (s: unknown) => said(level({ ...placed, buildings: placed.buildings.map((b) => ({ ...b, snow: s }) as typeof b) }), { catalog: { ...LIBRARY_CATALOG, buildings: [twoRooms] } });
+    expect(lying(snow)).toEqual([]);
+    expect(lying({ lies: "deep" })).toEqual([expect.stringMatching(/^malformed .*thin or thick/)]);
+    expect(lying({ lies: "thin", thawed: [{ x: 1, z: 0 }] })).toEqual([expect.stringMatching(/^malformed .*radius/)]);
+  });
+
+  it("lies otherwise in a state of an object, if the level says so", () => {
+    const { opened: _, leaves: __, ...placed } = writeOut(twoRooms, use({ rooms: { kitchen: { id: "kitchen", name: "t", view: "iso" } }, doors: { front: { id: "door", name: "t" } }, snow }));
+    const lying = (s: unknown) => said(level({ ...placed, objects: placed.objects.map((o) => ({ ...o, states: ["shut", "open"] })), buildings: placed.buildings.map((b) => ({ ...b, snow: s }) as typeof b) }), { catalog: { ...LIBRARY_CATALOG, buildings: [twoRooms] } });
+    const whole = { lies: "thick" } as const;
+    const mended = { ...snow, object: "door", states: { open: whole } };
+    expect(lying(mended)).toEqual([]);
+    expect(lying({ ...mended, object: "window" })).toEqual([expect.stringMatching(/^unknown-reference .*window/)]);
+    expect(lying({ ...mended, states: { ajar: whole } })).toEqual([expect.stringMatching(/^unknown-reference .*ajar/)]);
+    expect(lying({ ...mended, states: { open: { lies: "deep" } } })).toEqual([expect.stringMatching(/^malformed .*thin or thick/)]);
+    expect(lying({ ...snow, states: { open: whole } })).toEqual([expect.stringMatching(/^malformed .*object/)]);
+
+    const world = (state: string) => ({ objects: { door: { state } } }) as unknown as WorldState;
+    expect([snowIn(mended, world("shut")), snowIn(mended, world("open")), snowIn(snow, world("open"))]).toEqual([mended, whole, snow]);
   });
 });
 

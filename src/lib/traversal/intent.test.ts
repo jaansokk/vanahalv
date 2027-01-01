@@ -203,6 +203,22 @@ describe("a held direction across a change of view", () => {
     expect(groundIntent(carryHeld(side.held, at(45), "iso").intent, "iso").dir.x).toBeGreaterThan(0);
   });
 
+  it("takes her off the lane with up where the camera turns, and on the same way once it has", () => {
+    // Nowhere else on a lane.
+    expect(groundIntent(keys("KeyW"), "side").push).toBe(0);
+    const up = carryHeld(null, keys("KeyW"), "side", true);
+    expect(groundIntent(up.intent, "side", true)).toEqual({ dir: { x: 0, z: -1 }, push: 1 });
+    const from = carryHeld(up.held, keys("KeyW"), "iso");
+    expect(groundIntent(from.intent, "iso").dir.x).toBeCloseTo(0, 9);
+    expect(groundIntent(from.intent, "iso").dir.z).toBeCloseTo(-1, 9);
+    // Pressed already as she came along the lane, it counts from where she may leave it.
+    const before = carryHeld(null, keys("KeyW", "KeyA"), "side");
+    const there = carryHeld(before.held, keys("KeyW", "KeyA"), "side", true);
+    expect(carryHeld(there.held, keys("KeyW", "KeyA"), "iso").intent.y).toBeGreaterThan(0.9);
+    // Carried onto a lane it still asks for neither up nor down.
+    expect(carryHeld(carryHeld(null, keys("KeyS"), "iso").held, keys("KeyS"), "side", true).intent.y).toBe(0);
+  });
+
   it("changes nothing while the view stays the same", () => {
     const first = carryHeld(null, keys("KeyD"), "iso");
     expect(carryHeld(first.held, keys("KeyD"), "iso").intent).toEqual(keys("KeyD"));

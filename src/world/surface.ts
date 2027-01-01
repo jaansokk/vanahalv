@@ -46,6 +46,8 @@ export interface SurfaceOptions {
   fades?: boolean;
   /** Old straw thatch, from a picture of its own that lies as the geometry's `lay` says. `colors[0]` is its colour and `colors[2]` its patches'. It takes the place of the grain, so `scale`, `stretch` and `detail` do nothing. */
   straw?: boolean;
+  /** Moss over it, thickest on top and coming down its sides in tongues. */
+  mossy?: boolean;
   /** A photo texture set, in world space. `colors[0]` tints it and `colors[2]` tints the accent patches. */
   photo?: PhotoTexture;
 }
@@ -93,6 +95,10 @@ const COMMON_VERTEX = /* glsl */ `
   #ifdef SURF_TEX
     varying vec3 vSurfNormal;
   #endif
+  #ifdef SURF_MOSSY
+    varying float vSurfUp;
+    varying vec3 vSurfWorld;
+  #endif
   #ifdef SURF_STRAW
     // Metres across the stalks and down them.
     attribute vec2 lay;
@@ -127,6 +133,16 @@ const SURF_VERTEX = /* glsl */ `
     #endif
     vSurfNormal = normalize(mat3(modelMatrix) * surfN);
   #endif
+  #ifdef SURF_MOSSY
+    vec3 surfUp = objectNormal;
+    vec4 surfAt = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+      surfUp = mat3(instanceMatrix) * surfUp;
+      surfAt = instanceMatrix * surfAt;
+    #endif
+    vSurfUp = normalize(mat3(modelMatrix) * surfUp).y;
+    vSurfWorld = (modelMatrix * surfAt).xyz;
+  #endif
 `;
 
 const COMMON_FRAGMENT = /* glsl */ `
@@ -145,6 +161,10 @@ const COMMON_FRAGMENT = /* glsl */ `
   uniform float uSurfAccentScale;
   uniform float uSurfDetail;
   uniform vec2 uSurfRough;
+  #ifdef SURF_MOSSY
+    varying float vSurfUp;
+    varying vec3 vSurfWorld;
+  #endif
   #ifdef SURF_TEX
     varying vec3 vSurfNormal;
     uniform sampler2D uSurfMap;
@@ -275,6 +295,11 @@ const SURF_COLOR = /* glsl */ `
     surfH += dark * 0.4;
   #endif
   surf *= mix(0.82, 1.12, fine);
+  #ifdef SURF_MOSSY
+    // The two greens of the land's moss (./landscape/groundMaterial.ts).
+    float mossy = smoothstep(0.12, 0.4, 0.8 * vSurfUp + 1.5 * (sFbm(vSurfWorld * 2.4 + 11.0) - 0.5));
+    surf = mix(surf, mix(vec3(0.04, 0.06, 0.013), vec3(0.105, 0.132, 0.026), sNoise(vSurfWorld * 5.3)) * mix(0.75, 1.2, sNoise(vSurfWorld * 23.0)), mossy);
+  #endif
   #endif
   #ifdef SURF_FADES
     diffuseColor.a *= smoothstep(0.2, 0.8, vSurfTone + (0.7 * (mid - 0.5) + 0.4 * (fine - 0.5)) * 4.0 * vSurfTone * (1.0 - vSurfTone));
@@ -330,6 +355,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   if (o.space === "piece") defines.SURF_PIECE = "";
   else if (o.space !== "world") defines.SURF_OBJECT = "";
   if (o.birch) defines.SURF_BIRCH = "";
+  if (o.mossy) defines.SURF_MOSSY = "";
   if (o.fades) defines.SURF_FADES = "";
   if (o.straw) Object.assign(defines, { SURF_STRAW: "", STRAW_TILE: `vec2(${STRAW_TILE.map((m) => (1 / m).toFixed(4)).join(", ")})` });
   if (o.photo) {
@@ -380,8 +406,9 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
 /** The project's surfaces, made once and shared. */
 export const surfaces = {
   // Pine bark, Dimitrios Savva, Poly Haven, CC0.
-  bark: () =>
+  bark: (more: Pick<SurfaceOptions, "mossy"> = {}) =>
     surfaceMaterial({
+      ...more,
       colors: ["#e6d8ca", "#ffffff", "#a9c08a"],
       scale: 1.5,
       space: "world",
@@ -439,8 +466,9 @@ export const surfaces = {
       photo: { id: "lichen_rock", tile: 1.6, normalScale: 1.3 },
     }),
   // The landscape's boulders, of the grey of the made things' fieldstone (../lib/made/surfaces.ts).
-  fieldstone: () =>
+  fieldstone: (more: Pick<SurfaceOptions, "mossy"> = {}) =>
     surfaceMaterial({
+      ...more,
       colors: ["#8d8a81", "#66645d", "#9da487"],
       scale: 4,
       space: "world",

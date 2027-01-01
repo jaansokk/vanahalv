@@ -1,4 +1,15 @@
+/* How far what stands at the left and right edges keeps further in on a phone whose camera or rounded
+   corners take some of the picture's sides (viewport-fit=cover in index.html). The same on both, so that
+   what is in the middle stays there. Registered, so that src/ui/screen.ts can read it in pixels. */
+@property --side {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 :root {
+  --side: max(0px, max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) - 14px);
+  --home: env(safe-area-inset-bottom, 0px);
   --ink: #f2ece2;
   --ink-dim: rgba(242, 236, 226, 0.62);
   --veil: rgba(12, 14, 20, 0.38);
@@ -23,6 +34,9 @@ body,
   background: #0b0d12;
   color: var(--ink);
   font-family: var(--sans);
+  /* On a phone held sideways an iPhone would make some of the letters larger by itself, and not others. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* A level's world, which is dark until all of it is in its place (./world/Opening.tsx). */
@@ -46,7 +60,7 @@ canvas {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 18px 22px;
+  padding: max(18px, env(safe-area-inset-top, 0px)) calc(22px + var(--side)) max(18px, var(--home));
 }
 
 .hud-top {
@@ -1392,7 +1406,8 @@ kbd {
 /* The menu, over the game, which stands still under it: the frozen scene dimmed and slightly
    blurred, and a short list in the game's own serif, like the dream's choices. Over the panels
    and the gallery's place, under the veil of a move. */
-.menu {
+.menu,
+.turn-phone {
   position: fixed;
   inset: 0;
   z-index: 46;
@@ -1409,6 +1424,36 @@ kbd {
   animation: menu-in 0.2s ease-out both;
 }
 
+/* What a phone held upright shows in its place: the phone and the arrow in the middle, and the words
+   under them. */
+.turn-phone {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.turn-phone svg {
+  width: 144px;
+  height: 144px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turn-phone p {
+  max-width: 300px;
+  margin: 22px auto 0;
+  font: 26px/1.25 var(--serif);
+}
+
+.turn-phone .turn-phone-locked {
+  max-width: 260px;
+  margin-top: 12px;
+  font: 14px/1.45 var(--sans);
+  color: var(--ink-dim);
+}
+
 .menu h2 {
   margin: 0 0 14px;
   text-align: center;
@@ -1416,6 +1461,31 @@ kbd {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-dim);
+}
+
+/* The level's title, over the list. */
+.menu h1 {
+  margin: 0 0 clamp(14px, 4vh, 34px);
+  text-align: center;
+  text-wrap: balance;
+  font: clamp(30px, 4.4vw, 46px) / 1.15 var(--serif);
+  letter-spacing: 0.02em;
+}
+
+/* On a phone held sideways, so that the whole list still fits under it. */
+@media (max-height: 480px) {
+  .menu:has(h1) {
+    padding-block: 10px;
+  }
+
+  .menu h1 {
+    margin-bottom: 8px;
+    font-size: 26px;
+  }
+
+  .menu h1 + h2 {
+    margin-bottom: 6px;
+  }
 }
 
 .menu-list ul {
@@ -1439,23 +1509,42 @@ kbd {
   transition: color 0.2s;
 }
 
-/* The ember dot of the dream's choices marks the item under the mouse or the keyboard. */
-.menu-list button::before {
-  content: "·";
-  margin-right: 10px;
-  color: var(--ember);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
 .menu-list button:hover,
 .menu-list button:focus-visible {
   color: var(--ink);
 }
 
-.menu-list button:hover::before,
-.menu-list button:focus-visible::before {
-  opacity: 1;
+/* An item or an option turns bold under the mouse or the keyboard. Its bold letters, out of sight,
+   already hold the room they need, so nothing moves. */
+.menu-name {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.menu-name > span {
+  position: relative;
+}
+
+.menu-name::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+
+.menu button:hover > .menu-name,
+.menu button:focus-visible > .menu-name {
+  font-weight: 700;
+}
+
+/* A bullet stands before the option that is chosen. */
+.menu button[aria-pressed="true"] > .menu-name > span::before {
+  content: "•";
+  position: absolute;
+  right: calc(100% + 10px);
+  font-weight: 400;
+  color: var(--ember);
 }
 
 .menu button:focus-visible {
@@ -1529,6 +1618,158 @@ kbd {
   border-color: var(--ember);
 }
 
+/* What a first-time player is asked (./ui/AskFirst.tsx), over the page as the menu is. */
+.ask {
+  align-items: safe center;
+  outline: none;
+}
+
+.ask-card {
+  width: min(560px, 100%);
+  font: 17px/1.45 var(--serif);
+}
+
+.ask .ask-card h2 {
+  margin: 0 0 10px;
+  font: clamp(26px, 3.4vw, 34px) / 1.2 var(--serif);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-align: left;
+  color: var(--ink);
+}
+
+.ask-card h2:focus {
+  outline: none;
+}
+
+.ask-card p {
+  margin: 0 0 12px;
+}
+
+.ask-card .ask-language {
+  margin-bottom: 18px;
+  font: 14px/1.5 var(--sans);
+  color: var(--ink-dim);
+}
+
+.ask-card ul {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 16px;
+  padding-left: 1.1em;
+}
+
+.ask-card strong {
+  font-weight: 600;
+}
+
+.ask-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.ask-link:hover {
+  color: var(--ember);
+}
+
+.ask-notice {
+  margin: 0 0 16px;
+}
+
+.ask-notice div {
+  margin-bottom: 12px;
+}
+
+.ask-notice dt {
+  font: 600 13px/1.5 var(--sans);
+}
+
+.ask-notice dd {
+  margin: 0;
+}
+
+.ask-notice .ask-id {
+  margin: 6px 0 0;
+}
+
+.ask-id code {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Two answers of one size. The no is quieter, but its words are as easy to read. */
+.ask-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.ask-answers button {
+  min-height: 48px;
+  padding: 10px 14px;
+  font: 500 15px/1.25 var(--sans);
+  color: var(--ink);
+  background: var(--veil);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ask-answers .ask-yes {
+  color: #14100a;
+  background: var(--ember);
+  border-color: var(--ember);
+  text-shadow: none;
+}
+
+.ask-answers button:hover {
+  border-color: var(--ink);
+}
+
+/* On a phone held sideways. */
+@media (max-height: 480px) {
+  .ask {
+    padding-block: 12px;
+  }
+
+  .ask-card {
+    width: min(680px, 100%);
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .ask .ask-card h2 {
+    margin-bottom: 4px;
+    font-size: 22px;
+  }
+
+  .ask-card p,
+  .ask-card .ask-language,
+  .ask-card ul {
+    margin-bottom: 8px;
+  }
+
+  .ask-card ul {
+    gap: 3px;
+  }
+
+  .ask-answers {
+    margin-top: 10px;
+  }
+
+  .ask-answers button {
+    min-height: 42px;
+  }
+}
+
 @keyframes menu-in {
   from {
     opacity: 0;
@@ -1537,18 +1778,16 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .menu,
+  .turn-phone,
   .hints {
     animation: none;
   }
 }
 
-/* The level runtime (?level=ID): the place under the title, the prompt and lines at the foot of the
+/* The level runtime (?level=ID): the menu alone in the corner, the prompt and lines at the foot of the
    screen, the ending, and the pages that list levels or say why one can't be played. */
-.level-place {
-  margin-top: 4px;
-  font: 13px/1.4 var(--sans);
-  color: var(--ink-dim);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+.hud-top > .toggles:only-child {
+  margin-left: auto;
 }
 
 /* A quote at the foot of the screen says how high it stands there (--foot, set by ./ui/Quote.tsx), and
@@ -1716,11 +1955,12 @@ kbd {
   }
 }
 
-/* The level runtime's touch controls: a stick wherever the thumb comes down on the left, and Jump
-   and Interact on the right, clear of the prompt and the line at the foot of the screen. */
+/* The level runtime's touch controls: a stick wherever the thumb comes down on the left, and on the
+   right Jump in the corner with Interact over it, clear of the prompt and the line at the foot of the
+   screen. */
 .touch {
   position: fixed;
-  inset: 0;
+  inset: 0 var(--side);
   /* Over a book's page, and under the veil. */
   z-index: 16;
   pointer-events: none;
@@ -1732,10 +1972,11 @@ kbd {
 .touch-stick-zone {
   pointer-events: auto;
   position: absolute;
-  left: 0;
+  /* From the very edge, wherever the thumb lies. */
+  left: calc(-1 * var(--side));
   top: 22%;
   bottom: 0;
-  width: 50%;
+  width: calc(50% + var(--side));
   touch-action: none;
 }
 
@@ -1750,7 +1991,7 @@ kbd {
   background: rgba(10, 12, 14, 0.25);
   opacity: 0.35;
   /* Its resting place, until a thumb comes down: low on the left. */
-  transform: translate(32px, calc(78vh - 112px - 36px));
+  transform: translate(calc(32px + var(--side)), calc(78vh - 112px - 36px));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1768,6 +2009,8 @@ kbd {
   pointer-events: auto;
   position: absolute;
   touch-action: none;
+  /* The browser's own is wide on an iPhone, and would break a long word in two. */
+  padding: 0;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--veil);
@@ -1783,15 +2026,15 @@ kbd {
 }
 
 .touch-jump {
-  right: 28px;
-  bottom: 96px;
+  right: 24px;
+  bottom: 24px;
   width: 84px;
   height: 84px;
 }
 
 .touch-interact {
-  right: 124px;
-  bottom: 150px;
+  right: 33px;
+  bottom: 122px;
   width: 66px;
   height: 66px;
   opacity: 0.45;
@@ -1831,7 +2074,7 @@ kbd {
 }
 
 @media (max-height: 480px) {
-  /* On a phone held sideways, along the top between the title and the menu: the foot is a quote's and
+  /* On a phone held sideways, along the top, clear of the menu: the foot is a quote's and
      what Act does, and Elli stands just above those. */
   .level-line {
     bottom: auto;
@@ -1850,13 +2093,13 @@ kbd {
 
   /* With the lines on the sky, under Elli's feet and not over her. */
   .hud[data-sky="true"] .level-prompt {
-    bottom: max(12px, var(--foot, 0px) + 12px);
+    bottom: max(12px, var(--home), var(--foot, 0px) + 12px);
   }
 
   /* At the foot, so that it leaves in sight what the level ends with. */
   .level-ending {
     top: auto;
-    bottom: 10px;
+    bottom: max(10px, var(--home));
     padding: 10px 20px 12px;
   }
 
@@ -1884,7 +2127,7 @@ kbd {
   }
 }
 
-/* A note about the game itself, as that progress isn't being kept on this device, under the title. */
+/* A note about the game itself, as that progress isn't being kept on this device, at the top. */
 .level-note {
   position: fixed;
   top: 76px;
@@ -1999,6 +2242,27 @@ kbd {
   overflow-wrap: break-word;
 }
 
+/* The language settings. The game's and the quotes' stand side by side, so that a phone held sideways
+   shows them all, and one under the other where the screen is too narrow for that. */
+.menu-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 44px;
+}
+
+.menu-card:has(.menu-choices) {
+  width: min(620px, 100%);
+}
+
+.menu-choice h3 {
+  margin: 0 0 8px;
+  text-align: center;
+  font: 500 13px/1.3 var(--sans);
+  letter-spacing: 0.03em;
+  color: var(--ink-dim);
+}
+
 .menu-languages {
   margin: 0 0 20px;
   padding: 0;
@@ -2018,7 +2282,7 @@ kbd {
   font: clamp(20px, 2.2vw, 24px) / 1.35 var(--serif);
   color: var(--ink-dim);
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 8px;
   padding: 6px 16px;
   cursor: pointer;
@@ -2029,10 +2293,6 @@ kbd {
 .menu-languages button:focus-visible,
 .menu-languages button[aria-pressed="true"] {
   color: var(--ink);
-}
-
-.menu-languages button[aria-pressed="true"] {
-  border-color: var(--ember);
 }
 
 .menu-language-note {
@@ -2126,11 +2386,19 @@ kbd {
   padding: 0 24px 34px;
   pointer-events: none;
   background: linear-gradient(to bottom, rgba(9, 10, 13, 0), rgba(9, 10, 13, 0.3) 35%, rgba(9, 10, 13, 0.68) 70%, rgba(9, 10, 13, 0.86));
-  animation: quote-dark 1.8s ease-out both;
+  transition: opacity 1.8s ease-out;
 }
 
-.level-quote[data-leaving="true"] {
-  animation: quote-gone 1.1s ease-in both;
+@starting-style {
+  .level-quote {
+    opacity: 0;
+  }
+}
+
+/* The dark goes with the last of them. With another to come in its place it stays, and only the words change. */
+.level-quote[data-leaving="true"]:not([data-followed="true"]) {
+  opacity: 0;
+  transition: opacity 1.1s ease-in;
 }
 
 .level-quote-words {
@@ -2170,13 +2438,14 @@ kbd {
   color: var(--ink-dim);
 }
 
-@keyframes quote-dark {
+/* Under reduced motion, without the blur. */
+@keyframes quote-fades-in {
   from {
     opacity: 0;
   }
 }
 
-@keyframes quote-gone {
+@keyframes quote-fades-out {
   to {
     opacity: 0;
   }
@@ -2206,11 +2475,11 @@ kbd {
 /* On a phone held sideways, between the stick and the buttons. */
 @media (max-height: 480px) {
   .level-quote {
-    padding-bottom: 12px;
+    padding-bottom: max(12px, var(--home));
   }
 
   .level-quote-words {
-    max-width: min(560px, calc(100% - 260px));
+    max-width: min(560px, calc(100% - 260px - var(--side)));
   }
 
   .level-quote-original {
@@ -2225,7 +2494,14 @@ kbd {
   }
 }
 
-/* On one held upright, over them, where the dark has to come sooner. */
+/* On a tablet, between them too. */
+@media (min-width: 641px) and (min-height: 481px) {
+  [data-touch="true"] .level-quote-words {
+    max-width: min(780px, calc(100% - 260px - var(--side)));
+  }
+}
+
+/* In a narrow window, as half a tablet's screen, over them, where the dark has to come sooner. */
 @media (max-width: 640px) and (min-height: 481px) {
   .level-quote {
     padding-bottom: 222px;
@@ -2251,11 +2527,11 @@ kbd {
   }
 
   .level-quote-words {
-    animation: none;
+    animation: quote-fades-in 1.8s ease-out both;
   }
 
   .level-quote[data-leaving="true"] .level-quote-words {
-    animation: none;
+    animation: quote-fades-out 1.1s ease-in both;
   }
 }
 
@@ -2337,7 +2613,7 @@ kbd {
 
 /* Over a book's page only how to turn a line is there, between its last line and Elli's head. */
 .first-controls[data-page="turns"]:not([data-input="touch"]) {
-  bottom: 25%;
+  bottom: 32%;
 }
 
 .first-controls[data-page="turns"] .first-control:not([data-part="translate"]) {
@@ -2395,7 +2671,7 @@ kbd {
 
 /* By touch, a few words by the stick and the buttons themselves (.touch). */
 .first-controls[data-input="touch"] {
-  inset: 0;
+  inset: 0 var(--side);
   transform: none;
   display: block;
   font-size: 15px;
@@ -2417,21 +2693,31 @@ kbd {
   bottom: 60px;
 }
 
+/* Each to the left of its button, level with its middle. */
+.first-controls[data-input="touch"] :is([data-part="jump"], [data-part="act"]) {
+  right: 120px;
+  max-width: 170px;
+  transform: translateY(50%);
+  text-align: right;
+  text-wrap: balance;
+}
+
 .first-controls[data-input="touch"] [data-part="jump"] {
-  right: 15px;
-  top: calc(100% - 88px);
-  width: 110px;
-  text-align: center;
+  bottom: 66px;
+}
+
+.first-controls[data-input="touch"] [data-part="act"] {
+  bottom: 155px;
 }
 
 /* A quote, or what Act would do, has the foot of the screen between the stick and the buttons. */
-.hud:has(.level-quote, .level-prompt) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"]) {
+.hud:has(.level-quote, .level-prompt) ~ .first-controls[data-input="touch"] :is([data-part="move"], [data-part="run"], [data-part="jump"]) {
   opacity: 0;
 }
 
 .first-controls[data-input="touch"] [data-part="translate"] {
   left: 50%;
-  bottom: 25%;
+  bottom: 32%;
   width: max-content;
   transform: translateX(-50%);
 }
@@ -2440,14 +2726,6 @@ kbd {
   opacity: 1;
   border-color: var(--ember);
   animation: act-glows 1.8s ease-in-out infinite;
-}
-
-.first-controls[data-input="touch"] [data-part="act"] {
-  right: 104px;
-  bottom: 224px;
-  width: 150px;
-  text-align: center;
-  text-wrap: balance;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2604,7 +2882,8 @@ kbd {
 
 /* The menu stops the words where they are, whichever rule set them going. */
 .book-page[data-paused="true"],
-.book-page[data-paused="true"] * {
+.book-page[data-paused="true"] *,
+.camp-page[data-paused="true"] * {
   animation-play-state: paused !important;
 }
 
@@ -2652,8 +2931,7 @@ kbd {
   }
 }
 
-/* While she reads, the corner's title makes room for the page, and Jump, which does nothing, goes. */
-.hud[data-reading="true"] .hud-corner,
+/* While she reads, the corner makes room for the page, and Jump, which does nothing, goes. */
 .hud[data-reading="true"] .fog-switch {
   visibility: hidden;
 }
@@ -2663,13 +2941,11 @@ kbd {
   pointer-events: none;
 }
 
-/* Act goes into the corner meanwhile, clear of the words and of her below them. */
-.touch-interact {
-  transition: transform 0.4s ease-out;
-}
-
+/* Act goes down into Jump's place meanwhile, clear of the words and of her below them. It is back at
+   once when she has read, as Jump is, or a tap meant for Jump would open the book again. */
 .touch[data-reading="true"] .touch-interact {
-  transform: translate(96px, 126px);
+  transition: transform 0.4s ease-out;
+  transform: translateY(89px);
 }
 
 /* The key that turns the page, by itself and quiet, once there is nothing more to wait for. */
@@ -2778,4 +3054,343 @@ kbd {
   left: 6px;
   bottom: 6px;
   z-index: 1;
+}
+
+/* The camp (./CampApp.tsx): the dream's place on the sky, with what a path promises, the dream's stars
+   and the way into its next level. It scrolls if it must, as on a phone held sideways. */
+.camp {
+  top: 40%;
+  max-height: 60%;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.camp:focus {
+  outline: none;
+}
+
+.camp[data-show="over"] {
+  top: 26%;
+  max-height: 74%;
+}
+
+/* Down to the credit at the foot. */
+.camp[data-show="promise"] {
+  top: 20%;
+  width: calc(100% - 44px - 2 * var(--side));
+  max-height: calc(80% - 42px - max(10px, var(--home)));
+  overflow: hidden auto;
+}
+
+.camp .dream-line {
+  margin-bottom: 14px;
+}
+
+/* The promised passage, in a book's lines (./ui/CampPage.tsx). The room they are set in is worked out in
+   ./lib/journey/page.ts from what stands here over and under them. */
+.camp-page {
+  margin-bottom: 14px;
+}
+
+/* Who told it and who wrote it down, at the foot of the screen. */
+.camp-credit {
+  position: absolute;
+  left: calc(22px + var(--side));
+  right: calc(22px + var(--side));
+  bottom: max(10px, var(--home));
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font: 12px/1.4 var(--sans);
+  color: var(--ink-dim);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  animation: book-in 1.8s ease-out both;
+}
+
+.dream-stars {
+  width: min(420px, 100%);
+  margin: 0 auto 8px;
+}
+
+.dream-stars text {
+  font-size: 13px;
+}
+
+.dream-choices .camp-sleep {
+  font-size: 19px;
+  color: var(--ink);
+}
+
+/* The finished dream's tales, each under its star. */
+.camp-again {
+  display: grid;
+  align-items: start;
+  gap: 0;
+  width: min(420px, 100%);
+  margin: 0 auto 12px;
+}
+
+.camp-again button {
+  padding: 6px 2px;
+}
+
+.camp-again button::before {
+  content: none;
+}
+
+/* The name of the tale she falls asleep into, on the dark until its level has opened. */
+.dream-title {
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  font: clamp(24px, 3vw, 34px) / 1.3 var(--serif);
+  color: var(--ink-dim);
+  pointer-events: none;
+  transition: opacity 0.8s ease-out;
+}
+
+.level-world[data-open="true"] ~ .dream-title {
+  opacity: 0;
+}
+
+/* Nor through the menu, which opens over a level still loading when the player looks away from the page, nor
+   where a phone held upright is asked to be turned. */
+.menu ~ .dream-title,
+.turn-phone ~ .dream-title {
+  display: none;
+}
+
+/* Where a level can't be played, its page says why. */
+.level-page ~ .dream-title {
+  display: none;
+}
+
+@media (max-height: 480px) {
+  .camp,
+  .camp[data-show="over"] {
+    top: 44px;
+    max-height: calc(100% - 44px);
+  }
+
+  /* Between the title and the menu's button, with the stars beside the way to sleep. */
+  .camp[data-show="promise"] {
+    top: 10px;
+    width: calc(100% - 140px - 2 * var(--side));
+    max-height: calc(100% - 46px - max(6px, var(--home)));
+    padding-bottom: 0;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 24px;
+  }
+
+  .camp[data-show="promise"] > .dream-line,
+  .camp[data-show="promise"] > .camp-page {
+    grid-column: 1 / -1;
+  }
+
+  .camp[data-show="promise"] > .dream-stars {
+    width: 340px;
+    margin: -8px 0 0;
+  }
+
+  .camp-page {
+    margin-bottom: 6px;
+  }
+
+  .camp .dream-line {
+    margin-bottom: 8px;
+    font-size: 18px;
+  }
+
+  .camp-credit {
+    bottom: max(6px, var(--home));
+    font-size: 11px;
+  }
+}
+
+/* What a phone's browser shows before the camp: how to install the game (./ui/GetApp.tsx). One column on
+   a phone held upright, and two on one held sideways. */
+.get-app {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  padding: max(20px, env(safe-area-inset-top, 0px)) calc(24px + var(--side)) max(20px, var(--home));
+  background: radial-gradient(120% 80% at 50% 0%, #131b2e, #050912 70%);
+  font: 16px/1.45 var(--sans);
+}
+
+.get-app p {
+  margin: 0;
+}
+
+.get-app-body {
+  display: grid;
+  justify-items: center;
+  gap: 30px;
+  width: min(340px, 100%);
+  margin: auto;
+  padding-block: 44px 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.get-app-head {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.get-app-head img {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.get-app-head h1 {
+  margin: 0;
+  font: 32px/1.2 var(--serif);
+}
+
+.get-app-way {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+
+.get-app-way ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.get-app-way li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.get-app-way li svg {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.get-app-way small {
+  display: block;
+  font-size: 14px;
+  color: var(--ink-dim);
+}
+
+.get-app-button {
+  min-height: 52px;
+  padding: 10px 34px;
+  font: 20px/1.3 var(--serif);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.get-app-address {
+  overflow-wrap: anywhere;
+  color: var(--ink-dim);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.get-app-notes {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink-dim);
+}
+
+/* Each of the two sentences stays whole where the line has room for it. */
+.get-app-why {
+  display: inline-block;
+}
+
+/* The way on in the browser: a link among the small print, with room for a thumb round it. */
+.get-app-notes button {
+  margin: -12px -6px;
+  padding: 12px 6px;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.get-app-language {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: calc(14px + var(--side));
+  padding: 12px;
+  font: 15px/1.3 var(--sans);
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.get-app button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+@media (max-height: 480px) {
+  .get-app-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 18px 44px;
+    width: min(680px, 100%);
+    padding-block: 0;
+  }
+
+  .get-app-head {
+    align-self: end;
+    gap: 12px;
+  }
+
+  .get-app-head img {
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+  }
+
+  .get-app-head h1 {
+    font-size: 27px;
+  }
+
+  .get-app-way {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .get-app-notes {
+    align-self: start;
+  }
 }

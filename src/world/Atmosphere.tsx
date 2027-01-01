@@ -164,12 +164,12 @@ export function Lights({ follow }: { follow?: () => { x: number; y: number; z: n
     if (key.current) {
       key.current.color.copy(live.keyColor);
       key.current.intensity = live.keyIntensity;
-      key.current.position.copy(live.keyPosition);
+      key.current.position.copy(live.shadesFrom);
       if (follow) {
         // By whole points of the shadows' map across the light, so that no shadow's edge crawls as she walks.
         const at = follow();
-        across.crossVectors(UP, live.keyPosition).normalize();
-        along.crossVectors(live.keyPosition, across).normalize();
+        across.crossVectors(UP, live.shadesFrom).normalize();
+        along.crossVectors(live.shadesFrom, across).normalize();
         middle.set(at.x, at.y, at.z);
         const [u, v] = [middle.dot(across), middle.dot(along)];
         middle.addScaledVector(across, Math.round(u / SHADE_STEP) * SHADE_STEP - u).addScaledVector(along, Math.round(v / SHADE_STEP) * SHADE_STEP - v);

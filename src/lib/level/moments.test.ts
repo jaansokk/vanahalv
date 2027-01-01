@@ -11,8 +11,8 @@ import { actOut, FIVE, started, walkLevel } from "./companionsTesting";
 import { elliParts, nearest } from "./bodies";
 import type { ArrivalDef, Id, LevelModule, MomentDef, Outcome, Place, ShapeDef, WorldState } from "./contract";
 import { createLifecycle, running, staging } from "./lifecycle";
-import { asideFor, countedOf, lengthOf, MOMENTS, play, heldIn, shakeIn, shownIn, stage, watched, type Staging } from "./moments";
-import { applyOutcome, arrivalAt, arrive, commitStaged, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
+import { asideFor, countedOf, glidingIn, lengthOf, MOMENTS, play, heldIn, shakeIn, shownIn, stage, watched, type Staging } from "./moments";
+import { applyOutcome, arrivalAt, arrive, commitStaged, dueFor, failAttempt, HANGS_S, interact, reach, restoreSave, returnToCheckpoint, snapshot, startLevel } from "./state";
 
 const ALL = FIVE.map((c) => c.id);
 const everyone = (doing: "away" | "following") => Object.fromEntries(ALL.map((id) => [id, { doing }]));
@@ -99,6 +99,35 @@ describe("an arrival", () => {
     const step = arrive(broken, started(broken), "gate", on(9));
     expect(step.events).toEqual([expect.objectContaining({ kind: "error" })]);
     expect(arrivalAt(broken, step.state, on(9), true)).toBeNull();
+  });
+
+  it("that waits a while happens once she has been there for so long at a stretch, and it could have all along", () => {
+    const m = level({ arrivals: [{ id: "slow", area: { x: [8, 10], z: [-2, 2] }, after: 2, active: (ctx) => ctx.world.facts.alone !== true, act: () => ({ solve: "too-late" }) }] });
+    const s = started(m);
+    const away = { ...s, world: { ...s.world, facts: { ...s.world.facts, alone: true } } };
+    const wait = (due: ReturnType<typeof dueFor>, seconds: number, now = s, x = 9) => dueFor(m, now, on(x), true, due, seconds);
+    const happens = (due: ReturnType<typeof dueFor>, x = 9) => arrivalAt(m, s, on(x), true, null, undefined, due)?.id ?? null;
+    expect([happens({}), happens(wait({}, 1.9)), happens(wait(wait({}, 1.9), 0.1))]).toEqual([null, null, "slow"]);
+    // It starts over once she has been elsewhere, or it couldn't have happened.
+    expect([wait(wait({}, 1.9), 0.1, s, 12), wait(wait({}, 1.9), 0.1, away)]).toEqual([{}, {}]);
+    expect(happens(wait({}, 5), 12)).toBeNull();
+  });
+
+  it("that happens every time happens as often as it can, and once each time", () => {
+    const [ahead, home] = [{ x: [10, 12], z: [-2, 2] }, { x: [-2, 2], z: [-2, 2] }] as const;
+    const m = level({
+      arrivals: [
+        { id: "comes-along", again: true, area: ahead, active: (ctx) => ctx.world.facts.alone !== true, act: () => ({ facts: { alone: true } }) },
+        { id: "goes-back", again: true, area: home, active: (ctx) => ctx.world.facts.alone === true, act: () => ({ facts: { alone: false } }) },
+      ],
+    });
+    let s = started(m);
+    for (let i = 0; i < 3; i++) for (const [x, id] of [[11, "comes-along"], [0, "goes-back"]] as const) {
+      expect(arrivalAt(m, s, on(x), true)?.id).toBe(id);
+      s = arrive(m, s, id, on(x)).state;
+      expect(arrivalAt(m, s, on(x), true)).toBeNull();
+    }
+    expect(s.world.arrived).toBeUndefined();
   });
 
   it("leaves a level without any with the world it had, and an older save still loads", () => {
@@ -270,6 +299,24 @@ describe("a staged moment", () => {
     expect(waited.seconds).toBeLessThan(4.5);
     expect(lasts(41, 1).seconds).toBeCloseTo(2, 1);
     expect(lasts(45, 5).seconds).toBeCloseTo(1, 1);
+  });
+
+  it("waits in a beat for Elli to step off the ground she leaves, and not where she stands clear of it", () => {
+    const leaves = { x: [47, 49], z: [-1, 1] } as const;
+    const lasts = (x: number, waits?: number) => {
+      const beats = [{ seconds: 0.5, elli: { face: { x: 47, z: 0 }, leaves }, waits }, { seconds: 0.5 }];
+      const m = walkLevel({ moments: [{ id: "back", beats }] });
+      const s = applyOutcome(m, started(m), { companions: everyone("away") }, null, "word").state;
+      const here: Place = { location: "green", x, z: 0 };
+      return actOut(m, s, gather(m, s, here, "on-green"), "back", here);
+    };
+    expect(lasts(48).seconds).toBeCloseTo(1, 1);
+    const waited = lasts(48, 5);
+    expect(waited.feet.x).toBeGreaterThan(49);
+    expect(waited.seconds).toBeGreaterThan(1.5);
+    expect(waited.seconds).toBeLessThan(4);
+    expect(lasts(48, 0.4).seconds).toBeCloseTo(1.4, 1);
+    expect(lasts(50, 5)).toMatchObject({ seconds: expect.closeTo(1, 1), feet: { x: 50, z: 0 } });
   });
 
   it("has one that only walks walk in a beat that runs, and keep walking into the next until it is there", () => {
@@ -464,6 +511,19 @@ describe("what things and Elli do in a moment", () => {
     const plain = stage(m, s, gather(m, s, here, "on-green"), "nobody-moves")!.staging;
     expect(shownIn(m, s.world, plain)).toBe(s.world);
     expect(watched(m, plain)).toBeNull();
+  });
+
+  it("shows an object where a beat puts it, at once, and has it glide on from there", () => {
+    const m = walkLevel({
+      objects: [{ id: "flock", name: "t", location: "green", at: { x: 49, z: 0 }, state: "about" }],
+      moments: [{ id: "called", beats: [{ seconds: 1 }, { seconds: 1, objects: { flock: { state: "closed", at: { x: 45, z: 1 } } } }, { seconds: 1, glides: { flock: { to: { x: 41, z: 1 } } } }] }],
+    });
+    const { world } = started(m);
+    const place = (beat: number) => shownIn(m, world, { moment: "called", beat, at: 0, ran: 0 }).objects.flock!.place;
+    expect(place(0)).toEqual(world.objects.flock!.place);
+    expect(place(1)).toMatchObject({ location: "green", x: 45, z: 1 });
+    expect(glidingIn(m, world, { moment: "called", beat: 2, at: 0, ran: 2 }).flock).toMatchObject({ x: 45, z: 1 });
+    expect(glidingIn(m, world, { moment: "called", beat: 2, at: 1, ran: 3 }).flock).toMatchObject({ x: 41, z: 1 });
   });
 
   it("shakes the place in the beats that say so, and only in those", () => {

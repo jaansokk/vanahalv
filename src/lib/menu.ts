@@ -94,20 +94,26 @@ export function leaveFor(mode: Mode, phase: "dream" | "scene" | "over" | null): 
 }
 
 /** The items of the menu's list. */
-export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "fullscreen" | "leave";
+export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "records" | "app" | "fullscreen" | "leave" | "camp";
 
-/** What else a menu has: the walk's card of controls, a level's passages, and a level's way back to its last checkpoint. */
+/** What else a menu has: the walk's card of controls, a level's passages, a level's way back to its last checkpoint, and from a level played in a dream the way back to the camp. */
 export interface MenuParts {
   controls: boolean;
   readings: boolean;
   checkpoint?: boolean;
+  camp?: boolean;
+  /** Whether what happens in play is recorded for those who agree, so that the answer can be changed. */
+  records?: boolean;
+  /** Whether it leads to how the game is installed, as at the camp in a phone's browser. */
+  app?: boolean;
 }
 
 /**
  * The menu's list, in order. A level's passages when it has any, and its way back to the last
- * checkpoint while it is under way, the card of controls in the walk, the language always,
+ * checkpoint while it is under way, the card of controls in the walk, the language always, what is
+ * recorded where anything is, the way to install the game,
  * fullscreen only where the browser offers it, and the way out: back to the dream from a scene, or
- * a level started again.
+ * a level started again, and last the camp for a level played in a dream.
  */
 export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: MenuParts = { controls: true, readings: false }): MenuItem[] {
   const items: MenuItem[] = ["resume"];
@@ -115,8 +121,11 @@ export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: Me
   if (parts.checkpoint) items.push("checkpoint");
   if (parts.controls) items.push("controls");
   items.push("language");
+  if (parts.records) items.push("records");
+  if (parts.app) items.push("app");
   if (canFullscreen) items.push("fullscreen");
   if (leave) items.push("leave");
+  if (parts.camp) items.push("camp");
   return items;
 }
 

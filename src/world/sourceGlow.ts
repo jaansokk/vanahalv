@@ -6,6 +6,8 @@ import type { Box } from "../lib/level/contract";
 
 /** Each source's share of its strength now, by id. */
 export const sourceShares = new Map<string, number>();
+/** Where each source is, or was as it last shone, by id. */
+export const sourceSpots = new Map<string, readonly [number, number, number]>();
 
 /** How brightly a box's `glow` shows, `full` being a fixed glow's: as its source shines now, or full for one without a source. */
 export function glowFor(box: Box, full: number, shares: ReadonlyMap<string, number> = sourceShares): number {

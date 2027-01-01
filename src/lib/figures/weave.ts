@@ -107,14 +107,15 @@ export class Weave {
     if (closed === "last" || closed === "both") close(rows[rows.length - 1]!, first[rows.length - 1]!, true);
   }
 
-  /** Adds a stiff piece built elsewhere, such as with ../made/kit.ts, that follows one bone. `place` puts each of its points where it goes. */
-  stiff(surface: SurfaceId, piece: BufferGeometry, bone: number, place: (at: Vector3) => Vector3): void {
+  /** Adds a stiff piece built elsewhere, such as with ../made/kit.ts, that follows one bone. `place` puts each of its points where it goes. With `toned` each keeps how light it was made. */
+  stiff(surface: SurfaceId, piece: BufferGeometry, bone: number, place: (at: Vector3) => Vector3, toned = false): void {
     const position = piece.getAttribute("position");
+    const tones = toned ? piece.getAttribute("grain") : null;
     const faces = this.faces.get(surface) ?? [];
     this.faces.set(surface, faces);
     const start = this.at.length / 3;
     const shift = hash3(++this.sheets, 2, 9) * 30;
-    for (let i = 0; i < position.count; i++) this.knot({ at: place(new Vector3().fromBufferAttribute(position, i)), follows: [[bone, 1]] }, 1, shift);
+    for (let i = 0; i < position.count; i++) this.knot({ at: place(new Vector3().fromBufferAttribute(position, i)), follows: [[bone, 1]] }, tones?.getW(i) ?? 1, shift);
     const index = piece.getIndex();
     for (let i = 0; i < (index?.count ?? position.count); i++) faces.push(start + (index ? index.getX(i) : i));
   }

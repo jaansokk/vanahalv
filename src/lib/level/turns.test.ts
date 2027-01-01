@@ -111,16 +111,18 @@ describe("a turn", () => {
 
 describe("the band across a lane", () => {
   it("narrows onto the lane through a turn, holds her on it, and widens as she leaves it", () => {
-    const widths = [-1, 0, 1, 2, 3, 4, 5, 6].map((x) => bandOf(shotAt(crossing, "yard", { x, z: 0 }))!.half);
+    const widths = [-1, 0, 1, 2, 3, 4, 5, 6].map((x) => bandOf(shotAt(crossing, "yard", { x, z: 0 }))?.half ?? Infinity);
     for (let i = 1; i < widths.length; i++) expect(widths[i]!).toBeLessThanOrEqual(widths[i - 1]!);
-    expect(widths[0]).toBe(3);
+    // All turned, at the wide end, she is free: held just to the edge, she could never step over it.
+    expect(widths[0]).toBe(Infinity);
+    expect(widths[2]).toBeLessThan(3);
     expect(widths.at(-1)).toBe(0);
     expect(bandOf(shotAt(crossing, "lane", { x: 12, z: 0 }))).toEqual({ center: 0, half: 0 });
     expect(bandOf(shotAt(crossing, "yard", { x: -6, z: 0 }))).toBeNull();
-    const out = [28, 30, 32.5].map((x) => bandOf(shotAt(crossing, "lane", { x, z: 0 }))!.half);
+    const out = [28, 30, 32.5].map((x) => bandOf(shotAt(crossing, "lane", { x, z: 0 }))?.half ?? Infinity);
     expect(out[0]).toBe(0);
     expect(out[1]).toBeGreaterThan(0);
-    expect(out[2]).toBe(2);
+    expect(out[2]).toBe(Infinity);
     // Between two locations of one view there is no band.
     expect(bandOf(shotAt(crossing, "meadow", { x: 39.5, z: -3 }))).toBeNull();
   });

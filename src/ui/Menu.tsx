@@ -1,11 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { isDraft } from "../lib/language/catalogue";
 import { MODES, OFFERED, type ModeId } from "../lib/language/modes";
+import { QUOTES, type QuotesId } from "../lib/language/quotes";
 import { KEY_WORDS, controlsGuide, type GuideLine } from "../lib/dev";
+import { uiPlain, type Words as WordRuns } from "../lib/language/text";
 import { menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
-import { Ui } from "./Words";
+import { Ui, Words } from "./Words";
 
 interface MenuProps {
+  /** The level's title, which stands over the list, or undefined in the walk, which shows its own. */
+  title?: WordRuns;
   view: MenuView;
   /** Developer mode, from ?dev, whose keys the card of controls lists too. */
   dev: boolean;
@@ -16,12 +20,21 @@ interface MenuProps {
   /** The language the interface speaks, which the menu lets the player change. */
   language: ModeId;
   onLanguage: (mode: ModeId) => void;
+  /** How a level shows the telling's words, for the player to change, or undefined in the walk, which has no quotes. */
+  quotes?: QuotesId;
+  onQuotes?: (quotes: QuotesId) => void;
   /** A level's own controls, for the card of controls in place of the walk's. */
   controls?: ReactNode;
   /** A level's passages so far, for the menu's view of them, or undefined where there are none to have. */
   readings?: ReactNode;
   /** Takes a level back to its last checkpoint, or undefined where there is none to go back to. */
   onCheckpoint?: () => void;
+  /** Goes back to the camp from a level played in a dream, which keeps its place, or undefined anywhere else. */
+  onCamp?: () => void;
+  /** Opens what is recorded of play, to change the answer, or undefined where nothing ever is. */
+  onRecords?: () => void;
+  /** Opens how the game is installed, or undefined anywhere but in a phone's browser. */
+  onApp?: () => void;
   onView: (view: MenuView) => void;
   onResume: () => void;
   onFullscreen: () => void;
@@ -64,13 +77,58 @@ function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null):
   return `menu.${item}`;
 }
 
+/** What an item or an option is called. It turns bold under the mouse or the keyboard, and `text` holds the room for that, so that nothing moves. */
+function Name({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <span className="menu-name" data-text={text}>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+interface ChoiceProps<T extends string> {
+  /** The setting's name, or null where it is the card's only one and goes by the card's title. */
+  title: string | null;
+  mode: ModeId;
+  options: readonly T[];
+  chosen: T;
+  /** Whether the card opens on this setting. */
+  first?: boolean;
+  onChoose: (option: T) => void;
+  /** An option's name, with any note under it. */
+  children: (option: T) => ReactNode;
+}
+
+/** A setting of the card of languages: its options under its name, with a bullet before the one chosen. */
+function Choice<T extends string>({ title, mode, options, chosen, first = false, onChoose, children }: ChoiceProps<T>) {
+  const id = useId();
+  return (
+    <div className="menu-choice" role="group" aria-labelledby={title === null ? "menu-title" : id}>
+      {title !== null && (
+        <h3 id={id}>
+          <Ui k={title} mode={mode} />
+        </h3>
+      )}
+      <ul className="menu-languages">
+        {options.map((option) => (
+          <li key={option}>
+            <button type="button" aria-pressed={option === chosen} data-first={(first && option === chosen) || undefined} data-choice={option} onClick={() => onChoose(option)}>
+              {children(option)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * The menu, over the game, which stands still under it: a short list in the game's own serif, the
- * card of every key, the choice of language, a level's passages, and the question before dreaming
+ * card of every key, the language settings, a level's passages, and the question before dreaming
  * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ view, dev, leave, fullscreen, language, onLanguage, controls, readings, onCheckpoint, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onCamp, onRecords, onApp, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
@@ -108,9 +166,15 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
     else if (item === "controls" || item === "language" || item === "readings") onView(item);
     else if (item === "fullscreen") onFullscreen();
     else if (item === "checkpoint") onCheckpoint?.();
+    else if (item === "camp") onCamp?.();
+    else if (item === "records") onRecords?.();
+    else if (item === "app") onApp?.();
     else if (leave === "walk" || leave === "level") onView("leave");
     else onLeave();
   };
+
+  // Entirely Seto shows no reading, so there it has nothing to choose.
+  const choosesQuotes = quotes !== undefined && onQuotes !== undefined && MODES[language].reading !== null;
 
   const backButton = (first = false) => (
     <button type="button" data-first={first || undefined} onClick={() => onView("list")}>
@@ -122,14 +186,21 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
     <div className="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" lang={MODES[language].tag} ref={box} onKeyDown={onKeyDown}>
       {view === "list" && (
         <nav className="menu-list" aria-labelledby="menu-title">
+          {title && (
+            <h1>
+              <Words words={title} mode={language} />
+            </h1>
+          )}
           <h2 id="menu-title">
             <Ui k="menu.title" mode={language} />
           </h2>
           <ul>
-            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined }).map((item) => (
+            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined, camp: onCamp !== undefined, records: onRecords !== undefined, app: onApp !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
-                  <Ui k={label(item, leave, fullscreen)} mode={language} />
+                  <Name text={uiPlain(language, label(item, leave, fullscreen))}>
+                    <Ui k={label(item, leave, fullscreen)} mode={language} />
+                  </Name>
                 </button>
               </li>
             ))}
@@ -163,20 +234,31 @@ export function Menu({ view, dev, leave, fullscreen, language, onLanguage, contr
           <h2 id="menu-title">
             <Ui k="menu.language" mode={language} />
           </h2>
-          <ul className="menu-languages">
-            {OFFERED.map((m) => (
-              <li key={m}>
-                <button type="button" aria-pressed={m === language} data-first={m === language || undefined} data-mode={m} onClick={() => onLanguage(m)}>
-                  <span lang={MODES[m].tag}>{MODES[m].name}</span>
+          <div className="menu-choices">
+            <Choice title={choosesQuotes ? "lang.game" : null} mode={language} options={OFFERED} chosen={language} first onChoose={onLanguage}>
+              {(m) => (
+                <>
+                  <Name text={MODES[m].name}>
+                    <span lang={MODES[m].tag}>{MODES[m].name}</span>
+                  </Name>
                   {isDraft(m) && (
                     <span className="menu-language-note">
                       <Ui k="lang.draft" mode={language} />
                     </span>
                   )}
-                </button>
-              </li>
-            ))}
-          </ul>
+                </>
+              )}
+            </Choice>
+            {choosesQuotes && (
+              <Choice title="quotes.title" mode={language} options={QUOTES} chosen={quotes} onChoose={onQuotes}>
+                {(q) => (
+                  <Name text={uiPlain(language, `quotes.${q}`)}>
+                    <Ui k={`quotes.${q}`} mode={language} />
+                  </Name>
+                )}
+              </Choice>
+            )}
+          </div>
           <div className="menu-actions">{backButton()}</div>
         </section>
       )}

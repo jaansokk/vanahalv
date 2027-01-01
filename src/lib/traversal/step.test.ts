@@ -9,7 +9,7 @@ import { SPEED } from "../locomotion";
 import type { ShapeDef } from "../level/contract";
 import { BANK_NEAR, CATCH_REACH, HANDS, climbsOut, findCatch, handsOn, type Catch } from "./catch";
 import { NO_INTENT, combine, type Intent } from "./intent";
-import { CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_FROM, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, standing, whileHeld, type Drive } from "./step";
+import { BASKET_FROM, CLIMB_TIME, DIVE_HOLD, FLOAT, JUMP, SLIDE_MAX, SWIM_FROM, SWIM_SPEED, WADE_JUMP, WADE_SHARE, restart, standing, whileHeld, type Drive } from "./step";
 import { clearAhead, terrainOf, topAt, waterAt } from "./terrain";
 import { keys, last, levelWith, play, seconds, simOn, stick, untilHang, type Sim } from "./testing";
 import { ADULT, ELLI, setBody, type Flat, type Vec3 } from "./body";
@@ -32,6 +32,15 @@ describe("walking, running and jumping", () => {
     play(w, NO_INTENT, 1);
     expect(w.v.x).toBe(0);
     expect(w.s.mode.kind).toBe("ground");
+  });
+
+  it("leaves her lane with up only where she may", () => {
+    const w = play(sim([FLOOR], { x: 0, y: 0, z: 0 }, "side"), keys("KeyW"), 30);
+    expect(w.v).toMatchObject({ x: 0, z: 0 });
+    w.across = true;
+    play(w, keys("KeyW"), 30);
+    expect(w.v.x).toBeCloseTo(0);
+    expect(w.v.z).toBeCloseTo(-SPEED.walk);
   });
 
   it("jumps once for a held key, and lands", () => {
@@ -655,6 +664,93 @@ describe("what she carries", () => {
     const free = play(sim([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }, "side"), keys("KeyD"), 5);
     play(free, keys("KeyD", "Space"), 1);
     expect(untilHang(free, keys("KeyD")).s.mode.kind).toBe("hang");
+  });
+
+  describe("with a basket on her arm", () => {
+    const withBasket = (shapes: ShapeDef[], feet: { x: number; y: number; z: number }, view: View = "side") => Object.assign(sim(shapes, feet, view), { basket: true });
+    const swam = (w: Sim) => w.drives.some((d) => d.pose === "swim" || d.pose === "dive");
+
+    it("wades and never swims: the deep holds her, and she looks at it once for each press", () => {
+      for (const [view, east] of [["side", keys("KeyD")], ["iso", EAST]] as const) {
+        const w = play(withBasket(POND, { x: 0.6, y: -0.5, z: 0 }, view), east, seconds(6));
+        expect([w.s.mode.kind, last(w).pose, swam(w)]).toEqual(["ground", "wade", false]);
+        expect(w.feet.x).toBeLessThanOrEqual(HELD_AT);
+        expect(w.feet.x).toBeGreaterThan(HELD_AT - 0.035);
+        expect(w.drives.filter((d) => d.refused === "swim")).toHaveLength(1);
+        // Nothing to put down, so the controls have nothing to say, and nothing to let go of.
+        expect(w.drives.some((d) => d.tooDeep || d.letsGo)).toBe(false);
+        // She can turn back.
+        expect(play(w, view === "side" ? keys("KeyA") : WEST, seconds(1)).feet.x).toBeLessThan(HELD_AT - 0.5);
+      }
+    });
+
+    it("doesn't jump into the deep either, from the shallows or off the bank, running", () => {
+      const wading = play(withBasket(POND, { x: 0.6, y: -0.5, z: 0 }), keys("KeyD"), seconds(4));
+      const steep: ShapeDef[] = [{ id: "bank", at: [-4, -0.5, 0], size: [8, 1, 40] }, { id: "bed", at: [5, -3.5, 0], size: [10, 1, 40] }, { id: "pond", at: [5, -1.6, 0], size: [10, 2.8, 40], water: true }];
+      const running = play(withBasket(steep, { x: -3, y: 0, z: 0 }), keys("KeyD"), seconds(0.6));
+      for (const w of [wading, running]) {
+        for (let i = 0; i < 4; i++) {
+          play(w, keys("KeyD", "Space"), 1);
+          play(w, keys("KeyD"), seconds(1.5));
+        }
+        expect([w.s.mode.kind, swam(w)]).toEqual(["ground", false]);
+      }
+      expect(running.feet.x).toBeLessThanOrEqual(-ADULT.radius + 1e-6);
+      // With empty hands the same run ends in the water.
+      expect(play(play(sim(steep, { x: -3, y: 0, z: 0 }, "side"), keys("KeyD"), seconds(1)), keys("KeyD"), seconds(3)).s.mode.kind).toBe("swim");
+    });
+
+    it("goes no deeper than the basket hangs dry, where the bed slopes, and is free to move if she is put in deeper", () => {
+      const slope: ShapeDef[] = [{ id: "bank", at: [-4, -0.5, 0], size: [8, 1, 40] }, { id: "ramp", at: [5, -2.2, 0], size: [10.4, 1, 40], slope: { down: "+x", degrees: 15 } }, { id: "lake", at: [6, -1.75, 0], size: [12, 3.5, 40], water: true }];
+      const w = play(withBasket(slope, { x: 0.5, y: -0.4, z: 0 }), keys("KeyD"), seconds(6));
+      expect(waterAt(w.t, w.feet)!.depth).toBeLessThan(BASKET_FROM);
+      expect(waterAt(w.t, { ...w.feet, x: w.feet.x + ADULT.radius + 0.03 })!.depth).toBeGreaterThanOrEqual(BASKET_FROM);
+      const put = play(withBasket(slope, { x: 3.5, y: -1.2, z: 0 }), keys("KeyA"), seconds(6));
+      expect(put.feet.x).toBeLessThan(1);
+    });
+
+    it("gets no deeper once she has slipped past that line, however she presses on, and comes out as she turns back", () => {
+      const slope: ShapeDef[] = [{ id: "bank", at: [-4, -0.5, 0], size: [8, 1, 40] }, { id: "ramp", at: [5, -2.2, 0], size: [10.4, 1, 40], slope: { down: "+x", degrees: 15 } }, { id: "lake", at: [6, -1.75, 0], size: [12, 3.5, 40], water: true }];
+      const slipped = () => {
+        const w = play(withBasket(slope, { x: 0.5, y: -0.4, z: 0 }, "iso"), EAST, seconds(5));
+        // As a sloping shore has her slip while she is held.
+        while (waterAt(w.t, w.feet)!.depth < BASKET_FROM + 0.03) w.feet = { ...w.feet, x: w.feet.x + 0.01, y: w.feet.y - 0.01 * Math.tan((15 * Math.PI) / 180) };
+        return w;
+      };
+      for (const on of [EAST, keys("KeyD"), keys("KeyS"), keys("KeyW")]) {
+        const w = slipped();
+        const from = waterAt(w.t, w.feet)!.depth;
+        play(w, on, seconds(5));
+        expect(swam(w)).toBe(false);
+        expect(waterAt(w.t, w.feet)?.depth ?? 0).toBeLessThan(from + 0.02);
+      }
+      expect(play(slipped(), WEST, seconds(5)).feet.x).toBeLessThan(0.5);
+    });
+
+    it("jumps over a gap that is dry or shallow, and stands on what lies over the deep", () => {
+      const ditch: ShapeDef[] = [{ id: "near", at: [-4, -0.5, 0], size: [8, 1, 40] }, { id: "far", at: [5.2, -0.5, 0], size: [8, 1, 40] }, { id: "bottom", at: [0.6, -1.2, 0], size: [1.2, 1, 40] }, { id: "ditch-water", at: [0.6, -0.4, 0], size: [1.2, 0.6, 40], water: true }];
+      const over = withBasket(ditch, { x: -2, y: 0, z: 0 });
+      while (over.feet.x < -0.5) play(over, keys("KeyD"), 1);
+      play(over, keys("KeyD", "Space"), 1);
+      play(over, keys("KeyD"), seconds(1.5));
+      expect(over.feet.x).toBeGreaterThan(1.2);
+      expect(over.feet.y).toBeCloseTo(0, 1);
+      // A jetty over the deep: she walks out on it, and no further than its end.
+      const jetty = play(withBasket([...POND, { id: "jetty", at: [3, -0.05, 0], size: [6, 0.1, 2] }], { x: 0.5, y: 0, z: 0 }), keys("KeyD"), seconds(6));
+      expect([jetty.s.mode.kind, swam(jetty)]).toEqual(["ground", false]);
+      expect(jetty.feet.x).toBeGreaterThan(5);
+      expect(jetty.feet.y).toBeCloseTo(0, 1);
+    });
+
+    it("won't catch a ledge: she falls back as from a miss, and it shows why", () => {
+      const w = play(withBasket([FLOOR, WALL], { x: 1.2, y: 0, z: 0 }), keys("KeyD"), 5);
+      play(w, keys("KeyD", "Space"), 1);
+      play(w, keys("KeyD"), seconds(1.5));
+      expect(w.s.mode.kind).toBe("ground");
+      expect(w.feet.y).toBeCloseTo(0, 2);
+      expect(w.drives.some((d) => d.pose === "hang")).toBe(false);
+      expect(w.drives.some((d) => d.refused === "climb")).toBe(true);
+    });
   });
 });
 

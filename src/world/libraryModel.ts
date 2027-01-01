@@ -82,3 +82,14 @@ export function prepareModel(scene: Object3D, animations: readonly AnimationClip
   if (clip) mixer.clipAction(clip).play();
   return { model, mixer, box };
 }
+
+/** Gives every mesh of `model` copies of its own materials, each once, and returns them. */
+export function ownCopies(model: Object3D): MeshStandardMaterial[] {
+  const copies = new Map<Material, Material>();
+  const copyOf = (m: Material) => copies.get(m) ?? copies.set(m, m.clone()).get(m)!;
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copyOf) : copyOf(mesh.material);
+  });
+  return [...copies.values()] as MeshStandardMaterial[];
+}

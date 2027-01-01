@@ -1,9 +1,10 @@
 // A level's traversal terrain: what its shapes mean for moving through it, and the geometry the
-// movement rules ask about. Solid blocks, some tilted into slopes, bodies of water, and the edges and
-// branches Elli can catch. Pure, so it can be tested. See ../level/README.md.
+// movement rules ask about. Solid blocks, some tilted into slopes, bodies of water, level ice, and the
+// edges and branches Elli can catch. Pure, so it can be tested. See ../level/README.md.
 
 import type { Downhill, LevelModule, ShapeDef, Slope } from "../level/contract";
 import type { Flat, Vec3 } from "./body";
+import { iceOf, type Ice } from "./ice";
 
 const DEG = Math.PI / 180;
 
@@ -71,6 +72,7 @@ export interface Terrain {
   solids: Solid[];
   water: Water[];
   slopes: SlopeFace[];
+  ice: Ice[];
   grips: Grip[];
 }
 
@@ -149,6 +151,7 @@ export function terrainOf(module: LevelModule): Terrain {
     slopes: shapes
       .filter((s) => s.slope && isSolid(s))
       .map((s) => ({ id: s.id, solid: solidOf(s), down: DOWN[s.slope!.down], angle: s.slope!.degrees * DEG, slippery: s.slippery === true })),
+    ice: shapes.filter((s) => s.ice && isSolid(s) && !s.slope).map((s) => iceOf(s.id, s.at, s.size)),
     grips: shapes.filter((s) => s.grip && isSolid(s) && !s.slope).flatMap(gripsOf),
   };
   terrains.set(module, t);

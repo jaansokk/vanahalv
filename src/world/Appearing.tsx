@@ -25,7 +25,7 @@ export function useAppeared(hidden: boolean): MutableRefObject<boolean> {
 }
 
 /** A material that shows as much as it is told, in place of one that other things share. */
-function ghostOf(m: Material): Material {
+export function ghostOf(m: Material): Material {
   const g = m.clone();
   shaderOf(m, g);
   g.transparent = true;

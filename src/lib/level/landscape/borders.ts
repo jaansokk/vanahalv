@@ -10,7 +10,7 @@ import { shotAt, shotPose } from "../turns";
 import type { PlantId } from "./contract";
 import { landShapes, LAND, outside, type Land } from "./land";
 import { ease, roll } from "./lines";
-import { nearby, PLANTS, sunk, type Plant } from "./planting";
+import { formOf, isInSnow, nearby, PLANTS, sunk, type Plant } from "./planting";
 
 /** A border's trial values, in metres. */
 export const BORDER = Object.freeze({
@@ -151,7 +151,7 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
     const p = PLANTS[id];
     const spread = p.spread * grown;
     const road = land.way(x, z);
-    if (road && Math.abs(road.side) < road.half + (id === "bush" ? spread * 0.4 : 0.05)) return false;
+    if (road && Math.abs(road.side) < road.half + (formOf(id) === "bush" ? spread * 0.4 : 0.05)) return false;
     if (land.water(x, z) !== null || walls.some((a) => outside(a, x, z) < 0.1 + spread * 0.3)) return false;
     if (things.some((t) => Math.hypot(t.x - x, t.z - z) < 0.45 + spread * 0.5)) return false;
     if (stands.some((a) => outside(a, x, z) < spread * 0.6)) return false;
@@ -164,7 +164,11 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
     const shares = Object.entries(mix) as [PlantId, number][];
     const all = shares.reduce((s, [, share]) => s + share, 0);
     if (all <= 0) return;
-    const low = shares.find(([id]) => id === "tall-grass" || id === "reeds")?.[0];
+    const isLow = (id: PlantId) => formOf(id) === "tall-grass" || id === "reeds";
+    const low = shares.find(([id]) => isLow(id))?.[0];
+    const bush = shares.find(([id]) => formOf(id) === "bush")?.[0];
+    // What fills a gap when the mix has nothing low: grass, and where all is under snow what stands through it.
+    const filler = low ?? (shares.some(([id]) => isInSnow(id)) ? "dry-stalks" : "tall-grass");
     const [least, most] = size;
     along.forEach((name, m) => {
       const s = module.shapes?.find((o) => o.id === name);
@@ -172,13 +176,13 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
       const wall = boxOf(s);
       const random = mulberry32(land.seed * 6007 + n * 7907 + m * 104659);
       const put = (id: PlantId, x: number, z: number, grown: number): boolean => {
-        const among = id === "tall-grass" || id === "reeds" ? grass : bushes;
+        const among = isLow(id) ? grass : bushes;
         const apart = among === grass ? 0.2 : Math.max(0.36, PLANTS[id].spread * grown * 0.95);
         const away = reached.away(x, z);
         if (!among.free(x, z, apart) || !may(id, x, z, grown, away)) return false;
         among.add(x, z, apart);
         const [wide, tall, deep] = [0.82 + 0.36 * random(), 0.9 + 0.12 * random(), 0.82 + 0.36 * random()];
-        const full = id === "tall-grass" || id === "reeds";
+        const full = isLow(id);
         out.push({ id, x, y: land.height(x, z) - sunk(id, grown), z, yaw: random() * Math.PI * 2, size: full ? [grown, grown, grown] : [grown * wide, grown * tall, grown * deep], lean: [(random() - 0.5) * 0.16, (random() - 0.5) * 0.16], tone: random() * 2 - 1, far: full && away > BORDER.simple });
         return true;
       };
@@ -225,8 +229,8 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
             if (away < BORDER.face[1] || away > deep || random() > 1.15 - 0.6 * ease(0, deepest, away)) continue;
             const grown = Math.min((least + (most - least) * how) * (1.1 + (BORDER.back - 1.1) * ease(0.4, 1.6, away)), (BORDER.high + BORDER.rise * away - 0.02) / PLANTS.bush.tall);
             // Grass and reeds grow among bushes here, and by themselves only where the mix has no bush.
-            if (low && (grass < 0.3 || (kind === low && !shares.some(([id]) => id === "bush")))) clump(low, x, z, 3);
-            else put(kind === low ? "bush" : kind, x, z, grown);
+            if (low && (grass < 0.3 || (kind === low && !bush))) clump(low, x, z, 3);
+            else put(kind === low && bush ? bush : kind, x, z, grown);
           }
         }
       }
@@ -241,8 +245,8 @@ export function bordersOf(module: LevelModule, land: Land): Plant[] {
             const away = reached.away(x, z);
             if (away < 0.12 || away > 1 || close.some((p) => Math.hypot(p.x - x, p.z - z) < BORDER.gap / 2)) continue;
             const had = out.length;
-            const filled = shares.some(([id]) => id === "bush") && random() < 0.6 && put("bush", x, z, least * (0.8 + 0.25 * random()));
-            if (!filled) clump(low ?? "tall-grass", x, z, 3);
+            const filled = bush && random() < 0.6 && put(bush, x, z, least * (0.8 + 0.25 * random()));
+            if (!filled) clump(filler, x, z, 3);
             close.push(...out.slice(had));
           }
         }

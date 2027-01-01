@@ -11,7 +11,8 @@ import type { Handing } from "./besideHand";
  */
 export const playerState: {
   position: Vector3;
-  teleport: { x: number; z: number; y?: number } | null;
+  teleport: { x: number; z: number; y?: number; yaw?: number } | null;
+  restartedAt: number;
   yaw: number;
   held: { x: number; y: number; z: number } | null;
   heldYaw: number;
@@ -20,6 +21,7 @@ export const playerState: {
   beside: { tool: Tool; handing: Handing | null } | null;
   going: { x: number; z: number };
   bores: { t: number; at: { x: number; y: number; z: number } } | null;
+  hoists: { object: string; by: number; at: { x: number; y: number; z: number } } | null;
 } = {
   position: new Vector3(0, 0.8, 0),
   /**
@@ -27,6 +29,8 @@ export const playerState: {
    * height there, 0 by default. The controller clears it.
    */
   teleport: null,
+  /** When she was last put back to a checkpoint, by `performance.now()`: what stands otherwise there is so at once, and isn't seen to go. */
+  restartedAt: -Infinity,
   /** The way she faces in a level, in radians: 0 faces +z and π/2 faces +x. */
   yaw: Math.PI / 2,
   /** In a level, where her hands hold what she carries, or null when they are empty. */
@@ -43,6 +47,8 @@ export const playerState: {
   going: { x: 0, z: 0 },
   /** In a level, how many seconds she has bored at a place (../lib/level/work.ts `boredAt`), or null: what stands there turns with her hands. */
   bores: null,
+  /** In a level, what she lifts by its end (../lib/level/hoisting.ts), how far she has hold of it, from 0 to 1, and where between her palms it is, or null. */
+  hoists: null,
 };
 
 const putTo = new Vector3();

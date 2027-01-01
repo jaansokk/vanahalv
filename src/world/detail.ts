@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 // Whether a level's characters are drawn in their own colours and faces instead of the one dark tone
-// they have in the game (./libraryModel.ts, MUTED). A switch for whoever compares the two, offered with
-// `?detail` (../lib/level/options.ts), and never kept: a player always sees the game's tone.
+// they have in the game (./libraryModel.ts, MUTED). A level says so for itself (`detail` in
+// ../lib/level/contract.ts), and `?detail` and `?detail=off` show either for whoever compares the two
+// (../lib/level/options.ts).
 
 let detailed = false;
 const listeners = new Set<() => void>();
@@ -20,5 +21,5 @@ const subscribe = (heard: () => void) => {
   return () => void listeners.delete(heard);
 };
 
-/** Whether they are drawn in detail now, for the figures and the switch. */
+/** Whether they are drawn in detail now, for the figures. */
 export const useDetail = (): boolean => useSyncExternalStore(subscribe, detailNow, detailNow);

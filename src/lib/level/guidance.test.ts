@@ -7,8 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { defineLevel, type GuideDef, type LevelModule, type LevelState, type Place, type Spot } from "./index";
 import { BODY, elliParts } from "./bodies";
-import type { ObjectDef } from "./contract";
-import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
+import type { GuidanceStepDef, ObjectDef } from "./contract";
+import { cameraSees, discoveriesAt, dueAt, GUIDANCE_TRIAL, GUIDE, guideFor, guideGoes, guideSpeed, guideWay, hasLanded, inFrame, routeFor, runAt, startRun, stepFor, stepRun, swept, targetOpen, timingOf, type GuideRun } from "./guidance";
 import { bankOf, round, steers, sweepOf, TURNING, turnsOf } from "../turning";
 import { playGuided } from "./guidanceTesting";
 import { interact, startLevel } from "./state";
@@ -266,6 +266,33 @@ describe("discoveries", () => {
     expect(d.map((x) => x.id)).toEqual(["burrow"]);
   });
 
+  it("can have the guide it reveals come a little later, and once, as the only one of its step", () => {
+    const { guides, steps } = meadow.guidance!;
+    const [first, ...rest] = steps;
+    const one: GuidanceStepDef = { ...first!, guides: [], discoveries: [{ id: "burrow", area: { x: [-16, -13], z: [13, 16] }, reveals: "hare-burrow", after: 4 }] };
+    const late = { ...meadow, guidance: { guides, steps: [one, ...rest] } };
+    const h = playGuided(late);
+    h.begin();
+    h.play(2);
+    h.at(-14, 14);
+    h.play(1);
+    h.at(-10, 10);
+    h.play(200);
+    // Four seconds from when it was found, wherever she has gone since, and no other after it.
+    expect(h.starts().filter((x) => x.kind === "guide").map((x) => [x.guide, x.clock])).toEqual([["hare-burrow", 6.25]]);
+  });
+
+  it("stirs again where a guide would have come, in a step that has none", () => {
+    const { guides, steps } = meadow.guidance!;
+    const [first, ...rest] = steps;
+    const alone: GuidanceStepDef = { ...first!, guides: [], discoveries: [] };
+    const h = playGuided({ ...meadow, guidance: { guides, steps: [alone, ...rest] } });
+    h.begin();
+    h.play(200);
+    const { stir, guide, repeat } = GUIDANCE_TRIAL;
+    expect(h.starts().map((x) => [x.kind, x.stage, Math.round(x.clock)])).toEqual([["stir", 1, stir], ["stir", 2, guide], ["stir", 3, repeat]]);
+  });
+
   it("keeps a revealed guide waiting until its way can be seen, and gives it again after a return cuts it short", () => {
     const h = playGuided(meadow);
     h.begin();
@@ -414,6 +441,15 @@ describe("where a cue can start", () => {
     expect(routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), () => false)).toBeNull();
   });
 
+  it("has one that enters come from the point before it, out of sight", () => {
+    const s = (startLevel(meadow) as { state: LevelState }).state;
+    const hare = { ...meadow.guidance!.guides[0]!, enters: true as const };
+    const from = (sees: (p: { x: number }) => boolean) => routeFor(meadow, s, hare, { location: "meadow", x: 0, z: 0 }, new Set(), sees);
+    expect(from((p) => p.x > -2)!.points[0]).toEqual(hare.path[0]);
+    expect(from(() => true)!.points[0]).toEqual(hare.path[0]);
+    expect(from(() => false)).toBeNull();
+  });
+
   it("sees through a roof faded out over the room Elli is in, never through one that shows", () => {
     const roofed = { ...meadow, shapes: [...meadow.shapes!, { id: "shed-roof", at: [7, 2.6, 5] as const, size: [4.4, 0.2, 4.4] as const, hiddenFrom: ["shed"] }] };
     const s = (startLevel(roofed) as { state: LevelState }).state;
@@ -438,6 +474,32 @@ describe("where a cue can start", () => {
     const spot = { x: 7, y: 0.6, z: 5 };
     expect(cameraSees(walled, s, { location: "shed", x: 6.5, z: 4.5 }, camera)(spot)).toBe(true);
     expect(cameraSees(walled, s, { location: "meadow", x: 2, z: 5 }, camera)(spot)).toBe(false);
+  });
+
+  it("sees past a bound of the country, which isn't drawn", () => {
+    const bound = { id: "before-the-camera", at: [0, 2, 9] as const, size: [20, 4, 0.2] as const };
+    const held = { ...meadow, shapes: [...meadow.shapes!, bound] };
+    const s = (startLevel(held) as { state: LevelState }).state;
+    const camera = { position: { x: 0, y: 1.5, z: 14 }, target: { x: 0, y: 0.6, z: 0 }, fov: 40, aspect: 1.6 };
+    const sees = (m: LevelModule) => cameraSees(m, s, { location: "meadow", x: 0, z: 2 }, camera)({ x: 0, y: 0.6, z: 2 });
+    expect(sees(held)).toBe(false);
+    expect(sees({ ...held, landscape: { seed: 1, ground: [], bounds: [bound.id] } })).toBe(true);
+  });
+
+  it("has a bird fly over a bound that only keeps Elli in, and nothing on the ground go through it", () => {
+    const [bound, house] = [{ id: "end-of-the-yard", at: [0, 2, 0] as const, size: [0.2, 4, 20] as const }, { id: "house-wall", at: [0, 2, 0] as const, size: [0.2, 4, 20] as const, of: { building: "house" } }];
+    const [a, b] = [{ x: -3, z: 0, y: 1.5 }, { x: 3, z: 0, y: 1.5 }];
+    const goes = (shape: typeof bound | typeof house, flies: boolean, bounds = [shape.id]) => {
+      const m: LevelModule = { ...meadow, shapes: [...meadow.shapes!, shape], landscape: { seed: 1, ground: [], bounds } };
+      const s = (startLevel(m) as { state: LevelState }).state;
+      const route = routeFor(m, s, { id: "bird", asset: "library:animal_raven", flies, path: [a, b], leave: [b], speed: 4 }, { location: "meadow", x: -4, z: 1 }, new Set(), () => true);
+      return [route !== null, !guideWay(m, s.world, []).blocked({ x: -0.6, y: 1.5, z: 0 }, { x: -0.2, y: 1.5, z: 0 }, flies)];
+    };
+    expect(goes(bound, true)).toEqual([true, true]);
+    expect(goes(bound, false)).toEqual([false, false]);
+    // A wall that is there, and one that stands for a building's, hold it as well.
+    expect(goes(bound, true, [])).toEqual([false, false]);
+    expect(goes(house, true)).toEqual([false, false]);
   });
 
   it("asks the camera what is in the frame, clear of its edges", () => {
@@ -504,6 +566,26 @@ describe("a guide's run", () => {
     let gone: ReturnType<typeof stepRun> = r;
     for (let i = 0; i < 100 && gone; i++) gone = stepRun(gone, 0.1, { x: 5, z: 0 });
     expect(gone).toBeNull();
+  });
+
+  it("waits as long as it takes where it says how near she has to come", () => {
+    let r = startRun({ ...route, stops: [2], waits: 4 }, 3);
+    r = stepRun(r, 2, { x: -10, z: 0 })!;
+    for (let i = 0; i < 600; i++) r = stepRun(r, 0.25, { x: i % 2 ? -10 : 1.5, z: 0 })!;
+    expect(r).toMatchObject({ at: 2, phase: "wait" });
+    expect(stepRun(r, 0.1, { x: 2.5, z: 0 })!.phase).toBe("leave");
+  });
+
+  it("goes on ahead of her where she has passed it out of its reach, and never waits behind her", () => {
+    const along: GuideRun["points"] = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 20, z: 0 }, { x: 40, z: 0 }];
+    let r = startRun({ guide: "bird", points: along, stops: [1, 2], end: 2, leaves: true, waits: 3 }, 5);
+    const play = (seconds: number, elli: Spot) => { for (let t = 0; t < seconds; t += 0.1) r = stepRun(r, 0.1, elli)!; };
+    play(30, { x: 8, z: 6 });
+    expect(r).toMatchObject({ at: 1, phase: "wait" });
+    play(30, { x: 13, z: 6 });
+    expect(r).toMatchObject({ at: 2, phase: "wait" });
+    play(1, { x: 22, z: 6 });
+    expect(r.phase).toBe("leave");
   });
 
   it("fades where it stopped when its way was cut, never standing there as a second target", () => {
@@ -600,6 +682,23 @@ describe("a guide's run", () => {
         expect(-Math.min(...lean)).toBeLessThan(TURNING.bank);
         expect(Math.abs(lean[0]!)).toBeLessThan(0.1);
         expect(Math.abs(lean[lean.length - 1]!)).toBeLessThan(1);
+      });
+
+      it("comes down at a stop where it lands, slower and slower, stands and looks round, and is on the wing again as it goes", () => {
+        const elli = { x: 16, z: 8 };
+        const seen = all(startRun({ ...route, lands: true }, 3.5, owl), elli);
+        const waits = seen.filter((r) => r.phase === "wait");
+        expect(waits.length).toBeGreaterThan(20);
+        for (const r of waits) expect([hasLanded(r), at(r).y]).toEqual([true, 1]);
+        for (const r of seen) if (r.phase !== "wait") expect(hasLanded(r)).toBe(false);
+        const last = seen.filter((r) => r.phase === "run").slice(-30).map(guideSpeed);
+        last.slice(1).forEach((v, i) => expect(v).toBeLessThanOrEqual(last[i]! + 1e-9));
+        expect(last.at(-1)).toBeLessThan(1.3);
+        expect(guideSpeed(seen.filter((r) => r.phase === "run")[60]!)).toBeCloseTo(3.5, 1);
+        // She is to its side: on its feet only its head turns to her, and in the air all of it.
+        const turned = (run: readonly GuideRun[]) => off(run.at(-1)!, run[0]!.heading!.yaw);
+        expect(turned(waits)).toBeLessThan(1);
+        expect(turned(all(startRun(route, 3.5, owl), elli).filter((r) => r.phase === "wait"))).toBeGreaterThan(30);
       });
 
       it("turns on the spot before it flies back the other way, and never flies sideways", () => {

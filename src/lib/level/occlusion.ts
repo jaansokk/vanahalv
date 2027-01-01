@@ -50,9 +50,9 @@ export const CONCEALMENT: ConcealmentTrial = {
   enter: 0.05,
   leave: 0,
   spare: 1,
-  dwellIn: 0.4,
+  dwellIn: 0.3,
   dwellOut: 0.15,
-  fadeIn: 0.5,
+  fadeIn: 0.3,
   fadeOut: 0.3,
   colour: "#cfe6ff",
   fill: 0.22,
@@ -133,7 +133,8 @@ export function occluders(module: LevelModule, world: WorldState, fades: Fades, 
         return at ? m.boxes.map((b, i) => boxAt(`${m.id}#${i}`, at, at.yaw, b)) : [];
       })
     : [];
-  const objects = objectSolids(module, world, true).filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 0);
+  const outside = new Map((module.objects ?? []).flatMap((o) => (o.hiddenFrom?.length ? [[o.id, wallsKey(o.hiddenFrom)] as const] : [])));
+  const objects = objectSolids(module, world, true).filter((s) => goneBy(fades, doorKey(ownerOf(s.id))) === 0 && goneBy(fades, outside.get(ownerOf(s.id))) === 0);
   return [...shapes, ...objects, ...moving];
 }
 

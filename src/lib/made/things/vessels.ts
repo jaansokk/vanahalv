@@ -8,7 +8,7 @@ import { across, laid } from "./furniture";
 
 const MUIS = "https://www.muis.ee/museaalview/";
 const ERM = "Eesti Rahva Muuseum";
-const inMuseum = (title: string, id: number, year: string, took: string, licence = "public domain", maker = "maker not stated"): Reference => ({ title, maker, year, collection: ERM, url: MUIS + id, licence, took });
+export const inMuseum = (title: string, id: number, year: string, took: string, licence = "public domain", maker = "maker not stated"): Reference => ({ title, maker, year, collection: ERM, url: MUIS + id, licence, took });
 
 /** What a part of a round wall is cut from: `r` its outer radius at a height, `thick` through it, between two heights and two angles. */
 interface Arc {
@@ -117,7 +117,7 @@ export function filling(r: number, y: number, heap = 0, lumps = 0, rings = 6, si
 }
 
 /** An outline for the lathe that runs smoothly through its points. */
-const flowing = (points: readonly V2[], between = 2): V2[] =>
+export const flowing = (points: readonly V2[], between = 2): V2[] =>
   new CatmullRomCurve3(points.map(([r, y]) => new Vector3(r, y, 0)), false, "centripetal").getPoints((points.length - 1) * between).map((p): V2 => [Math.max(0, p.x), Math.max(0, p.y)]);
 
 /** A dark lining inside a wall of staves, so that no light comes through its joints. */
@@ -138,7 +138,7 @@ function worn(g: BufferGeometry): BufferGeometry {
 }
 
 const WOODEN = { r: 0.12, h: 0.112 };
-const woodenBowl: MadeThing = {
+export const woodenBowl: MadeThing = {
   id: "wooden-bowl",
   name: "Wooden bowl",
   category: "prop",

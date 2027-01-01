@@ -1,0 +1,6 @@
+[Unit]
+Description=Restarts Vanahalv analytics on its new release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart vanahalv-analytics.service

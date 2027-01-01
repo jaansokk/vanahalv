@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import {
   Color,
   InstancedBufferAttribute,
@@ -97,8 +97,12 @@ const fragment = /* glsl */ `
   }
 `;
 
-/** Drifting mist, round the middle of the world, or round the spot on the ground `follow` gives, for a level longer than it reaches. */
-export function Mist({ count = 70, follow }: { count?: number; follow?: () => { x: number; y: number; z: number } }) {
+/**
+ * Drifting mist, round the middle of the world, or round the spot on the ground `follow` gives, for a
+ * level longer than it reaches. While `indoors` says that she is in a room there is none: a room seen
+ * from above stands open to it, and it would drift through the walls.
+ */
+export function Mist({ count = 70, follow, indoors }: { count?: number; follow?: () => { x: number; y: number; z: number }; indoors?: () => boolean }) {
   const { geometry, material } = useMemo(() => {
     const base = new PlaneGeometry(1, 1);
     const g = new InstancedBufferGeometry();
@@ -137,7 +141,8 @@ export function Mist({ count = 70, follow }: { count?: number; follow?: () => { 
   }, [count]);
 
   const dir = useMemo(() => new Vector3(), []);
-  useFrame((state) => {
+  const outside = useRef<number | null>(null);
+  useFrame((state, dt) => {
     const u = material.uniforms;
     u.uTime!.value = state.clock.elapsedTime;
     if (follow) {
@@ -152,7 +157,9 @@ export function Mist({ count = 70, follow }: { count?: number; follow?: () => { 
     const down = -state.camera.getWorldDirection(dir).y;
     const flat = Math.min(1, Math.max(0, (down - 0.25) / 0.25));
     u.uFlat!.value = flat;
-    u.uOpacity!.value = live.mistOpacity * (1 - 0.45 * flat);
+    const out = indoors?.() ? 0 : 1;
+    outside.current = outside.current === null ? out : outside.current + (out - outside.current) * Math.min(1, dt * 2);
+    u.uOpacity!.value = live.mistOpacity * (1 - 0.45 * flat) * outside.current;
   });
 
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={2} />;

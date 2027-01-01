@@ -85,6 +85,15 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 
 - The two boards along each hip, where the boards of both slopes end.
 
+**Snow on any of them: shape references**
+
+- [File:Piiri kõrts talvel.JPG, an old inn at Vastseliina](https://commons.wikimedia.org/wiki/File:Piiri_k%C3%B5rts_talvel.JPG). Ivo Kruusamägi, 2008, Wikimedia Commons. CC BY-SA 3.0. Taken from it: how thin snow goes first along the ridge and high up, and holds in ragged patches lower down.
+- [File:Võõpsu alevik 1921.jpg](https://commons.wikimedia.org/wiki/File:V%C3%B5%C3%B5psu_alevik_1921.jpg). Maker not stated, 1921, Wikimedia Commons. Public domain. Taken from it: roofs evenly white to their edges over dark walls.
+
+**Snow on any of them: guessed**
+
+- How it lies on thatch, how deep it is and its edge at the eaves: no photo of a thatched roof under snow was found.
+
 ### House with two heated rooms
 
 `house_two_rooms`. A Seto farmhouse from Lõkova village, probably of 1877, now the Vanatalo house of the Estonian Open Air Museum: its log walls, its roof far out over the gables, its windows and its porch. Lõkova lies in Setomaa, in today's Pskov oblast. Its plan is that of another Seto house, drawn in 1903. Roofs that suit it: shingle, thatch, plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
@@ -736,6 +745,25 @@ Each is made once, in [`src/lib/walkIn/coverings/`](../../src/lib/walkIn/coverin
 
 **Not for a level set around 1900 or 1875:** The iron lid on the chimney and the lantern with a glass suit 1900 and later. The window of six panes, the straight hard-burnt bricks of the hood and chimney, and shingles suit neither 1875 nor most farms of 1900. For those years take plank. Leather bellows, forge, anvil and log walls suit all of them.
 
+### House of white bread
+
+`bread_house`. A loaf of white bread, large enough to live in, and no building. Its loaf is the made house of white bread's, and all its roof is crust, whatever covering a level picks. Roofs that suit it: plank, the first by default. See [Roof coverings](#roof-coverings) for what they follow.
+
+**Shape references**
+
+- [Tin Loaf - one slash in the crust (2013), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg). Mike Finn. CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip
+- [Pains Divers (Campagne)-3-cliche Jean Weber (2017), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Pains_Divers_(Campagne)-3-cliche_Jean_Weber.jpg). inra.dist (Jean Weber). CC BY 2.0. Taken from it: Cuts pointed as leaves, side by side at a slant, through a floured crust
+- [White bread 800.jpg (2004), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:White_bread_800.jpg). sannse. CC BY-SA 3.0. Taken from it: The outline of a white loaf baked without a tin, and its crumbs
+
+**Changed**
+
+- The crumb in the cuts is paler than in the photographs, where it has browned.
+- The wall between its two rooms is a slice right through the loaf.
+
+**Guessed**
+
+- That a loaf is a house at all: its size, its rooms, its doors, window and chimney.
+
 <!-- /walk-in buildings -->
 
 ## Textile patterns
@@ -776,7 +804,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - 13-year-old shepherd Vasila Vassil plays the alder horn SUK 127 137, Armas Otto Väisänen, 1912. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:13-year-old_shepherd_Vasila_Vassil_plays_the_alder_horn_SUK_127_137.jpg) · Licence: CC BY 4.0. Taken from it: The felt hat with its brim pressed down in front, the dark jacket hanging wide and far down over the seat, its sleeves to the knuckles, the pale coarse trousers, and the cloths wound round shins and feet.
 - SUK127 149, Armas Otto Väisänen, 1912 to 1914. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_149.jpg) · Licence: CC BY-SA 4.0. Taken from it: The size of a child's head against his shoulders, and his thin neck.
 - Changed: He is some four years younger than the shepherd. The jacket has no lapels, buttons or pockets, and he has no horn.
-- Guessed: His build, the colours, the bast shoes' shape, how he walks and all he does.
+- Guessed: His build, the colours, the bast shoes' shape, how he walks and all he does, and the berries and the gold in his hat.
 
 ### Devil
 
@@ -885,6 +913,24 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: No embroidery on the shirt, a plain leather belt, and no moustache. The hair is cut short.
 - Guessed: His build, the colours, how the boots are cut at the back, how he walks and all he does.
 
+### Poor man
+
+`man-poor`. Pending Kaisa Langer's review.
+
+- Hesdosi is manufacturing the kannel SUK127 69, Armas Otto Väisänen, 1912. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Hesdosi_is_manufacturing_the_kannel_SUK127_69.jpg) · Licence: CC BY 4.0. Taken from it: The coarse shirt hanging loose outside the trousers without a belt, its wide sleeves, the cloths wound round the shins, and the soft shoes tied over them.
+- Miihkali Perttunen, Ladvozero, 1894 (1), I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Miihkali_Perttunen,_Ladvozero,_1894_(1).jpg) · Licence: public domain. Taken from it: How a thin beard that is never trimmed grows along the jaw.
+- Changed: The shirt is of one plain tone and longer, to the middle of the thigh, and it is shut in front. He is younger, and has no hat.
+- Guessed: Who he is, his build, the colours, the darn and where it is, how he walks and all he does. How his shirt folds when he carries coals in it: no source shows it.
+
+### Rich man
+
+`man-rich`. Pending Kaisa Langer's review.
+
+- SUK127 115, Armas Otto Väisänen, 1912 to 1914. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_115.jpg) · Licence: CC BY-SA 4.0. Taken from it: The dark waistcoat over a white shirt, the shirt worn outside the trousers under it, and the dark trousers that bag over high black boots.
+- Petseri laat, kaks meest (TLM Fn 10612:308), Carl Sarap, 1936. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367260) · Licence: CC BY 4.0. Taken from it: The shirt's thick white cloth, how it hangs, and the boots' shafts.
+- Changed: The waistcoat hangs open and has no buttons or chain. The shirt has no belt and no embroidery, and is longer. He has no hat, so that his likeness to his brother shows.
+- Guessed: Who he is, his build, his beard, the colours, how he walks and all he does. How his shirt folds when he carries coals in it: no source shows it.
+
 ### Stout man
 
 `man-stout`. Pending Kaisa Langer's review.
@@ -982,7 +1028,7 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - 76-vuotias kanteleensoittaja Fedja Happo 1917 (KK3015-45), Armas Otto Väisänen, 1917. Finnish Heritage Agency, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:76-vuotias_kanteleensoittaja_Fedja_Happo_1917_(KK3015-45).tif) · Licence: CC BY 4.0. Taken from it: The bare cheeks, the long hanging moustache, and the beard that narrows from the chin to thin wavy points.
 - Miihkali Perttunen, Ladvozero, 1894 (1), I. K. Inha, 1894. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Miihkali_Perttunen,_Ladvozero,_1894_(1).jpg) · Licence: public domain. Taken from it: The beard from the side, hanging from the chin clear of the throat.
 - Changed: The coat is undyed, and reaches the ankles. The hat has lost its brim, and is a low cap. The beard is put together from several men's.
-- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. How the beard hangs when he bends.
+- Guessed: Who he is: no source shows such a traveller. His build, how white his hair and beard are, the bundle, the colours, how he walks and all he does. The dark trousers under the coat, which only show as he holds up its hem. How the beard hangs when he bends.
 
 ### Witch with a hump
 
@@ -1112,6 +1158,68 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Longer than the bench photographed, with a batten under the seat at each pair of legs.
 - Guessed: That it breaks, how, and how it folds. The measures.
 
+### Blueberry shrub
+
+`blueberry-shrub`. Pending Kaisa Langer's review.
+
+- Blueberries in the forest (28213889520), J. Triepke, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Blueberries_in_the_forest_(28213889520).jpg) · Licence: CC BY 2.0. Taken from it: The green angled stems, the thin oval leaves one by one up them, and berries with a blue bloom that hang under the leaves.
+- Chornychne vkryttya u sosnovomu lisi, Koshelyev, undated. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Chornychne_vkryttya_u_sosnovomu_lisi.jpg) · Licence: CC BY-SA 3.0. Taken from it: How it covers the floor of a pine wood: low, open and light green, with the needles showing between.
+- Changed: The berries are about five times as large as they are, and the leaves twice, so that both can be told from the height a wood is seen from. Every other stem bears two berries, more than most do.
+- Guessed: How many stems stand together, since the shrubs in the pictures run into each other.
+
+### Lingonberry shrub
+
+`lingonberry-shrub`. Pending Kaisa Langer's review.
+
+- 2006-10-22Vaccinium01-02, Wildfeuer, 2006. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2006-10-22Vaccinium01-02.jpg) · Licence: CC BY 2.5. Taken from it: The thick, dark, blunt leaves in a ring at each stem's tip, and the round red berries that hang together under it.
+- Close-up van de kruidlaag van een bosbessen-dennenbos (Vaccinio-Pinetum), Cultureel Gelderland, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Close-up_van_de_kruidlaag_van_een_bosbessen-dennenbos_(Vaccinio-Pinetum).jpg) · Licence: CC0. Taken from it: The shrub from above on moss and needles, as it is seen in the game: rosettes of leaves, the young ones lighter.
+- Changed: The berries are about five times as large as they are, and the leaves twice, so that both can be told from the height a wood is seen from.
+- Guessed: How many stems stand together, and that every other one bears.
+
+### Child's berry basket
+
+`berry-basket`. Pending Kaisa Langer's review.
+
+- Petseri laat, setu naine laastukorvidega (TLM Fn 10612:324), Carl Sarap, 1936. Tallinna Linnamuuseum. [Source](https://www.muis.ee/museaalview/4367276) · Licence: CC BY 4.0. Taken from it: The large plain check of broad, pale splints, which tells a Seto woman's baskets from afar.
+- marjakorv (ERM A 595:5), maker not stated, undated. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/472054) · Licence: public domain. Taken from it: A berry basket's form: a square bottom and a rounder rim, and one split branch for a handle, over its middle and down outside its long sides.
+- laastukorv (ERM A 600:79), maker not stated, about 1947. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/471161) · Licence: public domain. Taken from it: Its size, 18.5 cm by 13 cm at its bottom and 12.5 cm deep, for picking raspberries and strawberries, and the splint laid round its rim.
+- Changed: Its handle is higher than either basket's, so that a child's arm goes through it over the berries. The berries are nearly three times as large as real ones, and the coins larger than any that were in use, so that they show from afar.
+- Guessed: That a Seto child's berry basket was a small one of the kind sold in Petseri: the Seto berry basket in the museum's collection is woven of withes. The gold, in plain coins.
+
+### The boy's hat with berries
+
+`boys-hat`. Pending Kaisa Langer's review.
+
+- 13-year-old shepherd Vasila Vassil plays the alder horn SUK 127 137, Armas Otto Väisänen, 1912. National Museum of Finland, on Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:13-year-old_shepherd_Vasila_Vassil_plays_the_alder_horn_SUK_127_137.jpg) · Licence: CC BY 4.0. Taken from it: The felt hat, as the boy himself wears it: its low crown pressed in along the top, and a broad brim.
+- Lahemaa mustikad, Abrget47j, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Lahemaa_mustikad.jpg) · Licence: CC BY-SA 3.0. Taken from it: Bilberries: round, a dull blue black, with the mark of the flower on top. The pale green, pointed oval leaves, one by one along a thin twig that is green itself.
+- Cowberry (Vaccinium vitis-idaea) - Oslo, Norway 2020-08-30 (02), Ryan Hodnett, 2020. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Cowberry_(Vaccinium_vitis-idaea)_-_Oslo,_Norway_2020-08-30_(02).jpg) · Licence: CC BY-SA 4.0. Taken from it: The clear dark red of ripe lingonberries, and that they are as large as bilberries.
+- Changed: The berries are three times as large as real ones, and the twig's leaves four times, so that they show from afar.
+- Guessed: The hat's inside. The gold, in plain coins and lumps. That bilberries and lingonberries are ripe together.
+
+### What sticks out of a keyhole
+
+`through-the-keyhole`. Pending Kaisa Langer's review.
+
+- Lahemaa mustikad, Abrget47j, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Lahemaa_mustikad.jpg) · Licence: CC BY-SA 3.0. Taken from it: The pale green, pointed oval leaves, one by one along a thin twig that is green itself.
+- Changed: The twig's leaves are four times as large as a bilberry's, and the finger and the bone thicker than life, so that they show from afar.
+- Guessed: The finger, and the bone: a leg bone of no bird in particular.
+
+### The twig on the ground
+
+`keyhole-twig`. Pending Kaisa Langer's review.
+
+- Lahemaa mustikad, Abrget47j, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Lahemaa_mustikad.jpg) · Licence: CC BY-SA 3.0. Taken from it: The pale green, pointed oval leaves, one by one along a thin twig that is green itself.
+- Changed: Its leaves are four times as large as a bilberry's.
+- Guessed: How the twig is bent.
+
+### Gnarled stick
+
+`gnarled-stick`. Pending Kaisa Langer's review.
+
+- kepp, AM _ 9466 E 237, maker not stated, undated. Eesti Ajaloomuuseum. [Source](https://www.muis.ee/museaalview/1710958) · Licence: none stated. Taken from it: From its description, as the page has no picture: knotty wood, and for a handle a knotty knob as large as a fist, which looks to be a tree's root.
+- Changed: Longer than the museum's, which is 91.5 cm, dark where that is varnished yellow, and more bent.
+- Guessed: Its bends, and the key on its string, which is twice as large as a door's.
+
 ### Old book
 
 `book`. Pending Kaisa Langer's review.
@@ -1142,6 +1250,47 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it is a design of our own, grown in the way the other trees here are: a tree that leans over a bank, with one bough far longer and straighter than a tree would have, for hanging along.
 
+### Old bowl with a chip out of its rim
+
+`chipped-bowl`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and how a dried bowl splits at the rim.
+- Changed: Larger, 30 cm across, and with a piece as long as a finger broken out of its rim.
+- Guessed: The chip, and the spoon.
+
+### Clean bowl
+
+`clean-bowl`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and how a dried bowl splits at the rim.
+- Changed: Larger, 30 cm across, and paler, as if new.
+- Guessed: The spoon.
+
+### Clean bowls, one inside the next
+
+`bowl-stack`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The shape: deep and round on a small foot, a thick rim that stands out over a turned line, and an inside gone dark.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and how a dried bowl splits at the rim.
+- Changed: Four alike, one inside the next.
+- Guessed: How they stand.
+
+### Steam from hot food
+
+`porridge-steam`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a few thin wisps that rise slowly.
+
+### Sparks that fly together
+
+`flying-sparks`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a small cloud of sparks with a tail.
+
 ### Loaf of rye bread
 
 `bread-loaf`. Pending Kaisa Langer's review.
@@ -1151,13 +1300,31 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Darker than either, as black rye bread is.
 - Guessed: Its size. No photograph of a farm loaf from here was found.
 
+### Half a loaf of rye bread
+
+`bread-half`. Pending Kaisa Langer's review.
+
+- Bread loaf, Tiia Monto, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Bread_loaf.jpg) · Licence: CC BY-SA 4.0. Taken from it: The outline of a loaf baked on the oven floor: flat below, domed above, widest low down. How thick the crust is, and the crumb.
+- 2005-11-05 - United Kingdom - England - London - Covent Garden - Food Lovers Fairs - Bread, CGP Grey, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2005-11-05_-_United_Kingdom_-_England_-_London_-_Covent_Garden_-_Food_Lovers_Fairs_-_Bread_4888406864.jpg) · Licence: CC BY 2.0. Taken from it: A dark crust under flour, split in long cracks.
+- Changed: The loaf of rye bread, broken across its middle.
+- Guessed: How it breaks.
+
+### Piece torn off a loaf
+
+`bread-piece`. Pending Kaisa Langer's review.
+
+- Bread loaf, Tiia Monto, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Bread_loaf.jpg) · Licence: CC BY-SA 4.0. Taken from it: The outline of a loaf baked on the oven floor: flat below, domed above, widest low down. How thick the crust is, and the crumb.
+- 2005-11-05 - United Kingdom - England - London - Covent Garden - Food Lovers Fairs - Bread, CGP Grey, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:2005-11-05_-_United_Kingdom_-_England_-_London_-_Covent_Garden_-_Food_Lovers_Fairs_-_Bread_4888406864.jpg) · Licence: CC BY 2.0. Taken from it: A dark crust under flour, split in long cracks.
+- Changed: A lump of the same bread, crust on one side.
+- Guessed: Its shape.
+
 ### Bread peel
 
 `bread-peel`. Pending Kaisa Langer's review.
 
 - Leivalabidas, AT _ 185 Aj 21:1, maker not stated, undated. A.H. Tammsaare Muuseum Vargamäel. [Source](https://www.muis.ee/museaalview/3425030) · Licence: public domain. Taken from it: Blade and round handle from one piece of wood, 1.59 m long, the handle 5 cm through and the blade 2 cm thick.
 - Leivalabidas, AT _ 160 Aj 6:5, maker not stated, undated. A.H. Tammsaare Muuseum Vargamäel. [Source](https://www.muis.ee/museaalview/3425239) · Licence: public domain. Taken from it: The blade's outline: straight sides, shoulders by the handle and rounded corners.
-- Changed: The blade is far broader and thicker than the museum's, 45 cm where they have 23 and 28, so that a child can lie on it.
+- Changed: The blade is far larger and thicker than the museum's, 58 cm broad where they have 23 and 28, and 145 cm long, so that a grown person can lie on it. The handle is shorter.
 - Guessed: The two blocks it rests on.
 
 ### Stick
@@ -1193,6 +1360,38 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The crumb in the cuts is paler than in the photographs, where it has browned.
 - Guessed: That a loaf is a house at all: its size, its rooms, its door, window and chimney.
 
+### Front door of the house of white bread
+
+`bread-house-door`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: The loaf's crust is laid in planks.
+- Guessed: The door, its straps, and its lock, whose plate is large so that the keyhole is found from afar.
+
+### Low door in the house of white bread
+
+`bread-house-low-door`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: The loaf's crust is laid in planks.
+- Guessed: The door, its lock and the light under it.
+
+### Higher bite in the house of white bread
+
+`bread-house-high-bite`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: Only the crust over the hole and the crumbs under it: it closes a hole in the building to walk into.
+- Guessed: Where children would tear at such a wall.
+
+### Lower bite in the house of white bread
+
+`bread-house-low-bite`. Pending Kaisa Langer's review.
+
+- Tin Loaf - one slash in the crust, Mike Finn, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tin_Loaf_-_one_slash_in_the_crust.jpg) · Licence: CC BY 2.0. Taken from it: White crumb inside a thin brown crust, darkest on top, and how a cut across the top opens with a lifted lip.
+- Changed: Only the crust over the hole and the crumbs under it: it closes a hole in the building to walk into.
+- Guessed: Where children would tear at such a wall.
+
 ### Stone bridge with one arch
 
 `stone-bridge`. Pending Kaisa Langer's review.
@@ -1210,6 +1409,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - No reference: a design of our own.
 - Guessed: All of it is a design: a night's fire on bare ground, 0.7 m across, with eight loose stones that don't meet, its wood pushed in from the sides, and the ground burnt black round its ash. Its coals and its flames are those of the open hearth.
+
+### Small fire on ground it thawed bare in the snow
+
+`traveller-fire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design: a fire made for one night without stones, half a metre across, the snow melted back from it. Its coals and its flames are those of the open hearth.
 
 ### Horse cart
 
@@ -1296,6 +1502,23 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: nobody has seen one. Earth bursts up round a driven stake, and this is as wide as a child's shoulders leave it.
 
+### Dead pine with one bare limb
+
+`dry-pine`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a pine that has died standing and lost its bark and its top, as they do in old woods. Its limb is lower and longer than most would keep, so that a bird on it is seen from the way.
+
+### Flock of ducks, and a raft of them
+
+`flock-of-ducks`. Pending Kaisa Langer's review.
+
+- 20130602 Anas platyrhynchos male 7466, Jakub Hałun, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20130602_Anas_platyrhynchos_male_7466.jpg) · Licence: CC BY-SA 3.0. Taken from it: The drake's colours, how deep it floats, and the folded wing over its flank.
+- 20230415 mallard canoe meadows PD19765, Paul Danese, 2023. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20230415_mallard_canoe_meadows_PD19765.jpg) · Licence: CC BY-SA 4.0. Taken from it: The proportions of the floating body, the neck and the tail, from the side.
+- Duck Swimming Fast, Explore With Gajendra, 2023. YouTube. [Source](https://www.youtube.com/watch?v=K23ky95q7fI) · Licence: none stated. Taken from it: The rhythm of a female mallard's strokes: some 2.2 a second and no two alike, how her body surges with each, and how her head goes forward and back over it.
+- Changed: Simplified to be told from above and by many at once. They surge further with each stroke than the duck filmed does, so that it is seen from far off. The drakes wear their spring colours, which they don't have at the end of summer.
+- Guessed: That ducks press together into a raft and carry children is of a tale and not of ducks. How they spread out, keep watch, dabble and preen.
+
 ### Farmyard gate with a small door
 
 `farm-gate`. Pending Kaisa Langer's review.
@@ -1317,6 +1540,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 ### Four stumps of felled trees
 
 `felled-stumps`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Old stump grown with moss
+
+`old-stump`. Pending Kaisa Langer's review.
 
 - No reference: a design of our own.
 - Guessed: All of it, as such things commonly are in Estonia, after no one source.
@@ -1348,6 +1578,48 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 
 - No reference: a design of our own.
 - Guessed: All of it, as such things commonly are in Estonia, after no one source.
+
+### Rail across a lane, with a low fork and a high one
+
+`lane-rail`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: Round poles with their bark off and snow lying along them as thick as they are, and stakes with a knob of snow on top.
+- Changed: One rail in place of a gate, longer and thicker than a fence's poles.
+- Guessed: That a single rail bars the way, its pin, its two forks and how high they are, as they suit a child of six and a grown man. No picture of such a rail from here was found.
+
+### Fence of poles, in snow
+
+`pole-fence-snow`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row.
+- Guessed: Its height. That a farm in the south-east had this kind: the pictures are from Pärnumaa and Saaremaa, as none from Setomaa or Võrumaa could be seen.
+
+### Low garden fence of poles, in snow
+
+`garden-fence-snow`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row. Three poles instead of five.
+- Guessed: Its height, and that a garden had such a fence.
+
+### End of a fence of poles, its post worn smooth
+
+`pole-fence-end`. Pending Kaisa Langer's review.
+
+- Talv Kurgjal. Vaade Kurgja-Linnutajale põhjast, CRJM F TR II 964 F 792/14, J. Koppel, 1981. Eesti Maaelumuuseumid, C. R. Jakobsoni Talumuuseum. [Source](https://www.muis.ee/museaalview/1853355) · Licence: none stated. Taken from it: All of a winter fence: five long poles, one over another, between pairs of thin stakes that stand far above them, snow lying as thick as the pole on each, and a knob of it on every stake.
+- Kurendikaed (püstandaed) Saaremaal, EPM FP 389:13, maker not stated, 1995. Eesti Maaelumuuseumid. [Source](https://www.muis.ee/museaalview/3388553) · Licence: none stated. Taken from it: The withies twisted round each pair of stakes, which carry the poles, how unevenly the poles lie, and how each runs on past the end of the next.
+- Changed: Fewer and thicker stakes and withies, so that they show from far off and many lengths can stand in a row.
+- Guessed: Its height, and its end post, rubbed smooth by those who squeeze past it.
+
+### Old stump, wiped clear of snow by boots
+
+`stump-snow`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a broad old stump of a child's knee height, level on top, its wood wet and dark where boots have wiped the snow off.
 
 ### Fiddle and bow
 
@@ -1393,6 +1665,21 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The same coals, scattered.
 - Guessed: How they fall: thick in the middle and thin at the edge, with ash under them.
 
+### Coals that roll away over a floor
+
+`coal-runners`. Pending Kaisa Langer's review.
+
+- Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
+- Changed: A few of the same coals, by themselves.
+- Guessed: How they roll: 2.5 m towards +x, a little apart, and they lie where they stop.
+
+### Fire that flies over to another place
+
+`flying-fire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a handful of sparks with a long tail.
+
 ### Shirt front gathered up
 
 `shirt-of-coals`. Pending Kaisa Langer's review.
@@ -1401,6 +1688,14 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
 - Changed: Only the front of the shirt, from the breast to the hem, without sleeves or collar. Its cloth is plain.
 - Guessed: How it folds when it is held out by the hem at two points, and the coals in it: a design, as no source shows it.
+
+### Coals in somebody's shirt
+
+`coals-in-shirt`. Pending Kaisa Langer's review.
+
+- Afterglowing fire.JPG, Marcus Kircher MKir 13, 2010. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Afterglowing_fire.JPG) · Licence: GFDL 1.2. Taken from it: Broken blocks of charred wood, black on top and brightest between and underneath, with white ash on some.
+- Changed: A small heap, with large coals for its size, so that they show.
+- Guessed: How they lie in the front of a shirt held up by the hem, and how they roll: a design, as no source shows it. The shirt is its wearer's own.
 
 ### Long fire shovel
 
@@ -1504,6 +1799,20 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - SUK127 115.jpg, Armas Otto Väisänen, between 1912 and 1914. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:SUK127_115.jpg) · Licence: CC BY-SA 4.0. Taken from it: The cut of village men's clothes: the brimmed hat with its band, the loose coat buttoned down the front, and the straight wide trousers.
 - Changed: The clothes are iron: plates lapped and riveted where cloth would be sewn. The coat reaches the knee, where those in the photograph end at the hip, and its collar is turned up.
 - Guessed: How they are forged, how they stand with nobody in them, and how they fall.
+
+### Heap of gold
+
+`gold-heap`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a tale says only that a room is full of gold, every corner of it. The coins are blank, and larger than any that were in use, so that they can be told apart from a little way off.
+
+### Gold heaped up against a wall
+
+`gold-by-a-wall`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it is a design of our own: a tale says only that a room is full of gold, every corner of it. The coins are blank, and larger than any that were in use, so that they can be told apart from a little way off.
 
 ### Old gun
 
@@ -1630,6 +1939,34 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: they lie loose on ground that is knocked on from below.
 
+### Light from a window on snow
+
+`window-light`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light from an open door on its porch and steps
+
+`door-light`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light from an open door on the snow before its steps
+
+`door-light-snow`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light through a doorway on a floor
+
+`floor-light`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
 ### Manor house
 
 `manor-house`. Pending Kaisa Langer's review.
@@ -1691,6 +2028,17 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Nothing.
 - Guessed: All of it: a design of our own. It is a heap of dead branches with moss, roots and earth in it, two pale eyes and a gap like a mouth. It has no body, clothes or horns, and nothing Seto or Orthodox.
 
+### Baking oven
+
+`baking-oven`. Pending Kaisa Langer's review.
+
+- Kusta talu, rehetoaahi, ERM EJ 73:30, Ilmar Linnat, 1936. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/611402) · Licence: CC BY-NC 4.0. Taken from it: The block in section: thick clay with round shoulders and a top a little higher in the middle, and a hollow nearly as deep as the block, higher than its mouth, its floor low and run out over a sill.
+- Wilsum - Am Mühlenteich - Mühlenhof Schoneveld (DMT) - Backhaus in 01 ies.jpg, Frank Vincentz, uploaded 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wilsum_-_Am_M%C3%BChlenteich_-_M%C3%BChlenhof_Schoneveld_(DMT)_-_Backhaus_in_01_ies.jpg) · Licence: CC BY-SA 3.0. Taken from it: The flue that goes up to the ceiling right over the mouth, and the soot between them.
+- Wilsum - Am Mühlenteich - Mühlenhof Schoneveld (DMT) - Backhaus in 03 ies.jpg, Frank Vincentz, uploaded 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wilsum_-_Am_M%C3%BChlenteich_-_M%C3%BChlenhof_Schoneveld_(DMT)_-_Backhaus_in_03_ies.jpg) · Licence: CC BY-SA 3.0. Taken from it: The mouth: a wide low arch of bricks on edge, black with soot, and a floor of flat bricks that comes out to the lip, paler than what is round it.
+- Ahjusuu saunaesikus, ERM EJ 328:9, Erika Pedak, 1974. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/712313) · Licence: CC BY-NC 4.0. Taken from it: The loose board: arched as the mouth is, with one grip in its middle, leaning beside a mouth that is close to the floor.
+- Changed: One plain oven out of three, smaller than a farm's. Its floor is far lower than in any real one, at 24 cm, so that a peel on low blocks slides in level. The flue is square and as bare as the block, without the ledge and the brickwork of the one in the photograph. The board is of two pieces, and has a wooden bar for a grip.
+- Guessed: All its measures, the clay over the bricks, how the board leans, and how the fire lies on one side. The red inside and the light round the board are a design.
+
 ### Great pit
 
 `great-pit`. Pending Kaisa Langer's review.
@@ -1711,6 +2059,118 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Tarvastu paistiik udusel Kolletamispäeval., Olemiku, 2013. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Tarvastu_paistiik_udusel_Kolletamisp%C3%A4eval..JPG) · Licence: CC BY-SA 3.0. Taken from it: Reeds and bulrushes in clumps on the bank, with gaps between them.
 - Changed: Much smaller than the ponds photographed, with its reeds at the back only, so that they hide nobody.
 - Guessed: That its banks rise and lean in like lips, how they give way, and the way over they leave. No picture shows it. The measures.
+
+### Poor farmhouse room, and the same mended
+
+`poor-room`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: Bare log walls with dark open joints between the logs, their faces pale, and wide floorboards with worn knots.
+- Sautare seest "Anomanulk", Vilo k, Taarka Kivisaare (ERM Fk 444:3), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653180) · Licence: CC BY 4.0. Taken from it: The bare room of a poor Seto house: an uneven earthen floor, and low walls of flattened logs.
+- Sautare väljast, Vilo k, Taarka Kivisaare (ERM Fk 444:1), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653178) · Licence: CC BY 4.0. Taken from it: How snow lies in the joints between the logs of a wall.
+- Changed: A quarter of the partition's boards stand as high as a man and the rest are broken off at 0.7 to 1 m, so that they don't hide the room from above. The gaps between the logs are 7 to 9 cm, wider than any such wall had, so that they show. The walls that face the camera are cut low.
+- Guessed: The partition, the rotten logs, the snow that has blown in, and all of how the room is mended, which is a wonder.
+
+### Loose shutter on a small window
+
+`loose-shutter`. Pending Kaisa Langer's review.
+
+- Leedri küla Roosi talu rehemaja aken (EVM F 27:2), K. Tihase, 1958. Eesti Vabaõhumuuseum. [Source](https://www.muis.ee/museaalview/2557938) · Licence: CC BY 4.0. Taken from it: A nearly square shutter of upright boards on two battens, on short iron hinges between two wide jambs let into the logs.
+- Aknaluuk. (MF _ 13:15 E 8:15), maker not stated, undated. Mõniste Talurahvamuuseum. [Source](https://www.muis.ee/museaalview/457160) · Licence: rights not determined. Taken from it: Three boards of unlike width, 3 cm thick.
+- Ukse kinnitamine. Pöör ukse ees (ERM EJ 6:11), Juhan Vasar, 1923. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/617492) · Licence: CC BY-NC 4.0. Taken from it: The turn-button from Vaslamäe in Setomaa: a thick block about 20 cm long with blunt ends, on a fat peg through its middle.
+- Changed: Smaller than either shutter, at a height for a child, and swinging into the room. The turn-button is a door's.
+- Guessed: That a window of a poor house here had a shutter and no glass, and that it hung inside.
+
+### Table for one, and for five
+
+`long-table`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The table: a top of a few lengthwise boards that stands out over an apron, on squared legs that thin towards the floor.
+- Changed: Lower and narrower than a farm table, so that a child sees over it. Three lengths of table slide out of the first, one out of another.
+- Guessed: The measures, and how it grows, which is a wonder.
+
+### Low bed of boards with straw and a sheepskin
+
+`bed-low`. Pending Kaisa Langer's review.
+
+- Sautare seest, ahju külg ja labasäng, Vilo k, Taarka Kivisaare t (ERM Fk 444:4), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653181) · Licence: CC BY 4.0. Taken from it: A low bunk of one thick hewn plank, with sacks and bundles on it for bedding.
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: A plank for the bed's side, between posts.
+- Changed: It stands by itself. In the photograph the bunk is built in beside the oven.
+- Guessed: The straw, the sheepskin and the measures.
+
+### Low shelf, open at one end
+
+`low-shelf`. Pending Kaisa Langer's review.
+
+- Sautare seest "Anomanulk", Vilo k, Taarka Kivisaare (ERM Fk 444:3), Ilmari Manninen, 1924. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/653180) · Licence: CC BY 4.0. Taken from it: Plain boards for bowls, one over another, let into a broad board at the end.
+- Changed: It stands on the floor, low enough for a child, where the one in the photograph hangs on the wall.
+- Guessed: Its open end, and the measures.
+
+### Bench for a long table
+
+`long-bench`. Pending Kaisa Langer's review.
+
+- Toavaade: laud, toolid ja voodi, Setumaa, ERM Fk 1194:150, Uudu Rips, 1953. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/717477) · Licence: CC BY 4.0. Taken from it: The bench: one plank, four squared legs splayed both ways and let through the seat, their ends showing on top.
+- Changed: Longer, for three who sit side by side with room between them.
+- Guessed: The measures.
+
+### Door frame and gallery of the farmhouse, in the light from the snow
+
+`farmhouse-doorway`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it, to fit the house's doorway: the frame is paler and broader than such a door had, so that the way out shows from above, and how far the snow's light reaches in.
+
+### Shut door of the farmhouse, cut low
+
+`farmhouse-door-low`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: plain boards, as the house's own door has.
+
+### Snow trodden to a slope before a gallery
+
+`trodden-bank`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a slope that a child walks up from the front and from both sides.
+
+### Firelight from the farmhouse's open door, over its gallery and the snow
+
+`farmhouse-door-fire`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light from the snow in at the farmhouse's open door
+
+`farmhouse-door-snowlight`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: How far it reaches and how soft it is.
+
+### Light in the two windows of the farmhouse
+
+`farmhouse-panes`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: They fit the sashes of the catalogue's farmhouse.
+- Guessed: How bright they are.
+
+### Plank door with a wooden latch
+
+`latch-door`. Pending Kaisa Langer's review.
+
+- Hiidlaste rändpüügimaja, eluruumi- ja esikuvahelise ukse puust link ja käepide (EVM F 91:26), Olimpi Korzjukov, Juta Saron, 1967. Eesti Vabaõhumuuseum. [Source](https://www.muis.ee/museaalview/3065124) · Licence: CC BY 4.0. Taken from it: A flat wooden bar that turns on a round peg at its broad end, its free end held behind a bent staple, a small peg to lift it by, one under it to rest on, and an upright stick for a handle over it.
+- Changed: The latch sits at 1.05 m, where a child reaches it, and its bar is a third larger than the one in the photograph.
+- Guessed: That a Seto house's front door had such a latch: the photograph is of an inner door from Hiiumaa. The snow.
+
+### Panes for a house with two rooms, those of one room lit
+
+`rich-windows`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Changed: They fit the sashes of the catalogue's house, whose panes are open.
+- Guessed: How bright they are.
 
 ### Dark hump with a pair of eyes
 
@@ -1747,12 +2207,26 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - No reference: a design of our own.
 - Guessed: All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.
 
+### Short fence of poles
+
+`pole-fence-short`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: three panes of the long fence of poles.
+
 ### Stone to sit or kneel on
 
 `stone-seat`. Pending Kaisa Langer's review.
 
 - No reference: a design of our own.
 - Guessed: All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.
+
+### Broad pale stone with a level top
+
+`flat-stone`. Pending Kaisa Langer's review.
+
+- No reference: a design of our own.
+- Guessed: All of it: a field stone of the common kind, broken by ice and split level across its top, with no moss or lichen on it.
 
 ### Robbers' forest house
 
@@ -1899,6 +2373,16 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: Bent over much further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.
 - Guessed: Its lean, its two forks, its roots and their hollows. The rail and the stones that hold its foot.
 
+### Old crooked ash beside a lane, in snow, with a hollow for a fire between its roots
+
+`ash-by-the-lane-snow`. Pending Kaisa Langer's review.
+
+- File:Jesion wyniosły w Bobrownikach Śląskich (2).jpg, PanRedaktor, 2019. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Jesion_wynios%C5%82y_w_Bobrownikach_%C5%9Al%C4%85skich_(2).jpg) · Licence: CC BY-SA 4.0. Taken from it: An old ash in winter: a trunk that divides low into bent limbs, an open crown, and thick twigs that turn up.
+- File:20171209Fraxinus excelsior1.jpg, AnRo0002, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:20171209Fraxinus_excelsior1.jpg) · Licence: CC0. Taken from it: How a young ash's lower branches arch down and turn up again, and its grey bark.
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: How snow lies along the top of bare branches and leaves their undersides dark.
+- Changed: Bent over further than the trees photographed, lower, and with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean, its forks and its roots, with the hollow between two of them.
+
 ### Spruce bent under snow
 
 `snowy-spruce`. Pending Kaisa Langer's review.
@@ -1951,6 +2435,32 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Suur Tõll 07, Leif Jørgensen, 2018. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Suur_T%C3%B5ll_07.jpg) · Licence: CC BY-SA 4.0. Taken from it: Walls of dark varnished wood below and pale paint above, with a dark rail between them, a dull red bench along the wall, and windows in deep wooden frames.
 - Changed: Both pictures are of a large sea icebreaker, since no cabin of a steamer on this lake was found. It is smaller and plainer here, and its window is square instead of round, so that a person can climb through. The front and most of the right wall are left out, to look in.
 - Guessed: The plan, the table's flap, the ladder, the hooks and the door. That the window opens outwards on a hinge. The measures.
+
+### Large bowl of porridge
+
+`porridge-bowl`. Pending Kaisa Langer's review.
+
+- puukauss, ERM 5878, maker not stated, undated, collected in 1912. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/552349) · Licence: public domain. Taken from it: The deep round shape, the thick rim that stands out over a turned line, and the small foot.
+- puukauss, ERM A 73:13, maker not stated, undated, collected in 1920. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/543813) · Licence: public domain. Taken from it: Its pale scrubbed wood, and that it has dried a little oval.
+- Changed: As the plain wooden bowl, and larger.
+- Guessed: Its size, and the porridge.
+
+### Roast bird on a plate
+
+`roast-bird`. Pending Kaisa Langer's review.
+
+- Baked mallards, Lord Mountbatten, 2012. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Baked_mallards.JPG) · Licence: CC BY-SA 3.0. Taken from it: Two wild ducks roasted whole: the long body on its back, its thin neck end, the wings against its sides, the bare ends of the leg bones, and the glossy skin, golden with brown patches.
+- Puutaldrik, EVM E 90:171, Toomas Pahapill, about 1880. Eesti Vabaõhumuuseum. [Source](https://www.muis.ee/museaalview/987571) · Licence: CC BY-NC 4.0. Taken from it: The plate, turned from one piece: a flat foot, a shallow hollow and a broad plain rim.
+- Changed: One leg stands up, so that it is known for a bird from afar. The plate is 36 cm across, not 20, darker than the museum's, and without the line round its rim.
+- Guessed: Which bird it is. The bone, which is as long as a finger is thought to be and thicker than life.
+
+### Great pie
+
+`great-pie`. Pending Kaisa Langer's review.
+
+- Butter pie, MarchOfTheGreyhounds, 2022. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Butter_pie.jpg) · Licence: CC BY-SA 4.0. Taken from it: A round golden lid, a little uneven, inside a raised edge pinched all round.
+- Changed: Many times larger, 36 cm across, and whole until they eat of it.
+- Guessed: Its size, its filling of berries, and the four slits for steam.
 
 ### Auger
 
@@ -2145,6 +2655,39 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Changed: The front is small for its mound, and the mound is shorter and steeper in its middle than a real one. The steps begin right behind the sill, without a room between, so that they are seen through the door.
 - Guessed: The great flat stone, how it leans on the door and where it is shoved to. The stair, its thirteen steps and how deep it goes: 2.4 m, to a dark end where the level takes over. She can walk up the mound's foot but not over its top, because the stair is under it: its body is taller than it is drawn.
 
+### Chopping block, half brushed clear of snow
+
+`chopping-block`. Pending Kaisa Langer's review.
+
+- raiepakk (MTM _ 1 E 1), maker not stated, 1880–1967. Mahtra Talurahvamuuseum. [Source](https://www.muis.ee/museaalview/450240) · Licence: none stated. Taken from it: Its top, hacked hollow and frayed along the edge.
+- raiepakk (HKM _ 6250:3), maker not stated, used about 1970–1980. Hiiumaa Muuseumid. [Source](https://www.muis.ee/museaalview/3017410) · Licence: none stated. Taken from it: A plain length of a trunk in its bark, standing on its end.
+- Changed: Larger, for splitting firewood on: 0.5 m high and nearly as wide.
+- Guessed: The snow on it.
+
+### Firewood stacked under an eave, in snow
+
+`woodpile-snow`. Pending Kaisa Langer's review.
+
+- Puuriit talvel (ERM Fk 2991:16), Karl Ander Adami, 2013. Eesti Rahva Muuseum. [Source](https://www.muis.ee/museaalview/2880046) · Licence: CC BY-NC 4.0. Taken from it: By eye only: split wood with its ends out under an eave, and snow only on the outer pieces.
+- Changed: Shorter and lower, with a stake at each end.
+- Guessed: How far in the snow is blown.
+
+### Old apple tree in winter, wide
+
+`apple-tree-winter`. Pending Kaisa Langer's review.
+
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: Crooked limbs that arch over, with a line of snow along the top of each, and straight shoots standing up all along them.
+- Changed: Smaller, about 3 m high, with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean and where its limbs are.
+
+### Old apple tree in winter, bent over
+
+`apple-tree-winter-bent`. Pending Kaisa Langer's review.
+
+- File:Orchard - Flickr - ms.Tea.jpg, tracy ducasse from Massachusetts, usa, 2005. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Orchard_-_Flickr_-_ms.Tea.jpg) · Licence: CC BY 2.0. Taken from it: Crooked limbs that arch over, with a line of snow along the top of each, and straight shoots standing up all along them.
+- Changed: Smaller, about 3 m high, with fewer and thicker twigs, so that they show from far off.
+- Guessed: Its lean and where its limbs are.
+
 ### Small axe with a long handle
 
 `small-axe`. Pending Kaisa Langer's review.
@@ -2168,5 +2711,13 @@ Things, places and people built in code by Claude in December 2026, at Jaan's re
 - Wood shed at Fjällastugan, W.carter, 2017. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Wood_shed_at_Fj%C3%A4llastugan.jpg) · Licence: CC0. Taken from it: The grey of its walls, and the ground before it, brown with bark and chips.
 - Changed: Lower and shorter than the shed photographed, with walls of thin logs behind and at its ends, and its one half closed with boards.
 - Guessed: That a farm here kept its firewood in such a shed: no text or old picture of one was found. That a shelter's roof rests on a wall of logs behind and on posts under its front eaves, and that its logs are thinner than a house's, is told of Seto farmyards by Ilmari Manninen (1925–1926, pp. 9, 29–30), who doesn't mention firewood there. Its boarded half, the two poles over the roof, the moss and all its measures.
+
+### Armful of split wood
+
+`armful-of-wood`. Pending Kaisa Langer's review.
+
+- Estonian winter firewood, Maasaak, 2016. Wikimedia Commons. [Source](https://commons.wikimedia.org/wiki/File:Estonian_winter_firewood.jpg) · Licence: CC BY-SA 4.0. Taken from it: By eye only: the one slope with its high side in front, the round posts with a brace at the corner, the thin poles that hold the stacks, how the split pieces lie with their ends out, white birch bark on a third of them, and what lies loose before it.
+- Changed: A few pieces of it, shorter than the photographed ones.
+- Guessed: How they lie.
 
 <!-- end of made assets -->

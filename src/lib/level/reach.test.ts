@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ADULT, ELLI, body, setBody, sized } from "../traversal/body";
 import { roomFor, segmentBlocked } from "../traversal/terrain";
 import type { LevelModule, ObjectDef, Place, WorldState } from "./contract";
-import { ARM, FACE_CONE, PUT_AHEAD, PUT_CLEAR, carriedOf, choose, clearReach, footprint, liftable, objectSolids, ownerOf, reachPoint, spotFor, stepToward, worldTerrain } from "./reach";
+import { ARM, FACE_CONE, PUT_AHEAD, PUT_CLEAR, carriedOf, choose, clearReach, footprint, liftable, objectSolids, ownerOf, reachPoint, spotFor, stepToward, walkToward, worldTerrain } from "./reach";
 
 import { initialWorld, offerAt, offers, startLevel } from "./state";
 
@@ -286,6 +286,8 @@ describe("a short step after a press", () => {
     expect(go(0, 0, { x: 3, z: 0 })!.x).toBeCloseTo(0.6);
     // Nearer than her arm's length where what she does there takes her nearer.
     expect(stepToward(level, t, feet(0, 0), { x: 0.6, z: 0 }, safe(level), false, 0.4)!.x).toBeCloseTo(0.25);
+    // Or all the way, where she walks up to it.
+    expect(stepToward(level, t, feet(0, 0), { x: 1.8, z: 0 }, safe(level), false, undefined, Infinity)!.x).toBeCloseTo(1.8 - ARM + 0.05);
   });
 
   it("checks the whole step, so it never ends just inside a hazard", () => {
@@ -301,6 +303,21 @@ describe("a short step after a press", () => {
     // The crate's side, 1 m tall, stands from x 2 to 3 at z 2.9 to 3.1: not stepped into.
     expect(go(2.5, 2.3, { x: 2.5, z: 3.6 })).toBeNull();
     expect(go(2.5, 1.8, { x: 2.5, z: 3.0 })).not.toBeNull();
+  });
+
+  it("walks up to a place beside the straight way where a corner is in that, and not through a wall", () => {
+    // The crate stands from x 2 to 3 at z 2.9 to 3.1, and the target is behind it.
+    const up = (x: number, to: { x: number; z: number }, alongX = false) => walkToward(level, t, feet(x, 2.2), to, safe(level), alongX);
+    const past = { x: 1.75, z: 4 };
+    expect(stepToward(level, t, feet(1.9, 2.2), past, safe(level), false, undefined, Infinity)).toBeNull();
+    const to = up(1.9, past)!;
+    expect(Math.hypot(to.x - past.x, to.z - past.z)).toBeCloseTo(ARM - 0.05);
+    expect(to.x).toBeLessThan(past.x);
+    // With the crate's whole width before her there is no way, nor beside it in a side view.
+    expect(up(2.5, { x: 2.5, z: 4 })).toBeNull();
+    expect(up(1.9, past, true)).toBeNull();
+    // Straight there where that is clear.
+    expect(up(0, { x: 0, z: 4 })!.x).toBeCloseTo(0);
   });
 
   it("steps along the lane only in a side view", () => {

@@ -1,0 +1,76 @@
+// The camp's screens, as React renders them.
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { NOTHING, beginDream, endLevel, enterLevel, nextOf, type Kept } from "../lib/journey/dream";
+import { PATHS } from "../lib/journey/paths";
+import { campOf } from "../lib/journey/stars";
+import type { ModeId } from "../lib/language/modes";
+import { CampHud } from "./CampHud";
+
+// The player and the keys are the browser's, and there is none here.
+vi.mock("./Hud", () => ({ MenuButton: () => null }));
+vi.mock("./overlay", () => ({ useOverlay: () => {} }));
+
+const kept = (count: number): Kept => {
+  let now = beginDream(NOTHING, PATHS[2]!, "d").kept;
+  for (let i = 0; i < count; i++) {
+    const { level } = nextOf(now.dream!)!;
+    now = endLevel(enterLevel(now, level).kept, level).kept;
+  }
+  return now;
+};
+const shows = (k: Kept, language: ModeId = "en", more: Partial<Parameters<typeof CampHud>[0]> = {}) =>
+  renderToStaticMarkup(<CampHud camp={campOf(k)} language={language} quotes="both" screen={{ width: 1280, height: 720 }} paused={false} unsaved={false} onPath={() => {}} onSleep={() => {}} onAgain={() => {}} onMenu={() => {}} {...more} />);
+const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+describe("the camp", () => {
+  it("offers the three paths, in either language", () => {
+    const en = shows(NOTHING);
+    expect([...en.matchAll(/data-path="(\w+)"/g)].map((m) => m[1])).toEqual(["kindness", "wit", "courage"]);
+    expect(words(en)).toContain("tell me what you hope to find. Kindness comes back to you Wit beats strength Courage to save someone");
+    expect(words(shows(NOTHING, "et"))).toContain("Julgus kedagi päästa");
+    expect(en).not.toContain("<svg");
+  });
+
+  it("shows what the path promises before the first level, credited, with the last star lit", () => {
+    const html = shows(kept(0));
+    expect(html).toContain('lang="et-x-seto"');
+    expect(words(html)).toMatch(/puurĕ sepikojah.*Fall asleep.*Told by Anna Vaherpõld.*ERA II 174, 160\/4 \(18\), 1937\.$/);
+    expect(html).not.toContain("AI model");
+    expect([...html.matchAll(/data-star="(\w+)"/g)].map((m) => m[1])).toEqual(["next", "ahead", "promised"]);
+    expect(words(html)).toContain("Tales dreamt: 0 of 3.");
+    // Not which tale it is.
+    expect(words(html)).not.toContain("Room for six");
+  });
+
+  it("sets the passage in lines like a book's, whose readings stay out of sight until the player turns one", () => {
+    const html = shows(kept(0));
+    expect(html.match(/class="book-unit"/g)!.length).toBeGreaterThan(3);
+    // Each line can be turned to, and tells a screen reader its reading.
+    expect(html).toMatch(/class="book-unit"[^>]*tabindex="0"[^>]*aria-label="One day the youngest brother was drilling/);
+    const readings = [...html.matchAll(/data-side="reading" data-shown="(\w+)"/g)].map((m) => m[1]);
+    expect(readings.length).toBeGreaterThan(3);
+    expect(new Set(readings)).toEqual(new Set(["false"]));
+  });
+
+  it("shows the passage in one language alone where the player has chosen so, and nothing turns", () => {
+    for (const quotes of ["reading", "seto"] as const) expect(shows(kept(0), "en", { quotes })).not.toContain('data-side="reading"');
+    expect(words(shows(kept(0), "en", { quotes: "reading" }))).not.toContain("sepikojah");
+    expect(words(shows(kept(0), "en", { quotes: "seto" }))).not.toContain("drilling");
+  });
+
+  it("leads on between the levels, and says when the promised one is next", () => {
+    expect(words(shows(kept(1)))).toMatch(/The night isn’t over\..*The keyhole.*1 of 3.*Fall asleep again/);
+    expect(words(shows(kept(2)))).toContain("The next tale is the one you hoped for.");
+  });
+
+  it("offers the three levels again at the end, and no path", () => {
+    const html = shows(kept(3));
+    expect([...html.matchAll(/data-again="(\w+)"/g)].map((m) => m[1])).toEqual(["mjp01100", "mjp01007", "mjp01006"]);
+    expect(html).not.toContain("data-path");
+  });
+
+  it("says when the device isn't keeping the dream", () => {
+    expect(words(shows(kept(1), "en", { unsaved: true }))).toContain("keeping your progress just now");
+  });
+});

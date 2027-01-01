@@ -1,17 +1,17 @@
-import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Material } from "three";
+import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3, type Material } from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import type { PlantId } from "../../lib/level/landscape/contract";
-import { FITS, type Fringe } from "../../lib/level/landscape/planting";
+import { FITS, type Fringe, type PlantInLeaf } from "../../lib/level/landscape/planting";
 import { ridged, rolls } from "../../lib/made/growing";
 import { mulberry32 } from "../../lib/random";
 import { foliageMaterial, leafCrown, leafTexture, needleTexture, spruceBranches } from "../foliage";
 import { birchTrunk, rock, spruceFoliage, spruceTrunk } from "../geometry";
-import { surfaces } from "../surface";
+import { surfaceMaterial, surfaces } from "../surface";
 
 // The landscape's plants: the game's own spruce, birch, bush and rock (../foliage.ts,
 // ../geometry.ts), and a pine, an alder, tall grass, reeds and a fallen trunk made the same way. A
 // plant is one or more parts, each a geometry and its material, drawn at every place that plant
-// stands. Far off a tree is one light part, with its trunk painted on.
+// stands. Far off a tree is one light part, with its trunk painted on. A snowy land's are in
+// ./winterPlants.ts.
 
 export interface Part {
   geometry: BufferGeometry;
@@ -21,7 +21,7 @@ export interface Part {
   toned: boolean;
 }
 
-function merged(parts: BufferGeometry[]): BufferGeometry {
+export function merged(parts: BufferGeometry[]): BufferGeometry {
   const plain = parts.map((p) => (p.index ? p.toNonIndexed() : p));
   const g = mergeGeometries(plain);
   if (!g) throw new Error("Could not merge a plant's parts");
@@ -29,7 +29,7 @@ function merged(parts: BufferGeometry[]): BufferGeometry {
 }
 
 /** Normals pointing outward from the axis and up, so that cards shade as one soft crown. */
-function soft(g: BufferGeometry, middle: number, up = 0.35): BufferGeometry {
+export function soft(g: BufferGeometry, middle: number, up = 0.35): BufferGeometry {
   const p = g.attributes.position!;
   const n: number[] = [];
   for (let i = 0; i < p.count; i++) {
@@ -43,7 +43,7 @@ function soft(g: BufferGeometry, middle: number, up = 0.35): BufferGeometry {
 }
 
 /** A flat card along +x from the origin, turned about it, tilted up and turned about the trunk. */
-const card = (long: number, wide: number, roll: number, tilt: number, angle: number, at: readonly [number, number, number]) =>
+export const card = (long: number, wide: number, roll: number, tilt: number, angle: number, at: readonly [number, number, number]) =>
   new PlaneGeometry(long, wide).translate(long / 2, 0, 0).rotateX(roll).rotateZ(tilt).rotateY(angle).translate(...at);
 
 /**
@@ -122,14 +122,14 @@ function leafy(seed: number, middle: readonly [number, number, number], radii: r
 }
 
 /** Every point of `g` shown as one point of the picture: `u`, `v` where it is all bark, or all needles. */
-function painted(g: BufferGeometry, u: number, v: number): BufferGeometry {
+export function painted(g: BufferGeometry, u: number, v: number): BufferGeometry {
   const uv = g.attributes.uv!;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
   return g;
 }
 /** On the needles' picture (../foliage.ts): the bough's stem, and the dark mass under its needles. */
-const STEM = [0.012, 0.5] as const;
-const MASS = [0.22, 0.42] as const;
+export const STEM = [0.012, 0.5] as const;
+export const MASS = [0.22, 0.42] as const;
 
 function farSpruce(): BufferGeometry {
   const random = mulberry32(61);
@@ -147,7 +147,7 @@ function farSpruce(): BufferGeometry {
 }
 
 /** A pine's crown: flat clouds of needles on a few crooked boughs, high on a bare trunk. */
-function pineClouds(random: () => number, cards: number): { clouds: BufferGeometry[]; boughs: BufferGeometry[] } {
+export function pineClouds(random: () => number, cards: number) {
   const clouds: BufferGeometry[] = [];
   const boughs: BufferGeometry[] = [];
   const places: [number, number, number, number][] = [
@@ -167,9 +167,9 @@ function pineClouds(random: () => number, cards: number): { clouds: BufferGeomet
       clouds.push(card(r * (0.8 + 0.4 * random()), r * 0.85, Math.PI / 2 - 0.7 + 1.4 * random(), 0.1 + up * 0.75, a, [x + Math.cos(a) * r * 0.12, y + up * 0.35, z - Math.sin(a) * r * 0.12]));
     }
   }
-  return { clouds, boughs };
+  return { clouds, boughs, places };
 }
-const pineTrunk = () => {
+export const pineTrunk = () => {
   const g = new CylinderGeometry(0.09, 0.19, 8.6, 8, 4, true).translate(0, 4.3, 0);
   // A little crooked, as most are.
   const p = g.attributes.position!;
@@ -198,7 +198,7 @@ const alderStems = () => {
 };
 
 /** A tuft of blades, dark at the root. `head` gives a share of them an ear. */
-function blades(seed: number, count: number, tall: number, wide: number, spread: number, lean: number, head = 0): BufferGeometry {
+export function blades(seed: number, count: number, tall: number, wide: number, spread: number, lean: number, head = 0): BufferGeometry {
   const random = mulberry32(seed);
   const at: number[] = [];
   const colours: number[] = [];
@@ -242,6 +242,119 @@ function blades(seed: number, count: number, tall: number, wide: number, spread:
   return g;
 }
 
+/** A fern: fronds that rise from one root and arch over, each with its leaflets in pairs, shorter towards its tip. */
+function fronds(seed: number, count: number, tall: number, reach: number): BufferGeometry {
+  const random = mulberry32(seed);
+  const at: number[] = [];
+  const colours: number[] = [];
+  const normals: number[] = [];
+  const pairs = 8;
+  for (let i = 0; i < count; i++) {
+    const a = ((i + 0.6 * random()) / count) * Math.PI * 2;
+    const [far, high] = [reach * (0.75 + 0.4 * random()), tall * (0.8 + 0.35 * random())];
+    const [ux, uz] = [Math.cos(a), Math.sin(a)];
+    const along = (t: number): [number, number, number] => [ux * far * t, high * Math.sin(0.15 + 2.35 * t), uz * far * t];
+    for (let k = 0; k < pairs; k++) {
+      const t = 0.16 + (0.84 * k) / pairs;
+      const wide = reach * 0.3 * Math.sin(Math.PI * (0.2 + 0.75 * t)) ** 0.8;
+      const light = 0.55 + 0.5 * t;
+      for (const side of [-1, 1]) {
+        const [p, q, tip] = [along(t - 0.05), along(t + 0.06), along(Math.min(1, t + 0.1))];
+        at.push(...p, ...q, tip[0] - uz * side * wide, tip[1] - 0.12 * wide, tip[2] + ux * side * wide);
+        colours.push(light * 0.8, light * 0.8, light * 0.8, light * 0.8, light * 0.8, light * 0.8, light * 1.15, light * 1.15, light * 1.1);
+        for (let n = 0; n < 3; n++) normals.push(ux * 0.3, 0.95, uz * 0.3);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(at, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+  g.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  return g;
+}
+
+/** A low shrub of a wood, as a blueberry's: thin stems from a few roots close together, with small leaves held up to the light. */
+function shrub(seed: number, stems: number, tall: number, reach: number): BufferGeometry {
+  const random = mulberry32(seed);
+  const at: number[] = [];
+  const colours: number[] = [];
+  const normals: number[] = [];
+  for (let i = 0; i < stems; i++) {
+    const a = random() * Math.PI * 2;
+    const root = reach * 0.75 * Math.sqrt(random());
+    const [x, z] = [Math.cos(a) * root, Math.sin(a) * root];
+    const high = tall * (0.65 + 0.4 * random()) * (1 - 0.35 * (root / reach));
+    const [bx, bz] = [(random() - 0.5 + Math.cos(a) * 0.4) * reach * 0.5, (random() - 0.5 + Math.sin(a) * 0.4) * reach * 0.5];
+    for (let k = 0; k < 6; k++) {
+      const t = 0.42 + 0.58 * (k / 5);
+      const way = random() * Math.PI * 2;
+      const [ux, uz] = [Math.cos(way), Math.sin(way)];
+      const [long, wide, up] = [0.075 * (0.8 + 0.5 * random()), 0.026 * (0.8 + 0.4 * random()), 0.1 + 0.5 * random()];
+      const [px, py, pz] = [x + bx * t, high * t, z + bz * t];
+      const tip = [px + ux * long, py + long * up, pz + uz * long];
+      const [l, r] = [-1, 1].map((s) => [px + ux * long * 0.45 - uz * s * wide, py + long * up * 0.55, pz + uz * long * 0.45 + ux * s * wide]) as [number[], number[]];
+      at.push(px, py, pz, ...r, ...tip, px, py, pz, ...tip, ...l);
+      // Darker down among the stems, and one leaf in a few turned yellow.
+      const tone = (0.45 + 0.55 * t) * (0.8 + 0.4 * random());
+      const old = random() < 0.12 ? 1.35 : 1;
+      for (let n = 0; n < 6; n++) {
+        colours.push(tone * old, tone, tone * 0.95);
+        normals.push(ux * 0.35, 0.93, uz * 0.35);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(at, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+  g.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  return g;
+}
+
+/** Water lilies' leaves, flat on the water: round, each with its cleft, some over the edge of others. */
+function pads(seed: number, count: number, reach: number): BufferGeometry {
+  const random = mulberry32(seed);
+  const at: number[] = [];
+  const colours: number[] = [];
+  const sides = 9;
+  for (let i = 0; i < count; i++) {
+    const [a, out, r, cleft] = [random() * 6.28, reach * Math.sqrt(random()), 0.1 + 0.07 * random(), random() * 6.28];
+    const [x, y, z] = [Math.cos(a) * out, 0.004 * i, Math.sin(a) * out];
+    const tone = 0.75 + 0.4 * random();
+    for (let k = 0; k < sides; k++) {
+      const [p, q] = [cleft + 0.22 + (5.84 * k) / sides, cleft + 0.22 + (5.84 * (k + 1)) / sides];
+      at.push(x, y, z, x + Math.cos(q) * r, y + 0.003, z + Math.sin(q) * r, x + Math.cos(p) * r, y + 0.003, z + Math.sin(p) * r);
+      colours.push(tone * 1.1, tone * 1.1, tone, tone, tone * 0.95, tone * 0.85, tone, tone * 0.95, tone * 0.85);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(at, 3));
+  g.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A low cushion of moss, uneven, its edge level with the ground. */
+function cushion(): BufferGeometry {
+  const g = new SphereGeometry(1, 13, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  const p = g.attributes.position!;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const out = 0.36 * (1 + 0.28 * rolls(x * 1.3 + 4, 0, z * 1.3));
+    p.setXYZ(i, x * out, 0.075 * y * (1 + 0.45 * rolls(x * 2.2, 3, z * 2.2)) - 0.012, z * out);
+  }
+  g.computeVertexNormals();
+  // Soft, and as light as the moss it rises from: no dark rim where it meets the ground.
+  const n = g.attributes.normal!;
+  const v = new Vector3();
+  for (let i = 0; i < n.count; i++) {
+    v.fromBufferAttribute(n, i).multiplyScalar(0.45);
+    v.y += 0.8;
+    v.normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
 /** Brought to the size a shape's box is measured against (`FITS`), standing on the ground. */
 function fitted(g: BufferGeometry, [w, h, d]: readonly [number, number, number]): BufferGeometry {
   g.computeBoundingBox();
@@ -252,7 +365,7 @@ function fitted(g: BufferGeometry, [w, h, d]: readonly [number, number, number])
 }
 
 /** A boulder worn round, with a flat side or two where it split long ago. */
-function boulder(detail: number): BufferGeometry {
+export function boulder(detail: number): BufferGeometry {
   const ico = new IcosahedronGeometry(1, detail);
   ico.deleteAttribute("normal");
   ico.deleteAttribute("uv");
@@ -302,7 +415,7 @@ export function blow(seconds: number, still: boolean): void {
 }
 
 /** Grass that sways, its tips the most. `by` is how far, as a share of its height. */
-function grassMaterial(colour: string, by: number): MeshStandardMaterial {
+export function grassMaterial(colour: string, by: number): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: colour, vertexColors: true, side: DoubleSide, roughness: 1 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: time, uSway: sway, uSwayBy: { value: by } });
@@ -329,7 +442,7 @@ const LEAVES_UP = 0.9;
  * Leaves and needles on cards. Their normals point out of the whole crown, so that it shades as one, and
  * hold for a card's either side: turned with the side seen, as three does, half of every bush was black.
  */
-function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMaterial {
+export function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMaterial {
   const m = foliageMaterial(map, color);
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\nnormal = normalize( normal * faceDirection + ${LEAVES_UP.toFixed(2)} * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );`);
@@ -342,7 +455,8 @@ function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMaterial 
 
 /** Everything the plants are drawn with, made once for a level and disposed with it. */
 export interface Nursery {
-  parts(id: PlantId, far: boolean): readonly Part[];
+  /** Far off a simpler one, and `mossy` a stone or a trunk that moss has grown over. */
+  parts(id: PlantInLeaf, far: boolean, mossy?: boolean): readonly Part[];
   /** One tuft of the meadows' short grass. */
   tuft: Part;
   /** Its drawn pictures, for others to share. */
@@ -362,6 +476,13 @@ export function nursery(): Nursery {
     grass: grassMaterial("#59652f", 0.28),
     tall: grassMaterial("#7c7a48", 0.1),
     reeds: grassMaterial("#868252", 0.05),
+    fern: grassMaterial("#4d612c", 0.16),
+    shrub: grassMaterial("#3d5826", 0.12),
+    sedge: grassMaterial("#6c7a3c", 0.12),
+    pads: grassMaterial("#4a6236", 0),
+    moss: surfaceMaterial({ colors: ["#5b672b", "#38441f", "#6d7434"], scale: 7, space: "world", bump: 0.012, accent: 0.25, accentScale: 1.7, roughness: [0.95, 1] }),
+    mossyStone: surfaces.fieldstone({ mossy: true }),
+    mossyBark: surfaces.bark({ mossy: true }),
   };
   const pine = leafMaterial(pictures.needles, "#c9d2b4");
   const alder = leafMaterial(pictures.sprigs, "#a3ad86");
@@ -371,9 +492,10 @@ export function nursery(): Nursery {
   const bush = leafy(53, [0, 0.45, 0], [0.78, 0.5, 0.78], 52, 0.56);
   const stone = boulder(4);
   const stoneFar = boulder(2);
+  const trunk = log();
   const part = (geometry: BufferGeometry, material: Material, shadow = true, toned = true): Part => ({ geometry, material, shadow, toned });
   const birchFar = [part(new CylinderGeometry(0.08, 0.13, 5.2, 5, 1, true).translate(0, 2.6, 0), mats.birchBark, false, false), part(leafy(43, [0, 5, 0], [1.6, 1.9, 1.6], 44, 1.5), alder, false)];
-  const near: Record<PlantId, readonly Part[]> = {
+  const near: Record<PlantInLeaf, readonly Part[]> = {
     spruce: [part(spruceTrunk(), mats.bark, true, false), part(spruceFoliage(0.42), mats.core), part(spruceBranches(), mats.needles)],
     pine: [part(merged([pineTrunk(), ...boughs]), mats.bark, true, false), part(soft(merged(clouds), 7.6, 0.5), pine)],
     birch: [part(birchTrunk(), mats.birchBark, true, false), part(birchCrown, mats.leaves)],
@@ -382,9 +504,18 @@ export function nursery(): Nursery {
     "tall-grass": [part(blades(91, 22, 0.75, 0.013, 0.22, 0.32, 0.25), mats.tall, false)],
     reeds: [part(blades(97, 13, 1.5, 0.022, 0.22, 0.14, 0.3), mats.reeds, false)],
     stone: [part(stone, mats.stone, true, false)],
-    "fallen-wood": [part(log(), mats.bark, true, false)],
+    "fallen-wood": [part(trunk, mats.bark, true, false)],
+    "low-shrub": [part(shrub(113, 11, 0.25, 0.34), mats.shrub, false)],
+    "moss-cushion": [part(cushion(), mats.moss, false)],
+    fern: [part(fronds(127, 8, 0.42, 0.5), mats.fern, false)],
+    sedge: [part(blades(131, 16, 0.5, 0.017, 0.13, 0.55, 0.06), mats.sedge, false)],
+    "lily-pads": [part(pads(137, 8, 0.45), mats.pads, false)],
   };
-  const far: Partial<Record<PlantId, readonly Part[]>> = {
+  const overgrown: Partial<Record<PlantInLeaf, readonly Part[]>> = {
+    stone: [part(stone, mats.mossyStone, true, false)],
+    "fallen-wood": [part(trunk, mats.mossyBark, true, false)],
+  };
+  const far: Partial<Record<PlantInLeaf, readonly Part[]>> = {
     spruce: [part(farSpruce(), mats.needles, false)],
     pine: [part(farPine(), pine, false)],
     birch: birchFar,
@@ -395,9 +526,9 @@ export function nursery(): Nursery {
     reeds: [part(blades(97, 7, 1.5, 0.032, 0.22, 0.14, 0.3), mats.reeds, false)],
   };
   const tuft = part(blades(101, 7, 0.24, 0.0145, 0.16, 0.5), mats.grass, false);
-  const all = [...Object.values(near), ...Object.values(far)].flat();
+  const all = [...Object.values(near), ...Object.values(far), ...Object.values(overgrown)].flat();
   return {
-    parts: (id, isFar) => (isFar ? far[id] : undefined) ?? near[id],
+    parts: (id, isFar, mossy) => (isFar ? far[id] : undefined) ?? (mossy ? overgrown[id] : undefined) ?? near[id],
     tuft,
     pictures,
     dispose() {

@@ -1,7 +1,7 @@
 // What lies and waits along a road: a dark hump that opens its eyes at night, the print of a foot far
 // too large, and stones to rest on.
 
-import type { BufferGeometry } from "three";
+import type { BufferAttribute, BufferGeometry } from "three";
 import { mulberry32 } from "../../random";
 import type { MadeThing } from "../contract";
 import { deadwood } from "../deadwood";
@@ -9,6 +9,7 @@ import { eyes, shutEyes, type EyePair } from "../eyes";
 import { Leaves, clamp, ease, mix, plus, ridged, rolls, skin, stem, toned } from "../growing";
 import { bent, merged, put, rod, smooth, type Drawn, type V2, type V3 } from "../kit";
 import { grownIn, restStone } from "../stones";
+import { boulder } from "./shore";
 
 const PI = Math.PI;
 
@@ -225,18 +226,18 @@ const hitchingPosts: MadeThing = {
 
 /** Nine panes of two rails, each rail's ends lying past the post on either side of it. */
 export const FENCE = { panes: 9, pane: 23.6 / 9, rails: [0.42, 0.8] } as const;
-function fence(): Drawn[] {
-  const random = mulberry32(131);
+function fence(panes: number, seed: number): Drawn[] {
+  const random = mulberry32(seed);
   const wood: BufferGeometry[] = [];
-  const from = (-FENCE.panes * FENCE.pane) / 2;
-  for (let i = 0; i <= FENCE.panes; i++) {
+  const from = (-panes * FENCE.pane) / 2;
+  for (let i = 0; i <= panes; i++) {
     const x = from + i * FENCE.pane;
     const uneven = [0, 0.05, -0.04, 0.02, -0.06][i % 5]!;
     const high = 0.96 + 2 * uneven;
     const [lx, lz] = [0.09 * (random() - 0.5), 0.07 * (random() - 0.5)];
     // A thin trunk, sharpened with an axe at its top.
     wood.push(stem([[x, -0.25, 0], [x + 0.4 * lx, 0.3, 0.4 * lz], [x + lx, high, lz]], (t, a) => (0.056 - 0.012 * t) * (1 - 0.72 * ease(0.93, 1, t)) * (0.94 + 0.08 * ridged(a, t, 5, i)), { sides: 9, steps: 14, seed: 70 + i, tone: (t) => mix(0.6, 1.05, ease(0.2, 0.5, t)) }));
-    if (i === FENCE.panes) continue;
+    if (i === panes) continue;
     FENCE.rails.forEach((y, j) => {
       const z = j ? 0.078 : -0.078;
       const [a, b] = [y - uneven / 2 + 0.05 * (random() - 0.5), y - uneven / 2 + 0.05 * (random() - 0.5)];
@@ -253,11 +254,21 @@ const poleFence: MadeThing = {
   name: "Long fence of poles",
   category: "prop",
   settings: ["yard", "field", "road", "village"],
-  draw: fence,
+  draw: () => fence(FENCE.panes, 131),
   body: [{ at: [0, 0.49, 0], size: [FENCE.panes * FENCE.pane + 0.34, 0.98, 0.24] }],
   references: [],
   changed: "",
   guessed: "All of it: nine panes, each of two thin trunks tied to sharpened posts with their ends past them, on one side and on the other in turn, none quite level.",
+};
+
+/** The same for a yard: three panes, to be set end to end or to leave a gap. */
+const shortFence: MadeThing = {
+  ...poleFence,
+  id: "pole-fence-short",
+  name: "Short fence of poles",
+  draw: () => fence(3, 57),
+  body: [{ at: [0, 0.49, 0], size: [3 * FENCE.pane + 0.34, 0.98, 0.24] }],
+  guessed: "All of it: three panes of the long fence of poles.",
 };
 
 // ---- Stones to rest on. ----
@@ -289,4 +300,37 @@ const stoneSeat: MadeThing = {
   guessed: "All of it: a field stone of the common kind, rounded by ice, grown in at the foot, in the two heights a level needs.",
 };
 
-export default [nightDevil, giantFootprint, giantFootprintLeft, hitchingPosts, poleFence, stoneSeat];
+/** Broad enough for something to lie on it and be seen from afar. */
+const FLAT = { w: 1.02, h: 0.42, d: 0.84 };
+
+/** A boulder split across: broken faces round it, and a top level enough for a book to lie on. */
+function splitBoulder(): BufferGeometry {
+  const g = boulder(0.56, [1, 0.86, 0.84], 5, 5);
+  const at = g.getAttribute("position") as BufferAttribute;
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i) + 0.08, at.getZ(i)];
+    const top = FLAT.h + 0.006 * rolls(x * 5, 2, z * 5) - 0.12 * ease(0.27, 0.5, Math.hypot(x, z * 1.2));
+    // What is deep in the ground nobody sees.
+    at.setY(i, y > top - 0.04 ? top - 0.04 + 0.04 * Math.tanh((y - top + 0.04) / 0.04) : Math.max(-0.15, y));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+const flatStone: MadeThing = {
+  id: "flat-stone",
+  name: "Broad pale stone with a level top",
+  category: "prop",
+  settings: ["forest", "road", "yard", "water"],
+  // Its sides pale, so that it is seen from afar, and its top greyer with the weather, so that what lies on it stands out.
+  draw: () => [
+    { surface: "granite", geometry: toned(splitBoulder(), (x, y, z) => (1.5 - 0.95 * ease(FLAT.h - 0.05, FLAT.h - 0.01, y)) * (0.8 + 0.2 * ease(0, 0.12, y)) * (1 + 0.1 * rolls(x * 4, y * 4 + 7, z * 4))) },
+    { surface: "grass", geometry: grownIn(FLAT.w, FLAT.d, 33, 20) },
+  ],
+  body: [{ at: [0, FLAT.h / 2, 0], size: [FLAT.w * 0.9, FLAT.h, FLAT.d * 0.9] }],
+  references: [],
+  changed: "",
+  guessed: "All of it: a field stone of the common kind, broken by ice and split level across its top, with no moss or lichen on it.",
+};
+
+export default [nightDevil, giantFootprint, giantFootprintLeft, hitchingPosts, poleFence, shortFence, stoneSeat, flatStone];

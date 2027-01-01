@@ -1,5 +1,6 @@
 import { Color, Vector3, Vector4 } from "three";
 import { ROOM_LIGHT, type Shining } from "../lib/level/roomLight";
+import { LAMPLIGHT } from "./highlights";
 
 // The rooms' light in three's shaders, and the uniforms every material taught it shares. See RoomLight.tsx.
 
@@ -99,8 +100,9 @@ const FRAGMENT_LIGHT = /* glsl */ `
     if ( c.w <= 0.0 ) continue;
     vec3 toLight = uRoomSourceAt[ roomFirst + i ] - vRoomWorld;
     float d = length( toLight );
-    float lit = getDistanceAttenuation( d, c.w, 2.0 ) * saturate( dot( roomNormal, toLight / max( d, 1e-4 ) ) );
-    reflectedLight.directDiffuse += c.rgb * lit * BRDF_Lambert( material.diffuseColor );
+    // Kept to what a pale thing can bear close by, before its turn from the light, so that its folds still show.
+    vec3 facing = softLight( c.rgb * getDistanceAttenuation( d, c.w, 2.0 ) * BRDF_Lambert( material.diffuseColor ), ${LAMPLIGHT.knee.toFixed(2)}, ${LAMPLIGHT.most.toFixed(2)} );
+    reflectedLight.directDiffuse += facing * saturate( dot( roomNormal, toLight / max( d, 1e-4 ) ) );
   }
 }`;
 

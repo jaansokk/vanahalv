@@ -4,6 +4,7 @@
 // ../../world/HeritageBuildings.tsx makes the materials.
 
 import type { SurfaceOptions } from "../../world/surface";
+import { SURFACES as MADE } from "../made/surfaces";
 
 /** A surface: procedural or from one of the game's own textures, or one plain colour. */
 export type SurfaceSpec =
@@ -19,6 +20,9 @@ const shingles = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "s
 const planks = (stretch: [number, number, number]): SurfaceSpec => ({ kind: "surface", colors: ["#9a8563", "#75624a", "#a89672"], scale: 7, stretch, bump: 0.003, accent: 0.1, accentScale: 1.6, detail: 0.7 });
 // Old straw, stalk by stalk down the slope. It has no bump: neither its height map nor the picture itself gave one that showed.
 const straw: SurfaceSpec = { kind: "surface", colors: ["#857e6d", "#857e6d", "#727460"], scale: 1, straw: true, bump: 0, accent: 0.06, accentScale: 0.35, roughness: [0.88, 1], twoSided: true };
+
+// A loaf's crust and crumb, the same as the made things', so that a door or a piece of its wall that is one of those doesn't show.
+const bread = (of: "whiteCrust" | "whiteCrustDusted" | "whiteCrustFloured" | "whiteCrumb" | "whiteCrumbWarm"): SurfaceSpec => ({ kind: "surface", ...MADE[of] });
 
 export const SURFACES = {
   /** Weathered logs that lie along x. */
@@ -94,6 +98,16 @@ export const SURFACES = {
   lantern: { kind: "plain", colour: "#ffb765", roughness: 0.4, glow: 1.6 },
   /** Old oiled leather, brown, as on a smith's bellows. No source gives the colour. */
   leather: { kind: "surface", colors: ["#7d5c43", "#614632", "#93704f"], scale: 26, bump: 0.003, accent: 0.12, accentScale: 5, detail: 0.7, roughness: [0.6, 0.85], twoSided: true },
+  /** White bread: its crust, plain, under a little flour and under much, and its crumb. */
+  whiteCrust: bread("whiteCrust"),
+  whiteCrustDusted: bread("whiteCrustDusted"),
+  whiteCrustFloured: bread("whiteCrustFloured"),
+  whiteCrumb: bread("whiteCrumb"),
+  whiteCrumbWarm: bread("whiteCrumbWarm"),
+  /** Snow on a roof, the same as the made things' on the ground. */
+  snow: { kind: "surface", ...MADE.snowField },
+  /** A window's pane with a lit room behind it. */
+  paneLit: { kind: "plain", colour: "#ffab4c", roughness: 1, glow: 1.7 },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceName = keyof typeof SURFACES;

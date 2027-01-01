@@ -1,7 +1,9 @@
 // The level check on a valid level, broken ones and older ones. Every example is invented.
 import { describe, expect, it } from "vitest";
-import type { LevelModule } from "./contract";
+import { placeMade } from "../made/place";
+import type { LevelModule, ObjectDef } from "./contract";
 import yard from "./fixtures/practice-yard.level";
+import { startLevel } from "./state";
 import { validateLevel, type LevelValidation, type ProblemCode } from "./validate";
 
 /** A small valid level, with `change` applied to a copy. */
@@ -88,6 +90,74 @@ describe("ids and references", () => {
     expect(problem(v, "duplicate-id")).toEqual({ code: "duplicate-id", path: "checkpoints[0].id", message: '"pail" already names objects[0].id.' });
   });
 
+  it("knows the hat a companion takes off by its object and states", () => {
+    const hats = (hat: unknown) => validateLevel(level((m) => void (m.companions = [{ id: "ann", name: "pail", asset: "library:girl", height: 1.3, hat }]))).problems.filter((p) => p.path.includes(".hat")).map((p) => [p.path, p.code]);
+    expect(hats({ object: "pail", worn: ["rest"] })).toEqual([]);
+    expect(hats({ object: "cap", worn: ["rest"] })).toEqual([["companions[0].hat.object", "unknown-reference"]]);
+    expect(hats({ object: "pail", worn: [] })).toEqual([["companions[0].hat.worn", "malformed"]]);
+    expect(hats({ object: "pail", worn: ["rest"], brings: { rest: "carry" } })).toEqual([["companions[0].hat.brings.rest", "unknown-reference"]]);
+  });
+
+  it("knows what a hat can be full of, and that its owner has it in its hands then", () => {
+    const hats = (hat: object, asset = "made:boy") => validateLevel(level((m) => void (m.companions = [{ id: "ann", name: "pail", asset, height: 1.3, hat: { object: "pail", worn: ["rest"], ...hat } }]))).problems.filter((p) => p.path.includes(".hat")).map((p) => [p.path, p.code]);
+    const brings = { rest: "bring-light" };
+    expect(hats({ brings })).toEqual([]);
+    for (const what of ["berries", "gold"]) expect(hats({ brings, full: { rest: what } })).toEqual([]);
+    expect(hats({ brings, full: { rest: "mushrooms" } })).toEqual([["companions[0].hat.full.rest", "malformed"]]);
+    expect(hats({ brings, full: "berries" })).toEqual([["companions[0].hat.full", "malformed"]]);
+    expect(hats({ full: { rest: "berries" } })).toEqual([["companions[0].hat.full.rest", "unknown-reference"]]);
+    expect(hats({ brings, full: { gone: "berries" } })).toEqual([["companions[0].hat.full.gone", "unknown-reference"]]);
+  });
+
+  it("knows what a companion bears by its object, its states and a movement done with both arms alone", () => {
+    const bears = (b: unknown, more: object = {}) =>
+      validateLevel(
+        level((m) => {
+          m.companions = [{ id: "ann", name: "pail", asset: "made:man-plain", height: 1.74, bears: b, ...more }, { id: "bob", name: "pail", asset: "made:man-old", height: 1.62, bears: { object: "coals", held: { bobs: "carry" } } }];
+          (m.objects as object[]).push({ id: "coals", name: "pail", asset: "made:shirt-of-coals", location: "shed", at: { x: 1, z: 2 }, state: "lies", states: ["lies", "anns", "bobs"], boxes: [{ at: [0, 0.1, 0], size: [0.4, 0.2, 0.3], colour: "#000000" }] });
+          (m.objects as object[]).push({ id: "plank", name: "pail", location: "shed", at: { x: 1, z: 3 }, states: ["rest", "borne"], boxes: [{ at: [0, 0.1, 0], size: [2, 0.2, 0.3], colour: "#000000" }] });
+        }),
+      ).problems.map((p) => [p.path, p.code]);
+    const coals = { object: "coals", held: { anns: "carry" } };
+    expect(bears(coals)).toEqual([]);
+    expect(bears([coals])).toEqual([]);
+    expect(bears({ object: "sack", held: { anns: "carry" } })).toEqual([["companions[0].bears.object", "unknown-reference"]]);
+    expect(bears([coals, { object: "coals" }])).toEqual([["companions[0].bears[1].held", "malformed"]]);
+    expect(bears({ object: "coals", held: {} })).toEqual([["companions[0].bears.held", "malformed"]]);
+    expect(bears({ object: "coals", held: { full: "carry" } })).toEqual([["companions[0].bears.held.full", "unknown-reference"]]);
+    expect(bears({ object: "coals", held: { anns: "juggle" } })).toEqual([["companions[0].bears.held.anns", "unknown-reference"]]);
+    // Chopping has an axe in it, and drinking is done with the whole body.
+    for (const how of ["chop", "drink", "walk"]) expect(bears({ object: "coals", held: { anns: how } })).toEqual([["companions[0].bears.held.anns", "malformed"]]);
+    // In one state it is in one pair of hands.
+    expect(bears({ object: "coals", held: { anns: "carry", bobs: "carry" } })).toEqual([["companions[1].bears.held.bobs", "malformed"]]);
+    expect(bears({ object: "plank", held: { borne: "carry" } })).toEqual([["companions[0].bears", "bad-geometry"]]);
+    expect(bears(coals, { asset: "library:girl" })).toContainEqual(["companions[0].bears.held.anns", "unknown-reference"]);
+    expect(bears("coals")).toEqual([["companions[0].bears.object", "unknown-reference"]]);
+  });
+
+  it("knows the basket on her arm by its object and its states", () => {
+    const basket = (on: unknown, over: object = {}) =>
+      validateLevel(level((m) => ((m.basket = on), void (m.objects as object[]).push({ id: "basket", name: "pail", asset: "made:berry-basket", location: "shed", at: { x: 1, z: 2 }, state: "half", states: ["half", "full"], ...over })))).problems.filter((p) => p.path.includes("basket")).map((p) => [p.path, p.code]);
+    expect(basket({ object: "basket", hung: ["half", "full"] })).toEqual([]);
+    expect(basket({ object: "creel", hung: ["half"] })).toEqual([["basket.object", "unknown-reference"]]);
+    expect(basket({ object: "pail", hung: ["rest"] })).toEqual([["basket.object", "malformed"], ["basket.object", "malformed"]]);
+    expect(basket({ object: "basket", hung: ["half"] }, { carry: true })).toEqual([["basket.object", "malformed"]]);
+    expect(basket({ object: "basket", hung: ["empty"] })).toEqual([["basket.hung", "unknown-reference"]]);
+    expect(basket({ object: "basket", hung: [] })).toEqual([["basket.hung", "malformed"]]);
+    expect(basket("basket")).toEqual([["basket.object", "unknown-reference"], ["basket.hung", "malformed"]]);
+    // Set down, it is in a state of its own for each it hangs in.
+    const down = { states: ["half", "full", "half-down"] };
+    expect(basket({ object: "basket", hung: ["half", "full"], stands: { half: "half-down" } }, down)).toEqual([]);
+    for (const stands of [{}, "half-down", { half: "full" }, { "half-down": "half-down" }]) expect(basket({ object: "basket", hung: ["half", "full"], stands }, down)).toEqual([["basket.stands", "malformed"]]);
+    expect(basket({ object: "basket", hung: ["half", "full"], stands: { half: "gone" } }, down)).toEqual([["basket.stands", "unknown-reference"]]);
+  });
+
+  it("takes the way she faces at a checkpoint in degrees", () => {
+    const faces = (yaw: unknown) => validateLevel(level((m) => void ((m.checkpoints as Record<string, unknown>[])[0]!.yaw = yaw))).problems.filter((p) => p.path.includes("yaw")).map((p) => p.code);
+    expect(faces(270)).toEqual([]);
+    expect(faces("west")).toEqual(["malformed"]);
+  });
+
   it("reports every reference to something missing, where it is", () => {
     const v = validateLevel(
       level((m) => {
@@ -98,11 +168,13 @@ describe("ids and references", () => {
         ];
         (m.shapes as Record<string, unknown>[])[0]!.hiddenFrom = ["cellar"];
         (m.objects as Record<string, unknown>[])[0]!.location = "barn";
+        (m.objects as Record<string, unknown>[])[0]!.hiddenFrom = ["attic"];
       }),
     );
     expect(v.problems.filter((p) => p.code === "unknown-reference").map((p) => [p.path, p.message])).toEqual([
       ["shapes[0].hiddenFrom", 'There is no location "cellar".'],
       ["objects[0].location", 'There is no location "barn".'],
+      ["objects[0].hiddenFrom", 'There is no location "attic".'],
       ["interactions[0].target", 'There is no object "bucket".'],
       ["interactions[1].target", 'There is no actor "goat".'],
       ["interactions[2].target.place.location", 'There is no location "loft".'],
@@ -199,7 +271,7 @@ describe("assets built in code", () => {
     const hands = { l: [0.1, 0, 0], r: [-0.1, 0, 0] };
     expect(messages((m) => Object.assign(pail(m), { hands }))).toEqual([]);
     expect(messages((m) => Object.assign(pail(m), { hands: { l: [0.1, 0], r: hands.r } }))).toEqual(["objects[0].hands: hands gives two places on the thing, l and r, each as [x, y, z]."]);
-    expect(messages((m) => Object.assign(pail(m), { hands, carry: undefined }))).toEqual(["objects[0].hands: Only something Elli can carry has places for her hands: give it carry: true, or leave hands out."]);
+    expect(messages((m) => Object.assign(pail(m), { hands, carry: undefined }))).toEqual(["objects[0].hands: Only something Elli can carry, or a companion bears, has places for hands: give it carry: true, or leave hands out."]);
   });
 
   it("do only what they can", () => {
@@ -397,6 +469,39 @@ describe("traversal terrain and paces", () => {
     expect(problem(v, "bad-terrain")?.message).toBe("Water isn't solid: leave solid out, and put solid ground under it.");
   });
 
+  describe("ice", () => {
+    const puddle = { id: "frozen-puddle", at: [2, -0.04, 2], size: [3, 0.08, 2] };
+    const terrain = (...extra: Record<string, unknown>[]) => validateLevel(shapes(...extra)).problems.map((p) => [p.code, p.path]);
+
+    it("passes as a thin sheet level with the ground, or a little over it", () => {
+      expect(terrain({ ...puddle, ice: true })).toEqual([]);
+      expect(terrain({ ...puddle, at: [2, -0.02, 2], ice: { leaf: { x: 2.4, z: 2.2 } } })).toEqual([]);
+    });
+
+    it("is refused where nobody would walk on it, or would trip over it", () => {
+      expect(terrain({ ...puddle, at: [2, -0.06, 2], ice: true })).toEqual([["bad-terrain", "shapes[1].ice"]]);
+      expect(terrain({ ...puddle, at: [2, 0.02, 2], ice: true })).toEqual([["bad-terrain", "shapes[1].ice"]]);
+      expect(terrain({ ...puddle, size: [3, 0.08, 0.4], ice: true })).toEqual([["bad-terrain", "shapes[1].ice"]]);
+    });
+
+    it("is refused as anything but a level solid sheet", () => {
+      for (const other of [{ solid: false }, { slope: { down: "+x", degrees: 10 } }, { grip: "ledge" }, { size: [3, 0.5, 2], at: [2, -0.25, 2] }]) {
+        expect(terrain({ ...puddle, ...other, ice: true }).map(([code]) => code), JSON.stringify(other)).toContain("bad-terrain");
+      }
+      expect(terrain({ ...puddle, ice: "thin" })).toEqual([["malformed", "shapes[1].ice"]]);
+    });
+
+    it("gives back only light sources there are, and few of them", () => {
+      expect(terrain({ ...puddle, ice: { mirrors: ["no-such-lamp"] } })).toEqual([["unknown-reference", "shapes[1].ice.mirrors[0]"]]);
+      const five = ["a", "b", "c", "d", "e"];
+      expect(terrain({ ...puddle, ice: { mirrors: five } }).filter(([code]) => code === "bad-terrain")).toEqual([["bad-terrain", "shapes[1].ice.mirrors"]]);
+    });
+
+    it("has its leaf within its edge", () => {
+      expect(terrain({ ...puddle, ice: { leaf: { x: 3.45, z: 2.95 } } })).toEqual([["bad-terrain", "shapes[1].ice.leaf"]]);
+    });
+  });
+
   it("refuses badly shaped terrain, and slopes too steep to walk or slide", () => {
     const v = validateLevel(
       shapes(
@@ -496,6 +601,11 @@ describe("passages and review", () => {
     expect(problem(validateLevel(level((m) => (m.passages = [passage({ original: undefined })]))), "bad-passage")?.path).toBe("passages[0].original");
     expect(codes(validateLevel(level((m) => (m.passages = [passage({ ref: "", credit: 3 })]))))).toEqual(["bad-passage", "bad-passage"]);
     expect(problem(validateLevel(level((m) => (m.passages = [passage({ permission: "public" })]))), "bad-passage")?.path).toBe("passages[0].permission");
+  });
+
+  it("takes a passage that stays longer, by more than nothing", () => {
+    expect(problem(validateLevel(level((m) => (m.passages = [passage({ longer: 2 })]))), "bad-passage")).toBeUndefined();
+    for (const longer of [0, -1, "2"]) expect(problem(validateLevel(level((m) => (m.passages = [passage({ longer })]))), "bad-passage")?.path).toBe("passages[0].longer");
   });
 
   it("checks each reading and review", () => {
@@ -626,6 +736,7 @@ describe("encounters, movers and kinds of failure", () => {
           fire({ id: "e", states: { lit: 1 } }),
           fire({ id: "f", at: undefined }),
           fire({ id: "g", object: "pail", states: { full: 2 } }),
+          fire({ id: "h", rises: 0.2, falls: 30 }),
         ];
       }),
     );
@@ -637,7 +748,21 @@ describe("encounters, movers and kinds of failure", () => {
       "malformed sources[4].states",
       "bad-geometry sources[5]",
       "malformed sources[6].states",
+      "malformed sources[7].rises",
+      "malformed sources[7].falls",
     ]);
+  });
+
+  it("lets the light an asset lays down shine with a light source, and refuses one that names no source", () => {
+    const patch = (glowsWith: string) =>
+      validateLevel(
+        level((m) => {
+          m.sources = [{ id: "fire", at: { x: 6, z: 3 }, colour: "#ff9a4a", strength: 6, reach: 5 }];
+          m.objects = [...(m.objects as ObjectDef[]), { ...placeMade("window-light", { id: "patch", name: "pail", location: "shed", at: { x: 1, z: 1 }, solidIn: [], glowsWith }).object }];
+        }),
+      ).problems.map((p) => `${p.code} ${p.path.replace(/\d+/, "n")}`);
+    expect(patch("fire")).toEqual([]);
+    expect(patch("candle")).toEqual(["unknown-reference objects[n].glowsWith"]);
   });
 
   it("lets a box glow with a light source, and refuses one that names no source or has no glow", () => {
@@ -913,6 +1038,14 @@ describe("carrying and what it rules out", () => {
     expect(pooled(0.5).problems).toEqual([]);
     expect(pooled(0.8).problems).toEqual([]);
     expect(pooled(0.9).problems).toEqual([{ code: "bad-checkpoint", path: "checkpoints[0].at", message: 'Restoring to "door" would put Elli in water deep enough to swim in, where she lets go of what she carries.' }]);
+    // Nor with a basket on her arm, whatever there is to carry.
+    const hung = (m: Record<string, unknown>) => {
+      for (const o of m.objects as Record<string, unknown>[]) if (o.id !== "basket") delete o.carry;
+      (m.objects as object[]).push(placeMade("berry-basket", { id: "basket", name: "pail", location: "shed", at: { x: 0.5, z: 3 }, state: "half-full" }).object);
+      m.basket = { object: "basket", hung: ["half-full"] };
+    };
+    expect(pooled(0.6, hung).problems.map((p) => p.message)).toEqual(['Restoring to "door" would put Elli in water that the basket on her arm hangs in.']);
+    expect(pooled(0.4, hung).problems).toEqual([]);
     // A checkpoint on a jetty over the same water stands dry.
     expect(pooled(1.5, (m) => (m.shapes as unknown[]).push({ id: "jetty", at: [2, -0.05, 2], size: [1, 0.1, 1] })).problems.map((p) => p.code)).toEqual([]);
     // With nothing to carry in the level, a checkpoint afloat costs her nothing, and stays.
@@ -1051,7 +1184,7 @@ describe("guidance, watchers and what a variation may change", () => {
       guided((m) => {
         const g = guidance(m);
         g.steps.push({ id: "elsewhere", objective: "no-such-step", target: { object: "pail" }, clue: ["nothing"], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: ["no-guide"] });
-        g.steps.push({ id: "to-mark", objective: "fill-it", target: { object: "lid" }, clue: [], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: [] });
+        g.steps.push({ id: "to-mark", objective: "fill-it", target: { object: "lid" }, clue: [], stir: { location: "shed", at: { x: 1, z: 1 } }, guides: [], discoveries: [{ id: "late", when: () => true, after: 3 }] });
         m.objects = [...(m.objects as unknown[]), { id: "lid", name: "pail", location: "shed", at: { x: 2, z: 1 }, boxes: [{ at: [0, 0.05, 0], size: [0.3, 0.1, 0.3] }] }];
       }),
     );
@@ -1061,7 +1194,7 @@ describe("guidance, watchers and what a variation may change", () => {
       ["unknown-reference", "guidance.steps[1].guides"],
       ["bad-guidance", "guidance.steps[2].target"],
       ["bad-guidance", "guidance.steps[2].clue"],
-      ["bad-guidance", "guidance.steps[2].guides"],
+      ["bad-guidance", "guidance.steps[2].discoveries[0].after"],
     ]);
   });
 
@@ -1080,8 +1213,11 @@ describe("guidance, watchers and what a variation may change", () => {
       ["bad-guidance", "guidance.guides[0].path[3]", '"wren" would run from (3, 3.5) to (3.5, 3.2) over the hazard "puddle".'],
       ["bad-guidance", "guidance.guides[0].leave[0]", '"wren" would run from (3.5, 3.2) to (0.5, 3.5) over the hazard "puddle".'],
     ]);
+    for (const waits of [0, "long"]) expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { waits }))).problems.map((p) => [p.code, p.path])).toEqual([["bad-geometry", "guidance.guides[0].waits"]]);
     // A bird flies over both.
     expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { flies: true, path: [{ x: 1, z: 2.5, y: 1.5 }, { x: 3.5, z: 3.5, y: 1.5 }], leave: [{ x: 0.5, z: 3.5, y: 1.5 }] }))).problems).toEqual([]);
+    // Only a bird lands.
+    for (const lands of [true, "often"]) expect(validateLevel(guided((m) => Object.assign(guidance(m).guides[0]!, { lands }))).problems.map((p) => [p.code, p.path])).toEqual([["malformed", "guidance.guides[0].lands"]]);
     const outside = validateLevel(guided((m) => (guidance(m).guides[0]!.leave = [{ x: 9, z: 9 }])));
     expect(codes(outside)).toEqual(["bad-geometry"]);
     // A hazard narrower than any sampling, across the way, is still found.
@@ -1216,6 +1352,21 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (at(m, "companions").id = "pail"))).toContainEqual(["duplicate-id", "companions[0].id"]);
     expect(found((m) => (at(m, "companions").walks = "always"))).toEqual([["malformed", "companions[0].walks"]]);
     expect(found((m) => (at(m, "companions").walks = true))).toEqual([]);
+    for (const wades of [-0.1, 0.4, "deep"]) expect(found((m) => (at(m, "companions").wades = wades))).toEqual([["bad-geometry", "companions[0].wades"]]);
+    expect(found((m) => (at(m, "companions").wades = 0.05))).toEqual([]);
+  });
+
+  it("takes one that starts asleep or seated, and refuses what it can't do, or doesn't start waiting for", () => {
+    const seat = { x: 8, y: 0.4, z: 0.6, yaw: 0 };
+    const stays = (how: unknown) => found((m) => (at(m, "companions", 1).stays = how));
+    expect(stays({ sit: seat })).toEqual([]);
+    expect(stays({ does: "stand" })).toEqual([]);
+    expect(stays({ does: "melts" })).toEqual([["unknown-reference", "companions[1].stays"]]);
+    expect(stays({ sit: seat, does: "stand" })).toEqual([["unknown-reference", "companions[1].stays"]]);
+    expect(stays("asleep")).toContainEqual(["malformed", "companions[1].stays"]);
+    expect(found((m) => (at(m, "companions").stays = { sit: seat }))).toContainEqual(["bad-companion", "companions[0].stays"]);
+    const started = startLevel(joined((m) => (at(m, "companions", 1).stays = { sit: seat })) as unknown as LevelModule);
+    expect(started.ok && started.state.world.companions!.birch).toEqual({ doing: "waiting", place: { location: "lane", x: 8, z: 0.8 }, stays: { sit: seat } });
   });
 
   it("refuses a checkpoint without room beside it for everyone", () => {
@@ -1238,6 +1389,9 @@ describe("companions, arrivals and staged moments", () => {
   it("refuses an arrival nowhere in the level, without an act, or that names what the level lacks", () => {
     expect(found((m) => (at(m, "arrivals").area = { x: [50, 52], z: [0, 4] }))).toEqual([["bad-geometry", "arrivals[0].area"]]);
     expect(found((m) => delete at(m, "arrivals").act)).toEqual([["malformed", "arrivals[0].act"]]);
+    // What happens every time has to say when it can, or it would never stop.
+    expect(found((m) => (at(m, "arrivals").again = true))).toEqual([["malformed", "arrivals[0].again"]]);
+    expect(found((m) => Object.assign(at(m, "arrivals"), { again: true, active: () => true }))).toEqual([]);
     for (const [outcome, what] of [
       [{ stage: "no-moment" }, /moment "no-moment"/],
       [{ companions: { oak: { doing: "away" } } }, /companion "oak"/],
@@ -1292,6 +1446,16 @@ describe("companions, arrivals and staged moments", () => {
     expect(found((m) => (m.shapes = [...(m.shapes as unknown[]), { id: "block", at: [10, 1, 0.8], size: [0.5, 2, 1] }]))).toEqual([["bad-moment", "moments[0].beats[0].walk.ash"]]);
   });
 
+  it("has a beat have Elli do something where she stands, with empty hands and nothing else to do", () => {
+    const of = (...elli: Loose[]) => found((m) => ((at(m, "moments").beats as unknown[]) = elli.map((e) => ({ seconds: 1, ...e }))));
+    expect(of({ elli: { does: "hem" } }, {}, { elli: { does: null } }, { elli: { does: "beckon", face: { x: 12, z: 3 } } })).toEqual([]);
+    expect(of({ elli: { does: "bow" } })).toEqual([["malformed", "moments[0].beats[0].elli.does"]]);
+    const onto = { area: { x: [11, 13], z: [2, 4] }, y: 0.4 };
+    expect(of({ elli: { does: "hem" } }, { elli: { onto } })).toEqual([["bad-moment", "moments[0].beats[1].elli.does"]]);
+    expect(of({ elli: { does: "hem" } }, { elli: { does: null, onto } })).toEqual([]);
+    expect(of({ elli: { does: "beckon" } }, { elli: { onto } })).toEqual([]);
+  });
+
   it("has a beat turn companions and Elli to water, into a water whose height it knows", () => {
     const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
     const pool = { x: 12, y: -0.1, z: 3 };
@@ -1315,6 +1479,10 @@ describe("companions, arrivals and staged moments", () => {
     expect(hung({ hangs: "bough", hangsFor: 5 })).toEqual([]);
     expect(hung({ hangsFor: 5 })).toEqual([["malformed", "arrivals[0].hangsFor"]]);
     for (const hangsFor of [0, -1, 60, "5"]) expect(hung({ hangs: "bough", hangsFor })).toEqual([["bad-geometry", "arrivals[0].hangsFor"]]);
+    // One that waits a while says for how long, and by hanging it has a time of its own.
+    expect(hung({ after: 5 })).toEqual([]);
+    for (const after of [0, -1, "5"]) expect(hung({ after })).toEqual([["malformed", "arrivals[0].after"]]);
+    expect(hung({ hangs: "bough", after: 5 })).toEqual([["malformed", "arrivals[0].after"]]);
   });
 
   it("lets a beat change what an object shows and where Elli looks, and nothing else of theirs", () => {
@@ -1326,6 +1494,29 @@ describe("companions, arrivals and staged moments", () => {
     expect(of({ elli: {} })).toEqual([["bad-geometry", "moments[0].beats[0].elli.face"]]);
     expect(of({ elli: { face: { x: 1 } } })).toEqual([["bad-geometry", "moments[0].beats[0].elli.face"]]);
     for (const elli of ["face", { face: { x: 1, z: 1 }, walk: { x: 2, z: 2 } }]) expect(of({ elli })).toEqual([["malformed", "moments[0].beats[0].elli"]]);
+  });
+
+  it("lets a beat have her step off ground and wait for it, and refuses it with a seat or with nowhere to go", () => {
+    const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
+    const hers = "moments[0].beats[0].elli.leaves";
+    const leaves = { x: [9, 10], z: [1, 3] };
+    expect(of({ elli: { leaves } })).toEqual([]);
+    expect(of({ elli: { face: { x: 9, z: 2 }, leaves }, walk: undefined, waits: 3 })).toEqual([]);
+    expect(of({ elli: { face: { x: 9, z: 2 } }, walk: undefined, waits: 3 })).toEqual([["bad-moment", "moments[0].beats[0].waits"]]);
+    for (const bad of [{ x: [10, 9], z: [1, 3] }, { x: [9, 10] }, "door"]) expect(of({ elli: { leaves: bad } })).toEqual([["bad-geometry", hers]]);
+    expect(of({ elli: { leaves, sit: { x: 9, y: 0.3, z: 2, yaw: 0 } } })).toContainEqual(["bad-moment", hers]);
+    // From its middle the whole of it is farther than she looks.
+    expect(of({ elli: { leaves: { x: [0, 16], z: [0, 4] } } })).toEqual([["bad-moment", hers]]);
+  });
+
+  it("lets a beat have her get up onto something low, by itself", () => {
+    const of = (extra: Loose) => found((m) => Object.assign(beat(m), extra));
+    const hers = "moments[0].beats[0].elli.onto";
+    const onto = { area: { x: [9, 10], z: [1, 3] }, y: 0.2 };
+    expect(of({ elli: { onto } })).toEqual([]);
+    expect(of({ elli: { face: { x: 9, z: 2 }, onto } })).toEqual([]);
+    for (const bad of ["raft", { area: onto.area }, { y: 0.2 }]) expect(of({ elli: { onto: bad } }).map(([, path]) => path!.startsWith(hers))).toEqual([true]);
+    expect(of({ elli: { onto, leaves: { x: [9, 10], z: [1, 3] } } })).toContainEqual(["bad-moment", hers]);
   });
 
   it("lets a beat have her haul at a sweep or be taken by one, and shake the place, and refuses what is none", () => {
@@ -1354,6 +1545,27 @@ describe("companions, arrivals and staged moments", () => {
     for (const bad of ["slowly", {}, { seconds: 0 }, { seconds: 7 }, { seconds: 60 }]) expect(of(bad)).toEqual([["malformed", ".appears"]]);
   });
 
+  it("has her set down her basket, or take it up, where she can stand and within her reach", () => {
+    const of = (sets: unknown, stands: unknown = { full: "full-down" }, extra: Loose = {}) =>
+      found((m) => {
+        (m.objects as object[]).push(placeMade("berry-basket", { id: "basket", name: "pail", location: "lane", at: { x: 13, z: 0.4 }, state: "full", solidIn: [] }).object);
+        m.basket = { object: "basket", hung: ["full"], ...(stands ? { stands } : {}) };
+        Object.assign(beat(m), { basket: sets }, extra);
+      });
+    const path = "moments[0].beats[0].basket";
+    const [stand, down] = [{ x: 13, z: 0.9 }, { x: 13, y: 0.5, z: 0.5, yaw: 90 }];
+    expect(of({ stand, down })).toEqual([]);
+    expect(of({ stand })).toEqual([]);
+    expect(of({ stand, down }, null)).toEqual([["bad-moment", path]]);
+    for (const sets of [null, true, { stand, on: down }, { stand, down: { ...down, yaw: "east" } }]) expect(of(sets)).toEqual([["malformed", path]]);
+    expect(of({ down })).toEqual([["bad-geometry", `${path}.stand`]]);
+    expect(of({ stand, down: { x: 13 } })).toEqual([["bad-geometry", `${path}.down`]]);
+    expect(of({ stand, down: { ...down, z: 0.2 } })).toEqual([["bad-moment", `${path}.down`]]);
+    expect(of({ stand, down }, undefined, { elli: { sit: { x: 12.7, y: 0.45, z: 0.46, yaw: 0 } } }).map(([, at]) => at)).toContain(path);
+    // Nowhere to stand: no ground there.
+    expect(of({ stand: { x: 13, z: 40 } }).map(([, at]) => at)).toContain(`${path}.stand`);
+  });
+
   it("has Elli and a companion who can sit down on a seat they can get to, and refuses one they can't", () => {
     // A bench beyond the lane, which only birch, a made person, can sit on beside her.
     const bench = { id: "bench", at: [13, 0.225, 0.3], size: [1.6, 0.45, 0.3] };
@@ -1368,6 +1580,12 @@ describe("companions, arrivals and staged moments", () => {
     const its = "moments[0].beats[0].sit";
     expect(of({ elli: { sit: seat }, sit: { birch: { ...seat, x: 13.2 } } })).toEqual([]);
     expect(of({ elli: { sit: seat, face: { x: 12, z: 3 } } })).toEqual([]);
+    // She eats where she sits, and the same beat says so.
+    const eats = "moments[0].beats[0].elli.eats";
+    expect(of({ elli: { sit: seat, eats: true } })).toEqual([]);
+    expect(of({ elli: { eats: true } })).toEqual([["bad-moment", eats]]);
+    expect(of({ elli: { face: { x: 12, z: 3 }, eats: true } })).toEqual([["bad-moment", eats]]);
+    for (const no of [false, "bread", 1]) expect(of({ elli: { sit: seat, eats: no } })).toEqual([["malformed", eats]]);
     for (const sit of [null, {}, { x: 1, z: 1 }, { ...seat, yaw: "south" }]) expect(of({ elli: { sit } })).toEqual([["bad-geometry", hers]]);
     // In the bench, and on one too high to get up onto.
     expect(of({ elli: { sit: { ...seat, z: 0.2 } } })).toEqual([["bad-moment", hers]]);
@@ -1404,9 +1622,41 @@ describe("companions, arrivals and staged moments", () => {
     expect(jumps({})).toEqual([]);
     expect(jumps({ gesture: "heave" })).toContain("malformed interactions[0].jumps");
     expect(jumps({ target: { object: "any" } })).toContain("malformed interactions[0].jumps");
+    // She walks up to a spot for a reach, and not for work or a jump.
+    const walksUp = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: undefined, walksUp: true }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(walksUp({})).toEqual([]);
+    const holdsOn = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: undefined }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(holdsOn({ stays: 0.6 })).toEqual([]);
+    for (const over of [{ stays: 0 }, { stays: 3 }, { stays: 0.6, gesture: "heave" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].stays"]);
+    expect(holdsOn({ gesture: "eat", bite: "bread-piece" })).toEqual([]);
+    // Whom she waves in, where the level has a place for them, and only as she waves.
+    expect(holdsOn({ gesture: "beckon", calls: { x: 1, z: 1 } })).toEqual([]);
+    expect(holdsOn({ gesture: "knock", calls: { x: 1, z: 1 } })).toEqual(["malformed interactions[0].calls"]);
+    expect(holdsOn({ gesture: "beckon", calls: { x: 1 } })).toEqual(["malformed interactions[0].calls"]);
+    expect(holdsOn({ gesture: "beckon", calls: { x: 900, z: 1 } })).toEqual(["bad-geometry interactions[0].calls"]);
+    for (const over of [{ gesture: "eat", bite: "nothing-such" }, { bite: "bread-piece" }]) expect(holdsOn(over)).toEqual(["malformed interactions[0].bite"]);
+    for (const over of [{ walksUp: 1 }, { gesture: "heave" }]) expect(walksUp(over)).toEqual(["malformed interactions[0].walksUp"]);
     const by = (gesture: unknown) => found((m) => (at(m, "interactions").gesture = gesture));
-    for (const gesture of [undefined, "strike", "heave", "bore"]) expect(by(gesture)).toEqual([]);
+    for (const gesture of [undefined, "strike", "heave", "bore", "eat", "scoop", "pick", "knock", "hem", "beckon", "hoist", "latch"]) expect(by(gesture)).toEqual([]);
     for (const gesture of ["squat", "", true, null]) expect(by(gesture)).toEqual([["malformed", "interactions[0].gesture"]]);
+    const onto = (over: object) => found((m) => Object.assign(at(m, "interactions"), { gesture: "hoist", onto: { area: { x: [1, 2], z: [1, 2] }, y: 0.4 } }, over)).map(([code, path]) => `${code} ${path}`);
+    expect(onto({})).toEqual([]);
+    expect(onto({ gesture: undefined })).toEqual(["malformed interactions[0].onto"]);
+    expect(onto({ onto: { area: { x: [1, 2], z: [1, 2] } } })).toEqual(["malformed interactions[0].onto"]);
+  });
+
+  it("has a thing she hoists by one end say where it turns and where she holds it", () => {
+    const by = (hoisted: unknown) => found((m) => Object.assign(at(m, "objects"), { carry: undefined, hoisted })).map(([code, path]) => `${code} ${path!.replace(/^objects\[\d+\]/, "")}`);
+    const good = { pin: [1, 1, 0], grip: [-1, 0.7, 0] };
+    expect(by(good)).toEqual([]);
+    expect(by({ ...good, grip: { low: [-1, 0.7, 0], high: [-1, 1.5, 0] } })).toEqual([]);
+    for (const bad of [true, {}, { pin: [1, 1], grip: [0, 0, 0] }, { ...good, grip: {} }, { ...good, grip: { low: [1] } }]) expect(by(bad)).toEqual(["malformed .hoisted"]);
+    expect(by({ ...good, part: "arm" })).toEqual(["malformed .hoisted.part"]);
+    const rail = (part: unknown) => found((m) => Object.assign(at(m, "objects"), { asset: "made:lane-rail", state: "low", states: undefined, carry: undefined, hoisted: { ...good, part } })).filter(([, path]) => path!.endsWith(".hoisted.part")).map(([code]) => code);
+    expect(rail("rail")).toEqual([]);
+    expect(rail(["rail", "strip"])).toEqual([]);
+    expect(rail(["rail", "arm"])).toEqual(["unknown-reference"]);
+    expect(rail([])).toEqual(["malformed"]);
   });
 
   it("refuses a variation that lists what it changes and changes who starts with her too", () => {

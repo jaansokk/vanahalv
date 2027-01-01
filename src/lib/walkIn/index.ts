@@ -2,6 +2,7 @@
 // beside this one and one line here.
 
 import type { WalkIn } from "./building";
+import { breadHouse } from "./breadHouse";
 import { farmhouse } from "./farmhouse";
 import { granaryBalcony } from "./granaryBalcony";
 import { granaryLoft } from "./granaryLoft";
@@ -35,9 +36,11 @@ export const WALK_INS: readonly WalkIn[] = [
   smithyFieldstone,
   shedLog,
   smithyLogTall,
+  breadHouse,
 ];
 
 export * from "./building";
 export * from "./coverings";
+export { SNOW_LOADS, type RoofSnow, type SnowLoad } from "./roofSnow";
 export { SURFACES, SURFACE_NAMES, type SurfaceName, type SurfaceSpec } from "./surfaces";
 export type { DoorLook } from "./door";

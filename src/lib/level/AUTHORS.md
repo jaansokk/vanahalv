@@ -44,6 +44,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 | A building she walks into | [For a level's designer](README.md#for-a-levels-designer) |
 | Climbing, hanging, swimming | [How each action works, and the ground it suits](README.md#how-each-action-works-and-the-ground-it-suits) |
 | Ground, roads, water, trees | [Landscape](README.md#landscape), above all *How to lay out a landscape* |
+| Snow, a frozen puddle, footprints | [Landscape](README.md#landscape), step 9 of *How to lay out a landscape*, [Ice](README.md#ice), [Tracks](README.md#tracks), and `?level=frozen-lane` to try them |
 | Hints that move | [Guidance](README.md#guidance), above all *Designing for it* |
 | A new thing, person or place | [Made assets](../made/README.md) |
 | What a problem code means | [Validation](README.md#validation) |
@@ -56,6 +57,8 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 - **Nothing taller than Elli between her and the camera.** From above the camera looks from +x and +z, so a wall across her way hides her as she comes up to it. A building takes its own walls away. A fence doesn't.
 - **What can be climbed will be.** She catches edges up to 2.56 m from the ground. Something that has to hold her is higher, or a `bound` stands with it.
 - **A jump carries her 2.7 m**, and 3.2 m downhill. A strip that has to catch her is deeper, and a ditch that has to stop her is wider.
+- **A frozen puddle is no obstacle.** She glides only from a run-up on firm ground, and Interact still answers in the middle of a glide, so nothing should hang on her standing still on ice. Its streaks of light show only where lamp, ice and camera line up: look from the game's own camera, by evening and night.
+- **Snow remembers.** Whoever comes along leaves prints wherever they walk in the picture. If a trail is a clue, or its absence is, plan where the companions go, or turn `tracks` off.
 - **`consequential` needs her to face the thing.** On a lane she faces along it, so the prompt goes as she draws level. Keep it for a wider area, or for where another prompt or something she carries is in the way.
 - **In reach by the rules can still be out of reach in play.** Add your level to [fitted.test.ts](fitted.test.ts), which tries every prompt with room to spare.
 - **A wide `reach` for what she runs past.** The default, 1.2 m, shows a prompt for less than a second.
@@ -69,8 +72,11 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 ## Tests that every level has
 
 - [registry.test.ts](registry.test.ts) validates it, and [tellings.test.ts](tellings.test.ts) checks its passages and plays its `through.ts`, looking for names that the level doesn't have. Both find it by themselves.
+- [tellings.moments.test.ts](tellings.moments.test.ts) finds it too. It plays every staged moment from several places, and names whoever is in something, in a door's way or beside their seat, and whoever doesn't arrive. What you leave as it is goes into its `KNOWN`, with the reason.
+- [tellings.offers.test.ts](tellings.offers.test.ts) prints where one step changes what the button does. Read what it prints: `npx vitest run src/lib/level/tellings.offers.test.ts`. A choice that costs something has a place of its own.
+- [tellings.saves.test.ts](tellings.saves.test.ts) stands still at every save on the way for ten minutes, and fails if she is lost there. Where a press sets off something that goes by itself to a loss, save before the press.
 - Copied with the starter: that it reaches its ending with everything solved, shows every passage, can be resumed at each step, and has no edge to walk off.
-- One beside each scene, for what happens out of order: a mistake, a side way, going back. `through.ts` sees only the shortest way.
+- One beside each scene, for what happens out of order: a mistake, a side way, going back. `through.ts` sees only the shortest way. To look at one scene in the browser, open the level at a step of `through.ts` with `?step=NAME`.
 - With companions, `strolls` in [companionsTesting.ts](companionsTesting.ts), as [following.test.ts](tellings/mjp01006/following.test.ts) uses it: nobody is ever left stuck.
 
 Tests say that a level can be played. Only play says whether it is clear, or good. Look at it often, with fog, from the game's own camera.

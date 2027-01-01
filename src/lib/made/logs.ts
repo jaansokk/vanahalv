@@ -290,6 +290,8 @@ export interface PlankDoor {
   pull?: V2;
   surface?: SurfaceId;
   tone?: number;
+  /** How high its two hinges and battens are, in shares of the leaf. */
+  rows?: V2;
   seed: number;
 }
 
@@ -298,7 +300,7 @@ export interface PlankDoor {
  * foot, and reaches to +x, its front facing +z and its battens behind. Mirror it for one that hangs
  * on its other side (`mirrored` in ./kit).
  */
-export function plankDoor({ wide, high, thick = 0.042, board = 0.2, brace = false, pull, surface = "plankOld", tone = 1, seed }: PlankDoor): Drawn[] {
+export function plankDoor({ wide, high, thick = 0.042, board = 0.2, brace = false, pull, surface = "plankOld", tone = 1, rows: across = [0.16, 0.82], seed }: PlankDoor): Drawn[] {
   const random = mulberry32(seed * 977 + 5);
   const out: Drawn[] = [];
   const n = Math.max(2, Math.round(wide / board));
@@ -310,7 +312,7 @@ export function plankDoor({ wide, high, thick = 0.042, board = 0.2, brace = fals
     const g = put(hewn(w, h - foot, thick, 0.007, 0.0025), [(cuts[i]! + cuts[i + 1]!) / 2, foot + (h - foot) / 2, (i % 2 ? 0.003 : -0.003) + (random() - 0.5) * 0.006]);
     out.push({ surface, geometry: toned(g, (_x, y) => tone * (0.78 + 0.22 * Math.min(1, y / 0.5))) });
   }
-  const rows = [high * 0.16, high * 0.82];
+  const rows = across.map((k) => high * k);
   for (const y of rows) out.push({ surface, geometry: toned(put(hewn(wide - 0.08, 0.13, 0.035, 0.009, 0.003), [wide / 2, y, -thick / 2 - 0.016], [0, 0, (random() - 0.5) * 0.02]), tone * 0.95) });
   if (brace) {
     const [dx, dy] = [wide - 0.22, rows[1]! - rows[0]! - 0.14];

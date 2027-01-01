@@ -133,6 +133,8 @@ reflectedLight.directSpecular = vec3( 0.0 );
 const glitterTime = { value: 0 };
 const glitterClear = { value: 1 };
 const glitterSky = { value: new Color() };
+/** The sky that anything smooth gives back, as still water does: a uniform. */
+export const skyGivenBack: { readonly value: Color } = glitterSky;
 
 let still: boolean | null = null;
 

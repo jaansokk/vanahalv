@@ -3,8 +3,9 @@
 
 import { BoxGeometry, BufferAttribute, BufferGeometry } from "three";
 import { hash3 } from "../../random";
-import type { MadeThing } from "../contract";
-import { bent, cut, hewn, own, put, smooth, type Drawn, type V2, type V3 } from "../kit";
+import type { BodyBox, MadeThing } from "../contract";
+import { skin, toned } from "../growing";
+import { ball, bent, cut, hewn, own, put, smooth, type Drawn, type V2, type V3 } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { laid } from "./furniture";
 
@@ -132,13 +133,115 @@ const breadLoaf: MadeThing = {
   guessed: "Its size. No photograph of a farm loaf from here was found.",
 };
 
-const PEEL = { lift: 0.35, blade: [0.25, 0.85] as V2, wide: 0.45 };
+/** Half of a loaf broken in two: how many pieces round its crust and down it, how many of them are the corner that is torn off, and how far its own middle is from the whole loaf's. */
+const HALF = { sides: 30, rows: 16, corner: 8, out: 0.062 } as const;
+
+/** A half, its broken side towards -x. Turned round, another fits it. The corner towards -z comes off. */
+function half(): Drawn[] {
+  const { sides, rows, corner, out } = HALF;
+  const { waist } = LOAF;
+  const groups = new Map<string, { surface: SurfaceId; part?: string; points: number[]; faces: number[]; tones: number[] }>();
+  const into = (surface: SurfaceId, part?: string) => {
+    const key = `${surface}|${part ?? ""}`;
+    if (!groups.has(key)) groups.set(key, { surface, part, points: [], faces: [], tones: [] });
+    return groups.get(key)!;
+  };
+  const at = (i: number, j: number) => {
+    const p = crust(i / rows, (j / sides - 0.5) * Math.PI);
+    return { at: [p.at[0] - out, p.at[1], p.at[2]] as V3, tone: p.tone };
+  };
+  for (const [part, from, to] of [[undefined, corner, sides], ["corner", 0, corner]] as const) {
+    const g = into("breadFloured", part);
+    const [first, w] = [g.tones.length, to - from + 1];
+    for (let i = 0; i <= rows; i++) for (let j = from; j <= to; j++) {
+      const p = at(i, j);
+      g.points.push(...p.at);
+      g.tones.push(p.tone);
+    }
+    for (let i = 0; i < rows; i++) for (let j = 0; j < w - 1; j++) {
+      const q = first + i * w + j;
+      g.faces.push(q, q + 1 + w, q + w, q, q + 1, q + 1 + w);
+    }
+  }
+  // Where it was broken: crumb, torn and uneven, inside a rim of crust. `way` is the side of the plane that it is seen from.
+  const broken = (j: number, part: string | undefined, way: 1 | -1) => {
+    const a = (j / sides - 0.5) * Math.PI;
+    const n: V3 = [-Math.sin(a) * way, 0, Math.cos(a) * way];
+    const [rim, crumb] = [into("breadCrust", part), into("breadCrumb", part)];
+    const inside = (p: V3, by: number): V3 => [(p[0] + out) * (1 - by) - out, waist + (p[1] - waist) * (1 - by), p[2] * (1 - by)];
+    const rough = (p: V3, by: number): V3 => {
+      // It meets the crust, and the other side of the break, where it is even.
+      const k = (by < 0.1 || by > 0.9 ? 0 : 0.02) * (smooth(p[0] * 45 + 2, p[1] * 45, p[2] * 45) - 0.35);
+      return [p[0] + n[0] * k, p[1], p[2] + n[2] * k];
+    };
+    const strip = (g: typeof rim, from: (p: V3) => V3, to: (p: V3) => V3, tone: number) => {
+      const first = g.tones.length;
+      for (let i = 0; i <= rows; i++) {
+        const p = at(i, j).at;
+        g.points.push(...from(p), ...to(p));
+        g.tones.push(tone, tone);
+      }
+      for (let i = 0; i < rows; i++) {
+        const q = first + i * 2;
+        g.faces.push(...(way === 1 ? [q, q + 1, q + 2, q + 1, q + 3, q + 2] : [q, q + 2, q + 1, q + 1, q + 2, q + 3]));
+      }
+    };
+    strip(rim, (p) => p, (p) => inside(p, 0.05), 0.8);
+    for (const [k0, k1] of [[0.05, 0.3], [0.3, 0.62], [0.62, 0.999]] as const) strip(crumb, (p) => rough(inside(p, k0), k0), (p) => rough(inside(p, k1), k1), 1.3);
+  };
+  // Its broken side is in two, to either side of the loaf's middle, and the corner has two of its own.
+  broken(0, "corner", -1);
+  broken(sides, undefined, 1);
+  broken(corner, "corner", 1);
+  broken(corner, undefined, -1);
+  return [...groups.values()].map(({ surface, part, points, faces, tones }, i) => ({ surface, part, geometry: skin(points, faces, tones, i) }));
+}
+
+const breadHalf: MadeThing = {
+  id: "bread-half",
+  name: "Half a loaf of rye bread",
+  category: "prop",
+  settings: ["house", "yard", "road", "field"],
+  carry: true,
+  draw: half,
+  states: {
+    half: { label: "Half a loaf" },
+    torn: { label: "A corner torn off", seconds: 0.3, parts: { corner: { hidden: true } } },
+  },
+  body: [{ at: [0.012, 0.064, 0], size: [0.16, 0.128, 0.29] }],
+  references: breadLoaf.references,
+  changed: "The loaf of rye bread, broken across its middle.",
+  guessed: "How it breaks.",
+};
+/** How far each half's middle lies from the loaf's when the two are one, on either side along x: the one on +x as it is, the other turned round. */
+export const HALVES = HALF.out;
+
+const breadPiece: MadeThing = {
+  id: "bread-piece",
+  name: "Piece torn off a loaf",
+  category: "prop",
+  settings: ["house", "yard", "road", "field"],
+  carry: true,
+  draw: () => [
+    { surface: "breadCrumb", geometry: toned(put(ball(0.05, [1.15, 0.62, 0.85], 0.42, 2, 2.6), [0, 0.03, 0]), 1.3) },
+    // Its crust, on one side of it.
+    { surface: "breadFloured", geometry: toned(put(ball(0.052, [1.12, 0.36, 0.86], 0.3, 2, 2.2), [0.004, 0.047, -0.008], [-0.35, 0, -0.12]), 0.62) },
+  ],
+  body: [{ at: [0, 0.032, 0], size: [0.12, 0.066, 0.1] }],
+  references: breadLoaf.references,
+  changed: "A lump of the same bread, crust on one side.",
+  guessed: "Its shape.",
+};
+
+/** The two it rests on: where each is along it, how long that way, and how deep. */
+const BLOCKS = [[0.76, 0.17, 0.5], [-0.12, 0.15, 0.46]] as const;
+/** They are so low that whoever is to lie on it can step up. */
+const PEEL = { lift: 0.25, blade: [-0.4, 1.05] as V2, wide: 0.58, handle: -1.05 };
 const breadPeel: MadeThing = {
   id: "bread-peel",
   name: "Bread peel",
   category: "prop",
   settings: ["house", "yard"],
-  carry: true,
   draw: () => {
     const [from, to] = PEEL.blade;
     const w = PEEL.wide / 2;
@@ -148,22 +251,25 @@ const breadPeel: MadeThing = {
     const out: Drawn[] = [
       { surface: "woodScrubbed", part: "peel", geometry: put(laid(cut(blade, 0.03, [], 0.009)), [0, y, 0]) },
       // The handle, of one piece with the blade, thins out along it.
-      { surface: "woodScrubbed", part: "peel", geometry: bent([[-0.85, y, 0.004], [-0.5, y, -0.003], [-0.1, y, 0.002], [0.2, y, 0], [0.34, y + 0.001, 0], [0.46, y - 0.006, 0]], (t) => (t < 0.02 ? 0.021 : t > 0.84 ? 0.024 - 0.05 * (t - 0.84) : 0.0235), 10, 26) },
+      { surface: "woodScrubbed", part: "peel", geometry: bent([[PEEL.handle, y, 0.004], [-0.85, y, -0.003], [-0.62, y, 0.002], [from - 0.05, y, 0], [from + 0.09, y + 0.001, 0], [from + 0.21, y - 0.006, 0]], (t) => (t < 0.02 ? 0.021 : t > 0.84 ? 0.024 - 0.05 * (t - 0.84) : 0.0235), 10, 26) },
     ];
-    for (const [x, long, deep] of [[0.6, 0.17, 0.4], [-0.52, 0.15, 0.3]] as const) out.push({ surface: "woodDark", part: "blocks", geometry: put(hewn(long, x > 0 ? PEEL.lift + 0.0085 : PEEL.lift + 0.001, deep, 0.014, 0.003), [x, x > 0 ? PEEL.lift / 2 + 0.0042 : PEEL.lift / 2, 0.01]) });
+    for (const [x, long, deep] of BLOCKS) out.push({ surface: "woodDark", part: "blocks", geometry: put(hewn(long, PEEL.lift + 0.0085, deep, 0.014, 0.003), [x, PEEL.lift / 2 + 0.0042, 0.01]) });
     return out;
   },
   states: {
-    held: { label: "Held", parts: { peel: { at: [0, -PEEL.lift, 0] }, blocks: { hidden: true } } },
     laid: { label: "Laid on two blocks" },
+    blocks: { label: "Only its blocks", parts: { peel: { hidden: true } } },
   },
-  // Along the handle, so that her hands go to it.
-  body: [{ at: [0, 0.024, 0], size: [1.7, 0.048, 0.06] }],
+  body: [
+    { at: [(PEEL.blade[0] + PEEL.blade[1]) / 2, (PEEL.lift + 0.039) / 2, 0], size: [PEEL.blade[1] - PEEL.blade[0], PEEL.lift + 0.039, PEEL.wide], in: ["laid"] },
+    { at: [(PEEL.handle + PEEL.blade[0]) / 2, PEEL.lift + 0.024, 0], size: [PEEL.blade[0] - PEEL.handle, 0.05, 0.05], in: ["laid"] },
+    ...BLOCKS.map(([x, long, deep]): BodyBox => ({ at: [x, PEEL.lift / 2, 0.01], size: [long, PEEL.lift, deep], in: ["blocks"] })),
+  ],
   references: [
     { title: "Leivalabidas, AT _ 185 Aj 21:1", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425030", licence: "public domain", took: "Blade and round handle from one piece of wood, 1.59 m long, the handle 5 cm through and the blade 2 cm thick" },
     { title: "Leivalabidas, AT _ 160 Aj 6:5", maker: "maker not stated", year: "undated", collection: "A.H. Tammsaare Muuseum Vargamäel", url: "https://www.muis.ee/museaalview/3425239", licence: "public domain", took: "The blade's outline: straight sides, shoulders by the handle and rounded corners" },
   ],
-  changed: "The blade is far broader and thicker than the museum's, 45 cm where they have 23 and 28, so that a child can lie on it.",
+  changed: "The blade is far larger and thicker than the museum's, 58 cm broad where they have 23 and 28, and 145 cm long, so that a grown person can lie on it. The handle is shorter.",
   guessed: "The two blocks it rests on.",
 };
 
@@ -265,4 +371,4 @@ function joined(g: BufferGeometry): BufferGeometry {
   return out;
 }
 
-export default [breadLoaf, breadPeel, stick, twig, soap];
+export default [breadLoaf, breadHalf, breadPiece, breadPeel, stick, twig, soap];
