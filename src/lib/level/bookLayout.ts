@@ -66,12 +66,12 @@ export interface BookRoom {
 /** The share of the screen's height, from its top, that is the page's. Elli stands reading in the rest. */
 export const PAGE_SHARE = 0.67;
 
-/** The room for a book on a screen `width` by `height`. */
-export function bookRoom(width: number, height: number): BookRoom {
+/** The room for a book on a screen `width` by `height`, of which `sides` at the left and the right are a phone's camera's. */
+export function bookRoom(width: number, height: number, sides = 0): BookRoom {
   const upright = width <= 640 && height > width;
   const low = height <= 480;
   // Clear of the menu's button: beside the words, or on a phone held upright over them.
-  const side = upright ? 18 : low ? 50 : 76;
+  const side = (upright ? 18 : low ? 50 : 76) + sides;
   const top = upright ? 58 : low ? 8 : 28;
   const foot = low ? 0 : 12;
   const most = Math.min(28, Math.max(18, Math.min(width * 0.0175, height * 0.0275)));

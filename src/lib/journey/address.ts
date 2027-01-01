@@ -2,6 +2,7 @@
 // Going from one to the other loads the page anew, so nothing of a level's world is left behind on a
 // phone. Pure, so it can be tested.
 
+import { INSTALL_PARAM } from "../app/install";
 import type { Id } from "../level/contract";
 
 export type Screen = "camp" | "walk" | "level" | "figures" | "made";
@@ -43,3 +44,6 @@ export const levelAddress = (level: Id, { pathname, search }: Pick<Location, "pa
 
 /** Where the camp is, from a level at `path` with `search`. */
 export const campAddress = ({ pathname, search }: Pick<Location, "pathname" | "search">): string => `${pathname}${along(search, [])}`;
+
+/** Where the camp first asks to be installed, from the camp at `path` with `search` (../app/install.ts). */
+export const installAddress = ({ pathname, search }: Pick<Location, "pathname" | "search">): string => `${pathname}${along(search, [INSTALL_PARAM])}`;

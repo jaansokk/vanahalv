@@ -8,8 +8,10 @@ import { Stats } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import { flushSync } from "react-dom";
 import type { WebGLRenderer } from "three";
 import { analytics, useAnswer } from "./analytics";
+import { canFullscreen } from "./installing";
 import type { FrameSample } from "./lib/analytics/events";
 import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, type Preset } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
@@ -109,6 +111,7 @@ import { serif } from "./ui/serif";
 import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
+import { saysUpright, screenNow, useScreen, watchScreen, watchTurn } from "./ui/screen";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
@@ -148,9 +151,15 @@ const touch = wantsTouch({
   coarse: window.matchMedia?.("(pointer: coarse)").matches ?? false,
   param: params.get("touch"),
 });
-/** Whether the page is taller than wide, and with it whether the player holds a phone upright. */
-const portrait = window.matchMedia?.("(orientation: portrait)");
-const isUpright = () => phoneUpright(touch, window.screen, portrait?.matches ?? false);
+/**
+ * Whether the player holds a phone upright. In play the page as it is laid out says so. While a level
+ * loads, an iPhone may leave the page laid out sideways long after it was turned, and what the phone says
+ * itself counts too.
+ */
+const isUpright = (open: boolean) => {
+  const { width, height } = screenNow();
+  return phoneUpright(touch, window.screen, height > width || (!open && saysUpright()));
+};
 
 /** How long a line stays, and a failure's reason, in milliseconds. */
 const LINE_MS = 4000;
@@ -168,7 +177,6 @@ const NOTE_MS = 6000;
 /** How low a screen is a phone's held sideways, in px, as in styles.css, and how far the picture goes down there under a quote, in metres. */
 const LOW_SCREEN = 480;
 const QUOTE_LOWERS = -0.75;
-const canFullscreen = document.fullscreenEnabled === true;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
 const RESTORE_HOLD_MS = 600;
@@ -395,7 +403,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   // A phone held upright pauses it too, and asks to be turned, unless the menu is open. Behind that the
   // level goes on loading, for which it has to be drawn.
   const [menu, setMenu] = useState<MenuView | null>(null);
-  const [upright, setUpright] = useState(isUpright);
+  const [upright, setUpright] = useState(() => isUpright(false));
+  const pageNow = useScreen();
   const asksToTurn = upright && menu === null;
   const asksRef = useRef(asksToTurn);
   // Whether to record what happens in play is asked at the camp, and here of who comes straight to the
@@ -555,7 +564,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   /** Sets `book` as the player wants to read it on the screen as it is now, and gives its pages. */
   const setBook = useCallback(
     (book: Id): Pages => {
-      const room = bookRoom(window.innerWidth, window.innerHeight);
+      const { width, height, sides } = screenNow();
+      const room = bookRoom(width, height, sides);
       const as = { language: languageRef.current, quotes: quotesRef.current };
       const texts = (bookOf(module, book)?.passages ?? []).flatMap((id) => {
         const passage = module.passages?.find((p) => p.id === id);
@@ -600,8 +610,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       showPage();
     };
     again();
-    window.addEventListener("resize", again);
-    return () => window.removeEventListener("resize", again);
+    return watchScreen(again);
   }, [language, quotes, setBook, showPage]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
@@ -1409,19 +1418,22 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     const change = isFullscreen() ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     change.catch((e: unknown) => console.error("Could not change fullscreen", e));
   };
+  // It may have been turned between the level's first being worked out and its being drawn, and while a
+  // level loads a phone may not draw again for seconds.
+  useLayoutEffect(() => setUpright(isUpright(open)), [open]);
   // Turned back in the middle of play, a phone finds the menu open, so that play waits for the player's
   // thumbs, as it does after another app. Held upright from the start, it goes straight on.
   useEffect(() => {
     const onTurn = () => {
-      const now = isUpright();
-      setUpright(now);
-      if (!now && asksRef.current && metRef.current && stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
+      const now = isUpright(open);
+      // As they were before the turn: drawing changes them.
+      const inPlay = asksRef.current && metRef.current;
+      // Drawn with the turn itself, before loading takes the page's time again.
+      flushSync(() => setUpright(now));
+      if (!now && inPlay && stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
     };
-    // It may have been turned since the level was first drawn.
-    setUpright(isUpright());
-    portrait?.addEventListener("change", onTurn);
-    return () => portrait?.removeEventListener("change", onTurn);
-  }, []);
+    return watchTurn(onTurn);
+  }, [open]);
 
   // Loading isn't play, though the playthrough has begun: it is told as a stop of its own.
   useEffect(() => analytics?.tell(open ? "release" : "hold", { why: "loading" }), [open]);
@@ -1628,7 +1640,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const putBy = page !== null || state.world.ending !== null;
   useEffect(() => passages.hold({ putBy, staged, paused }), [passages, putBy, staged, paused]);
   const freshPassage = putBy || paused || (staged && fresh !== spoken) ? null : ((module.passages ?? []).find((p) => p.id === fresh) ?? null);
-  quoted.current = freshPassage !== null && where.view === "side" && window.innerHeight <= LOW_SCREEN;
+  quoted.current = freshPassage !== null && where.view === "side" && pageNow.height <= LOW_SCREEN;
   const pagePassages = page?.passages;
   const pageViews = useMemo(
     () => (spread === null ? [] : (pagePassages ?? []).flatMap((id) => (module.passages ?? []).filter((p) => p.id === id).map((p) => quoteView(p, spread.language, spread.quotes)))),
@@ -1728,9 +1740,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       {shown && <FailureVeil showing={shown} />}
       {!shown && <div className="level-veil" aria-hidden="true" data-kind="fade" data-phase={dark ? "dark" : "look"} style={{ "--phase-ms": "450ms" } as CSSProperties} />}
       <div ref={covered} data-touch={touch}>
-        {touch && !ended && !paused && !shown && (
+        {touch && open && !ended && !paused && !shown && (
           <TouchControls
-            prompt={page ? turns && plain(t(turns)) : offer && open && !staged ? plain(t(offer.prompt, offer.name)) : null}
+            prompt={page ? turns && plain(t(turns)) : offer && !staged ? plain(t(offer.prompt, offer.name)) : null}
             reading={page !== null}
             glows={passed && page === null}
             interactLabel={<Words words={t("@interact")} mode={language} />}
@@ -1779,7 +1791,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
         />
         <BookPage shown={page} words={words} views={pageViews} layout={spread?.layout ?? null} room={spread?.room ?? null} plan={reading.current && planOf(reading.current)} mode={language} paused={paused} onClose={onCloseBook} onTurned={onLineTurned} />
       </div>
-      {asksToTurn && <TurnPhone mode={language} />}
+      {asksToTurn && <TurnPhone mode={language} across={pageNow.width > pageNow.height ? Math.min(window.screen.width, window.screen.height) : undefined} />}
       {asking && open && (
         <AskFirst
           whole={records}

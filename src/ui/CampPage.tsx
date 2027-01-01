@@ -24,8 +24,8 @@ interface CampPageProps {
  * is seen until the player asks for one.
  */
 export function CampPage({ view, screen, mode, paused }: CampPageProps) {
-  const { width, height } = screen;
-  const layout = useMemo(() => layoutPromise(view, campRoom({ width, height }), serif()), [view, width, height]);
+  const { width, height, sides, foot } = screen;
+  const layout = useMemo(() => layoutPromise(view, campRoom({ width, height, sides, foot }), serif()), [view, width, height, sides, foot]);
   const leaf = layout.leaves[0]!;
   const plan = useMemo(() => planPage(leaf.units.flat().flatMap((u) => u.original)), [leaf]);
   const views = useMemo(() => [view], [view]);

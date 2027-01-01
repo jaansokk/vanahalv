@@ -19,12 +19,14 @@ export function wantsTouch(d: Device): boolean {
 /** The shortest side a tablet's screen has at least, in CSS pixels. A phone's is shorter. */
 export const TABLET_SIDE = 600;
 
+/** Whether the game is played on a phone. `touch` is whether the touch controls show, `screen` the whole screen in CSS pixels, either way round. */
+export const isPhone = (touch: boolean, screen: { width: number; height: number }): boolean => touch && Math.min(screen.width, screen.height) < TABLET_SIDE;
+
 /**
  * Whether the player holds a phone upright, where a level isn't played: they are asked to turn it.
- * `touch` is whether the touch controls show, `screen` the whole screen in CSS pixels, either way
- * round, and `portrait` whether the page is taller than wide. A tablet plays either way, so that one
+ * `portrait` is whether the page is taller than wide. A tablet plays either way, so that one
  * held sideways with the page in a narrow half of its screen isn't asked in vain.
  */
 export function phoneUpright(touch: boolean, screen: { width: number; height: number }, portrait: boolean): boolean {
-  return touch && portrait && Math.min(screen.width, screen.height) < TABLET_SIDE;
+  return portrait && isPhone(touch, screen);
 }

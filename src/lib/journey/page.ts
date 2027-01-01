@@ -8,6 +8,10 @@ import { pagePhrases, type PassageView } from "../level/passages";
 export interface Screen {
   width: number;
   height: number;
+  /** How much of its left and right a phone's camera takes, in pixels, or none. */
+  sides?: number;
+  /** How much of its foot the bar an iPhone draws there takes, in pixels, or none. */
+  foot?: number;
 }
 
 /** Up to this height a screen is low, as a phone's held sideways, and the stars stand beside the way to sleep (../../styles.css). */
@@ -15,16 +19,17 @@ export const LOW = 480;
 
 /**
  * What else stands on the screen, in pixels, as the stylesheet has it: how far down the camp's line
- * begins, as a share of the height or in pixels, how high all but the passage is, and how much of the
- * width is not the passage's.
+ * begins, as a share of the height or in pixels, how high all but the passage is, how much of the width
+ * is not the passage's, and how far from the screen's foot the credit stands, which a bar there lifts.
  */
-const REST = { low: { top: 10, others: 136, sides: 140 }, high: { share: 0.2, others: 258, sides: 44 } } as const;
+const REST = { low: { top: 10, others: 136, sides: 140, credit: 6 }, high: { share: 0.2, others: 258, sides: 44, credit: 10 } } as const;
 
-export function campRoom({ width, height }: Screen): BookRoom {
+export function campRoom({ width, height, sides: taken = 0, foot = 0 }: Screen): BookRoom {
   const low = height <= LOW;
   const top = low ? REST.low.top : height * REST.high.share;
-  const { others, sides } = low ? REST.low : REST.high;
-  return { side: sides / 2, top, foot: 0, width: width - sides, height: height - top - others, most: bookRoom(width, height).most };
+  const { others, sides: apart, credit } = low ? REST.low : REST.high;
+  const sides = apart + 2 * taken;
+  return { side: sides / 2, top, foot: 0, width: width - sides, height: height - top - others - Math.max(0, foot - credit), most: bookRoom(width, height).most };
 }
 
 /** `view` set on one page in `room`: where even the smallest letters don't fit, it goes on under the screen's foot, and the camp scrolls. */
