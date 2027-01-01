@@ -1,7 +1,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Bone, DoubleSide, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type AnimationClip, type Box3, type MeshStandardMaterial, type Object3D } from "three";
+import { Bone, DoubleSide, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type AnimationClip, type Box3, type Material, type MeshStandardMaterial, type Object3D } from "three";
 import bodyUrl from "../../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
 import { Bearing, type Palms } from "../../lib/figures/borne";
@@ -155,7 +155,7 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
-const fadedOf = (m: MeshStandardMaterial): MeshStandardMaterial => Object.assign(m.clone(), { transparent: true });
+const fadedOf = <M extends Material>(m: M): M => Object.assign(m.clone(), { transparent: true });
 
 function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
@@ -180,7 +180,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => {
     copy.mesh.material = material;
-    willWear(copy.mesh, (m) => fadedOf(m as MeshStandardMaterial));
+    willWear(copy.mesh, fadedOf);
     return () => {
       icing.step(null, () => null);
       for (const m of fading.current ?? []) m.dispose();
