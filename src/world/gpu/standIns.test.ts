@@ -2,7 +2,7 @@ import { Bone, BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMes
 import { describe, expect, it } from "vitest";
 import { sampleBurst } from "../Burst";
 import { faderOf } from "../faders";
-import { drawnInTurn, standIns, willWear } from "./standIns";
+import { discard, drawnInTurn, standIns, willWear } from "./standIns";
 
 const scene = (...things: Object3D[]) => new Scene().add(...things);
 const box = (material = new MeshStandardMaterial()) => new Mesh(new BoxGeometry(), material);
@@ -75,5 +75,17 @@ describe("what stands in for a level's things while it opens", () => {
     expect(seen).toEqual([stands.slice(0, 2), stands.slice(2, 4), stands.slice(4)]);
     expect(into.children).toHaveLength(0);
     expect(next()).toBe(true);
+  });
+
+  it("is let go of with the scene it was for, and what it wore is kept", () => {
+    const [into, wood] = [new Scene(), new MeshStandardMaterial()];
+    const stands = standIns(scene(box(wood))) as Mesh[];
+    drawnInTurn(into, stands, 2)();
+    const gone: string[] = [];
+    stands[0]!.geometry.addEventListener("dispose", () => gone.push("shape"));
+    wood.addEventListener("dispose", () => gone.push("wood"));
+    discard(stands);
+    expect(gone).toEqual(["shape"]);
+    expect(into.children).toHaveLength(0);
   });
 });

@@ -108,3 +108,11 @@ export function drawnInTurn(scene: Object3D, stands: readonly Object3D[], each: 
     return false;
   };
 }
+
+/** Lets go of `stands`, once what they stand in for is gone. What they wear is the things' own. */
+export function discard(stands: readonly Object3D[]): void {
+  for (const s of stands) {
+    s.parent?.removeFromParent();
+    (s as Drawn).geometry.dispose();
+  }
+}

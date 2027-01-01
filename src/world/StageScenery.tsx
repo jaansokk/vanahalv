@@ -8,6 +8,7 @@ import { live } from "../lib/atmosphere";
 import type { Rect } from "../lib/buildings";
 import { ASSETS } from "../lib/casting";
 import { TEXTILE_RAIL, buildingPlacement, sceneryOf, waterOf, type Piece, type StageDef, type Variant } from "../lib/stages";
+import { Awaited } from "./Awaited";
 import { HeritageBuilding } from "./HeritageBuildings";
 import { TextileRail } from "./HeritagePatterns";
 import { HeritageProps } from "./HeritageProps";
@@ -60,7 +61,7 @@ function ModelPiece({ piece }: { piece: Extract<Piece, { kind: "model" }> }) {
     <group position={[x, 0, z]} rotation={[0, rotation, 0]}>
       {/* A model that can't be loaded leaves its spot empty, and the console says why. */}
       <ModelBoundary key={id} id={id} fallback={null}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Awaited />}>
           <KitModel id={id} size={size} />
         </Suspense>
       </ModelBoundary>
