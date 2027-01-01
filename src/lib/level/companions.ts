@@ -48,7 +48,7 @@ export const COMPANIONS = Object.freeze({
   moved: 0.12,
   /** How far from its place one still is beside it, having made way for Elli: it lets her stand there. */
   beside: 1.2,
-  /** How far Elli has gone from where she stood in the only way of one that gave up, before it tries again. */
+  /** How far Elli has gone from where she stood in the only way of one that gave up, at the most, before it tries again. */
   again: 1,
   /** How long one looks for no other way round after it has looked. */
   rest: 1.5,
@@ -89,8 +89,8 @@ export interface Walker extends Vec3 {
   stands?: Spot;
   /** Where Elli stood in its only way to its place as it gave up, if she did: it tries again once she has gone from there. */
   barred?: Flat;
-  /** Its way to where it waits: how far it has left to go, for how long it has come no nearer, more than nearer, and how often it has looked for a way round. */
-  tries?: { left: number; late: number; plans: number };
+  /** Its way to where it waits: how far it has left to go, for how long it has come no nearer, more than nearer, how often it has found a way round, and whether it is without one: it hasn't looked yet, or there was none when it last did. */
+  tries?: { left: number; late: number; plans: number; none: boolean };
   /** For how long it has been far from Elli and out of the frame. */
   lost: number;
   /** For how long something has kept it from going on, the way round it goes, and how long it looks for no other. */
@@ -1078,14 +1078,22 @@ class Stepping {
   /** Goes to where it waits, and back there once Elli has let it. */
   wait(w: Walker, dt: number): void {
     if (!w.to) w.to = { x: w.x, y: w.y, z: w.z };
-    if (w.stands && groundDistance(w, w.stands) <= COMPANIONS.moved && !(w.barred && groundDistance(w.barred, this.feet) > COMPANIONS.again)) return;
+    if (w.stands && groundDistance(w, w.stands) <= COMPANIONS.moved && !this.cleared(w)) return;
     w.stands = w.barred = undefined;
     // Not back into her way while she stands on its place, once it has made way for her. From further off it comes as near as it can.
     const off = groundDistance(w, w.to);
     if (!w.tries && off > COMPANIONS.there && off < COMPANIONS.beside && groundDistance(w.to, this.feet) < laneRoom() + 0.1) return;
-    const { left: was, late, plans } = w.tries ?? { left: Infinity, late: 0, plans: 0 };
+    let { left: was, late, plans, none } = w.tries ?? { left: Infinity, late: 0, plans: 0, none: true };
     // Where others already stand between it and its place, it would push them about for good, and they it.
     const there = groundDistance(w, w.to) <= COMPANIONS.there;
+    // Without a way it looks once more before it gives up: Elli may have gone on since it found none, as from a doorway.
+    if (!there && none && late > COMPANIONS.gives && plans <= COMPANIONS.tries) {
+      if (this.planned) return;
+      w.rest = 0;
+      this.plan(w, w.to);
+      none = w.noWay !== null;
+      if (!none) [was, late, plans] = [Infinity, 0, plans + 1];
+    }
     if (there || late > COMPANIONS.gives || plans > COMPANIONS.tries) {
       Object.assign(w, { stands: { x: w.x, z: w.z }, barred: !there && this.bars(w, w.to) ? { x: this.feet.x, z: this.feet.z } : undefined, tries: undefined, path: [], stuck: 0, keeping: false, noWay: null });
       return;
@@ -1096,7 +1104,19 @@ class Stepping {
     const left = leftOf(w, w.to);
     // A step round something may lead away for a while. To and fro is no headway.
     const nearer = was - left > 0.3 * paced(SPEED.walk) * dt;
-    w.tries = planned ? { left, late: 0, plans: plans + 1 } : { left, late: Math.max(0, late + (nearer ? -dt / 2 : dt)), plans };
+    none = w.noWay !== null || (none && !planned);
+    w.tries = planned ? { left, late: 0, plans: plans + 1, none } : { left, late: Math.max(0, late + (nearer ? -dt / 2 : dt)), plans, none };
+  }
+
+  /** Whether Elli, who stood in its only way as `w` gave up, has gone from there: far enough, or only a step or two, as from a doorway to beside it, where she leaves it room. */
+  cleared(w: Walker): boolean {
+    const gone = w.barred ? groundDistance(w.barred, this.feet) : 0;
+    if (gone > COMPANIONS.again) return true;
+    if (gone < COMPANIONS.moved || w.rest > 0 || this.planned) return false;
+    // To look for that takes as long as to look for a way.
+    this.planned = true;
+    w.rest = COMPANIONS.rest;
+    return !this.bars(w, w.to!);
   }
 
   /** Whether it is Elli who keeps `w` from `goal`, as in a doorway: there is a way, but not with her where she stands. */

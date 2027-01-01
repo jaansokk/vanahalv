@@ -348,6 +348,52 @@ describe("keeping out of Elli's way", () => {
     expect(o.wrong).toEqual([]);
   });
 
+  it("goes there by the doorway however soon she has gone on from it, and whether or not it had given up by then", { timeout: 60_000 }, () => {
+    const wall = (id: string, z: [number, number]): ShapeDef => block(id, [2, 2.2], z);
+    const left: string[] = [];
+    for (const speed of [WALK(), RUN()]) {
+      for (let waits = 0; waits < 5; waits += 0.2) {
+        const o = outing(walkLevel({ shapes: [wall("left", [-8, -0.45]), wall("right", [0.45, 8])], companions: [FIVE[0]!] }));
+        goTo(o, { x: 2.1, z: 0 }, WALK(), 5);
+        tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 5, z: 3 } } } });
+        stand(o, waits);
+        goTo(o, { x: 4.5, z: -3 }, speed, 3);
+        stand(o, 12);
+        if (from(o, "ash", { x: 5, z: 3 }) > 0.15) left.push(`${waits.toFixed(1)} s at ${speed.toFixed(1)} m/s`);
+        expect(o.wrong).toEqual([]);
+      }
+    }
+    expect(left).toEqual([]);
+  });
+
+  it("goes there too once she has only stepped from the doorway to beside it", () => {
+    const wall = (id: string, z: [number, number]): ShapeDef => block(id, [2, 2.2], z);
+    const o = outing(walkLevel({ shapes: [wall("left", [-8, -0.45]), wall("right", [0.45, 8])], companions: [FIVE[0]!] }));
+    goTo(o, { x: 2.1, z: 0 }, WALK(), 5);
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 5, z: 3 } } } });
+    stand(o, 10);
+    goTo(o, { x: 2.75, z: -0.65 }, WALK());
+    expect(Math.hypot(o.feet.x - 2.1, o.feet.z)).toBeLessThan(COMPANIONS.again);
+    stand(o, 12);
+    expect(from(o, "ash", { x: 5, z: 3 })).toBeLessThan(0.15);
+    expect(o.wrong).toEqual([]);
+  });
+
+  it("gives up where another waits in the only doorway, and shoves no more, whatever she does", () => {
+    const wall = (id: string, z: [number, number]): ShapeDef => block(id, [2, 2.2], z);
+    const o = outing(walkLevel({ shapes: [wall("left", [-8, -0.45]), wall("right", [0.45, 8])], companions: [FIVE[0]!, FIVE[1]!] }));
+    tell(o, { companions: { ash: { doing: "waiting" }, birch: { doing: "waiting", place: { location: "yard", x: 2.1, z: 0 } } } });
+    stand(o, 8);
+    tell(o, { companions: { ash: { doing: "waiting", place: { location: "yard", x: 5, z: 3 } } } });
+    stand(o, 15);
+    expect(walker(o, "ash").x).toBeLessThan(2);
+    const kept = spots(o);
+    goTo(o, { x: -3, z: 2 }, WALK());
+    stand(o, 10);
+    for (const { id, ...at } of kept) expect(from(o, id, at), id).toBeLessThan(0.05);
+    expect(o.wrong).toEqual([]);
+  });
+
   it("comes in at a door to beside her when she stands on the very spot where it is to wait, and onto it once she has left it", () => {
     const wall = (id: string, z: [number, number]): ShapeDef => block(id, [2, 2.2], z);
     // The door is well to a side of the straight way there.
