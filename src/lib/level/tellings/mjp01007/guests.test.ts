@@ -5,9 +5,11 @@ import type { Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { goTo, RUN, walker } from "../../companionsTesting";
 import { goes, offered } from "../../playTesting";
+import { SEATS } from "./houses";
 import { plays } from "./plays";
+import { ROOM } from "./room";
 import { STANDS, through } from "./through";
-import { FENCE, HE_WAITS, POOR_DOOR } from "./way";
+import { beforeIt, by, FENCE, HE_WAITS, POOR_DOOR } from "./way";
 
 const enough = through(level).find((s) => s.name === "enough")!.state;
 const here = (x: number, z: number): Place => ({ location: "poor-yard", x, z });
@@ -78,5 +80,75 @@ describe("the talk by the window", () => {
     const talks = () => play.happened.some((h) => h.id === "the-confidence");
     play.runs(50, talks);
     expect(talks(), JSON.stringify({ at: play.o.feet, happened: play.happened })).toBe(true);
+  });
+});
+
+describe("Elli behind the bench, as his kin come in to sit there", () => {
+  const KIN = ["kinsman", "kinswoman"] as const;
+  const called = through(level).find((s) => s.name === "the-guests-come")!.state;
+  const [HIS, , HERS] = SEATS.bench.map(beforeIt) as [Place, Place, Place];
+  const ITS_END = by(2.3, -2.2);
+  /** In the corner that she comes out to, clear of their way. */
+  const CORNER = by(3.5, -2.4);
+  const room = ({ x, z }: { x: number; z: number }): Place => ({ location: ROOM, x, z, y: POOR_DOOR.floor });
+  const sit = (play: ReturnType<typeof plays>) => KIN.every((id) => walker(play.o, id).sit);
+  const counts = (play: ReturnType<typeof plays>, id: string) => play.happened.filter((h) => h.id === id).length;
+  /** Both have sat down by their own places, nobody went through her, and she is out in the corner. */
+  const over = (play: ReturnType<typeof plays>) => {
+    expect(sit(play), JSON.stringify({ at: play.o.feet, happened: play.happened })).toBe(true);
+    for (const [id, place] of [["kinsman", HIS], ["kinswoman", HERS]] as const) expect(Math.hypot(walker(play.o, id).x - place.x, walker(play.o, id).z - place.z), id).toBeLessThan(0.5);
+    expect(play.o.wrong).toEqual([]);
+  };
+
+  it.each([
+    ["the first one's place", HIS],
+    ["the second one's", HERS],
+    ["the free one between them", beforeIt(SEATS.bench[1]!)],
+    ["its open end", ITS_END],
+  ])("comes out to let them in, a moment after they have come to wait for her: from %s", { timeout: 60_000 }, (_, at) => {
+    const play = plays(called, room(at));
+    const waits = () => Math.hypot(walker(play.o, "kinsman").x - by(3.35, 0).x, walker(play.o, "kinsman").z - by(0, -1.25).z) < 0.3;
+    play.runs(20, waits);
+    const came = play.time();
+    play.runs(12, () => sit(play));
+    over(play);
+    expect(counts(play, "she-comes-out-for-them")).toBe(1);
+    expect(play.happened.find((h) => h.id === "she-comes-out-for-them")!.t - came).toBeLessThan(2);
+    expect(Math.hypot(play.o.feet.x - CORNER.x, play.o.feet.z - CORNER.z)).toBeLessThan(0.5);
+  });
+
+  it.each([
+    ["before he is at the bench", 9.5],
+    ["as he goes in there", 11],
+    ["with him a step behind her, and the other behind him", 12],
+    ["with him right beside her", 12.5],
+  ])("has them go back out for her where she got to his place just before him: %s", { timeout: 60_000 }, (_, seconds) => {
+    const play = plays(called, room(CORNER));
+    play.runs(seconds);
+    play.o.feet = { ...HIS, y: POOR_DOOR.floor };
+    play.runs(16, () => sit(play));
+    over(play);
+    expect(counts(play, "she-comes-out-for-them")).toBe(1);
+  });
+
+  it.each([
+    ["in the corner beyond their way in", CORNER],
+    ["by the bed, at the other end of the bench", by(-0.28, -2.39)],
+    ["across from them, past the table's end", by(2.6, 0.6)],
+  ])("is left where she is, in nobody's way: %s", { timeout: 60_000 }, (_, at) => {
+    const play = plays(called, room(at));
+    play.runs(20, () => sit(play));
+    over(play);
+    expect(play.happened.filter((h) => /bench|comes-out|behind-it/.test(h.id))).toEqual([]);
+    expect(Math.hypot(play.o.feet.x - at.x, play.o.feet.z - at.z)).toBeLessThan(0.05);
+  });
+
+  it("doesn't turn him back by coming in after him, and the other waits for her", { timeout: 60_000 }, () => {
+    const play = plays(called, room(CORNER));
+    play.runs(12.5);
+    play.o.feet = { ...by(1.65, -2.39), y: POOR_DOOR.floor };
+    play.runs(16, () => sit(play));
+    over(play);
+    expect([counts(play, "kinsman-waits-by-the-bench"), counts(play, "kinswoman-waits-by-the-bench")]).toEqual([0, 1]);
   });
 });

@@ -105,6 +105,14 @@ describe("the feast", () => {
     }
   });
 
+  it("goes on once she has gone out from behind the bench by herself while they were to wait for her there, and after a reload then", () => {
+    const play = begins(beckoned, { ...beforeIt(SEATS.bench[0]!), y: POOR_DOOR.floor });
+    expect(until(play, "kinswoman-waits-by-the-bench", 5)).toBe(true);
+    const back = begins(resumed(level, play.o.state));
+    play.o.feet = { ...ASIDE, y: 0 };
+    for (const now of [play, back]) expect(until(now, "the-confidence", 60), JSON.stringify(now.happened)).toBe(true);
+  });
+
   it("goes on wherever she runs to meanwhile, and she hasn't to come back for it", () => {
     const play = begins(beckoned);
     goTo(play.o, { x: STEP.x - 5, z: 1 }, RUN());
