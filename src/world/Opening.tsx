@@ -1,26 +1,34 @@
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import type { Group } from "three";
-import { standIns } from "./faders";
+import type { Object3D } from "three";
+import { drawnInTurn, standIns } from "./gpu/standIns";
 
 /** How many frames the world is drawn unseen first: by then Elli stands in her place, the picture has come to her, and everyone else is in. */
 const FRAMES = 10;
-/** The one of them in which the shaders of what fades are made: by then it is all there. */
-const FADES = 6;
+/** The one of them from which on the shaders of all there is are made: by then it is all there. */
+const MAKES = 6;
+/** For how many kinds of things in each frame. */
+const EACH = 8;
 
 /**
- * Tells once the world, all its models loaded, has been drawn for a few frames and can be shown. The shaders of
- * the walls that fade are put together among them, and not as Elli walks in, when play would stand still for it.
+ * Tells once the world, all its models loaded, has been drawn for a few frames and can be shown. All its shaders
+ * are made among them (./gpu/standIns.ts), and not as a thing first comes into sight, when play would stand
+ * still for it. `coming` makes one of each kind that isn't in the world yet and may come into it.
  */
-export function Opening({ onOpen }: { onOpen: () => void }) {
+export function Opening({ onOpen, coming }: { onOpen: () => void; coming?: () => readonly Object3D[] }) {
   const scene = useThree((s) => s.scene);
   const drawn = useRef(0);
-  const stands = useRef<Group | null>(null);
+  const made = useRef<{ stands: readonly Object3D[]; all: () => boolean } | null>(null);
   useFrame(() => {
     drawn.current += 1;
-    if (drawn.current === FADES) scene.add((stands.current = standIns()));
-    else stands.current?.removeFromParent();
-    if (drawn.current === FRAMES) onOpen();
+    if (drawn.current < MAKES) return;
+    if (!made.current) {
+      const stands = standIns(scene, coming?.());
+      made.current = { stands, all: drawnInTurn(scene, stands, EACH) };
+    }
+    // Until they are all made, its frames don't count.
+    if (!made.current.all()) drawn.current = Math.min(drawn.current, FRAMES - 1);
+    else if (drawn.current === FRAMES) onOpen();
   });
   return null;
 }

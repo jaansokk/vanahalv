@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Color, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Mesh } from "three";
+import { Color, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Mesh } from "three";
 import { NodeMaterial } from "three/webgpu";
 import { lastsFor, type Grain } from "../lib/level/bursts";
 import { sceneAir } from "./Fire";
@@ -64,6 +64,27 @@ export function grainMaterial() {
   return { m, u };
 }
 
+/** A sheet for each of `grains`, with what its material is to know of it. */
+function sheetsOf(grains: readonly Grain[]): InstancedBufferGeometry {
+  const sheet = new PlaneGeometry(1, 1);
+  const g = new InstancedBufferGeometry();
+  g.index = sheet.index;
+  g.setAttribute("position", sheet.attributes.position!);
+  g.setAttribute("uv", sheet.attributes.uv!);
+  g.instanceCount = grains.length;
+  const c = new Color();
+  const list = (of: (g: Grain) => readonly number[], size: number, name: string) => g.setAttribute(name, new InstancedBufferAttribute(new Float32Array(grains.flatMap(of)), size));
+  list((p) => p.from, 3, "aFrom");
+  list((p) => p.drifts, 3, "aDrifts");
+  list((p) => [p.stops, p.falls, p.floor, p.born], 4, "aGoes");
+  list((p) => [p.lasts, p.size[0], p.size[1], p.thick], 4, "aIs");
+  list((p) => [...c.set(p.colour).toArray(), p.glows], 4, "aTone");
+  return g;
+}
+
+/** One burst that nobody sees, to have its shader made before the first comes (./gpu/standIns.ts). */
+export const sampleBurst = (): Mesh => new Mesh(sheetsOf([]), grainMaterial().m);
+
 /**
  * Plays `grains` once from when it is mounted, `lit` being how bright what doesn't glow is where it
  * stands, from 0 to 1, and `fogged` how much of the air's fog it goes into: little of it indoors. Its
@@ -75,22 +96,7 @@ export function Burst({ grains, lit = 0.6, fogged = 0.2 }: { grains: readonly Gr
   const height = useThree((s) => s.size.height * s.viewport.dpr);
   const projection = useThree((s) => s.camera.projectionMatrix);
   const seconds = useMemo(() => lastsFor(grains), [grains]);
-  const geometry = useMemo(() => {
-    const sheet = new PlaneGeometry(1, 1);
-    const g = new InstancedBufferGeometry();
-    g.index = sheet.index;
-    g.setAttribute("position", sheet.attributes.position!);
-    g.setAttribute("uv", sheet.attributes.uv!);
-    g.instanceCount = grains.length;
-    const c = new Color();
-    const list = (of: (g: Grain) => readonly number[], size: number, name: string) => g.setAttribute(name, new InstancedBufferAttribute(new Float32Array(grains.flatMap(of)), size));
-    list((p) => p.from, 3, "aFrom");
-    list((p) => p.drifts, 3, "aDrifts");
-    list((p) => [p.stops, p.falls, p.floor, p.born], 4, "aGoes");
-    list((p) => [p.lasts, p.size[0], p.size[1], p.thick], 4, "aIs");
-    list((p) => [...c.set(p.colour).toArray(), p.glows], 4, "aTone");
-    return g;
-  }, [grains]);
+  const geometry = useMemo(() => sheetsOf(grains), [grains]);
   const { m: material, u } = useMemo(grainMaterial, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);

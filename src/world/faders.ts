@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type MeshStandardMaterial, type Object3D, type Points } from "three";
+import type { Material, Mesh, MeshStandardMaterial, Object3D, Points } from "three";
 import { opacityAt } from "../lib/level/fading";
+import { willWear } from "./gpu/standIns";
 
 /**
  * The layer of what has faded away. The picture's camera doesn't look at it, and the sun's and the moon's do
@@ -62,6 +63,7 @@ export function faderOf(object: Object3D, key: string, withShadows: boolean): Fa
       throughs.set(solid, through);
     }
     fader.meshes.push({ mesh, solid, through });
+    willWear(mesh, () => through);
   });
   return fader;
 }
@@ -88,28 +90,4 @@ export function fadeTo(f: Fader, gone: number): void {
 export function unfade(f: Fader): void {
   fadeTo(f, 0);
   for (const { through } of f.meshes) through.dispose();
-}
-
-/**
- * For each material of what fades, solid and see-through, a triangle of no size that is otherwise made as what
- * wears it. Drawn once, they have the shaders put together before they are needed. The walls themselves would
- * do it too, but take their shapes to the chip with them, all at once while the level loads.
- */
-export function standIns(): Group {
-  const group = new Group();
-  const has = new Set<Material>();
-  for (const f of faders)
-    for (const { mesh, solid, through } of f.meshes)
-      for (const material of [solid, through]) {
-        if (has.has(material)) continue;
-        has.add(material);
-        const geometry = new BufferGeometry();
-        for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
-          const Numbers = a.array.constructor as Float32ArrayConstructor;
-          geometry.setAttribute(name, new BufferAttribute(new Numbers(3 * a.itemSize), a.itemSize, a.normalized));
-        }
-        const { receiveShadow, castShadow } = mesh;
-        group.add(Object.assign(new Mesh(geometry, material), { receiveShadow, castShadow, frustumCulled: false }));
-      }
-  return group;
 }

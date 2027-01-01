@@ -38,6 +38,16 @@ export interface PlayRun {
   triangles: number;
   /** What the graphics said was wrong, if anything. */
   trouble: readonly string[];
+  /** Each shader first made while it was played, by the material's name, and when, in the pictures' own time. Every picture waits for one. */
+  shaders: readonly { name: string; at: number }[];
+}
+
+/** How many shaders are named. */
+const NAMED = 12;
+function shadersMade(shaders: PlayRun["shaders"], from: number): string {
+  if (shaders.length === 0) return "  No shader was first made during play.";
+  const named = shaders.slice(0, NAMED).map(({ name, at }) => `${name} at ${Math.round((at - from) / 1000)} s`);
+  return `  Shaders first made during play: ${shaders.length}, which the chip was held up for (${named.join(", ")}${shaders.length > NAMED ? " …" : ""}).`;
 }
 
 /** The three longest waits for a picture, when they came, and what took the time. */
@@ -49,7 +59,7 @@ function longest(pictures: readonly Timed[], from: number): string[] {
     .map((p) => `${Math.round(p.gap)} ms at ${Math.round((p.at - from) / 1000)} s (the game's work ${Math.round(p.work)}, the chip after it ${Math.round(p.rest)}, handing over ${Math.round(p.waits)})`);
 }
 
-export function playReport({ place, from, pictures, flickers, size, by, calls, triangles, trouble }: PlayRun): string[] {
+export function playReport({ place, from, pictures, flickers, size, by, calls, triangles, trouble, shaders }: PlayRun): string[] {
   const perSecond = rates(pictures.map((p) => p.at), from);
   const gaps = pictures.slice(1).map((p, i) => p.at - pictures[i]!.at);
   const late = pictures.slice(-Math.ceil(pictures.length / 3));
@@ -61,6 +71,7 @@ export function playReport({ place, from, pictures, flickers, size, by, calls, t
     `  ${perSecond.map((_, i) => String(Math.round(middle(pictures.filter((p) => p.at > from + i * EACH_MS && p.at <= from + (i + 1) * EACH_MS).map((p) => p.work + p.rest)))).padStart(3)).join(" ")}`,
     `  The least in ten seconds: ${perSecond.length > 0 ? Math.round(Math.min(...perSecond)) : "–"}. The longest wait for a picture: ${ms(Math.max(...gaps))} ms, and 19 times in 20 within ${ms(worst(gaps))}.`,
     `  The longest waits: ${longest(pictures, from).join("; ")}.`,
+    shadersMade(shaders, from),
     flickers.length > 0 ? `  FLICKER at ${flickers.map((t) => Math.round(t / 1000)).join(", ")} s` : "  No flicker was tapped.",
     ...(trouble.length > 0 ? [`  TROUBLE: ${trouble.join("; ")}`] : []),
     `In the last third, for each picture:`,

@@ -28,6 +28,7 @@ A name the level doesn't have shows the ones it has. A player's save is read and
 - **The game's work while the chip draws** is play, the physics and the handing over of the picture after, all done while the graphics chip draws the one before ([pace.ts](../gpu/pace.ts)).
 - **The chip draws on after that** is how long the chip alone holds the picture up. Where it is near 0, the game's work takes the longest, and drawing less won't help.
 - **The load before this one was cut off** means the page was started anew without being left, as Safari does when a page runs out of memory or its graphics fail. It says how far that load had come.
+- **Shaders first made during play** are named with when they came. The chip is held up for each, the first time a device meets it, so there should be none ([standIns.ts](../gpu/standIns.ts)).
 - **The chip waits** is the time it has nothing to do. Keep it short: an iPhone 16 slows its chip down when it waits for a few ms in every picture, and then draws less than half as many.
 
 ## Which builds have it

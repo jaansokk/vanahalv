@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Layers, Mesh, MeshStandardMaterial } from "three";
 import { afterEach, describe, expect, it } from "vitest";
-import { faderOf, faders, fadeTo, SHADED_BY, standIns, unfade } from "./faders";
+import { faderOf, faders, fadeTo, SHADED_BY, unfade } from "./faders";
 
 afterEach(() => faders.clear());
 
@@ -53,19 +53,5 @@ describe("what fades", () => {
     expect(meshes.map(shades)).toEqual([false, false]);
     unfade(fader);
     expect(meshes.map(shades)).toEqual([true, true]);
-  });
-
-  it("has a triangle of no size stand in for each of its materials, made as what wears it", () => {
-    const { wood, meshes } = roof();
-    meshes[0]!.receiveShadow = true;
-    const stands = standIns().children as Mesh[];
-    expect(stands.map((s) => (s.material as MeshStandardMaterial).transparent)).toEqual([false, true]);
-    expect(stands[0]!.material).toBe(wood);
-    for (const s of stands) {
-      expect(s).toMatchObject({ receiveShadow: true, castShadow: true, frustumCulled: false });
-      const made = (m: Mesh) => Object.entries(m.geometry.attributes).map(([name, a]) => [name, a.array.constructor, a.itemSize, a.normalized]);
-      expect(made(s)).toEqual(made(meshes[0]!));
-      expect(s.geometry.attributes.position!.count).toBe(3);
-    }
   });
 });

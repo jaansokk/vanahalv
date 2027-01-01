@@ -17,6 +17,8 @@ import { without } from "./without";
 const canvas: { state: (() => RootState) | null } = { state: null };
 /** What the physics has taken for the picture under way. */
 const tally = { physics: 0, steps: 0 };
+/** The shaders made since the page began, and when. */
+const shaders: { name: string; at: number }[] = [];
 /** What the graphics have said was wrong. */
 const trouble: string[] = [];
 
@@ -38,12 +40,25 @@ document.addEventListener("visibilitychange", () => (document.hidden ? steps.res
 /** How long play is timed for, in seconds. */
 const SECONDS = 120;
 
+/** What this needs of three's own. */
+interface Backend {
+  device?: EventTarget & { lost: Promise<{ reason: string; message: string }> };
+  createRenderPipeline(drawn: { material: { name: string; type: string } }, ...rest: unknown[]): void;
+}
+
 export function Probe() {
   const get = useThree((s) => s.get);
   useEffect(() => {
     canvas.state = get;
     steps.mark("the graphics were ready");
-    const { device } = (get().gl as unknown as { backend: { device?: EventTarget & { lost: Promise<{ reason: string; message: string }> } } }).backend;
+    const { backend } = get().gl as unknown as { backend: Backend };
+    const { device } = backend;
+    const make = backend.createRenderPipeline;
+    backend.createRenderPipeline = function (drawn, ...rest) {
+      const { name, type } = drawn.material;
+      shaders.push({ name: name || type, at: performance.now() });
+      make.call(this, drawn, ...rest);
+    };
     const wrong = (e: Event) => void (trouble.length < 4 && trouble.push((e as Event & { error: Error }).error.message.slice(0, 200)));
     device?.addEventListener("uncapturederror", wrong);
     void device?.lost.then((e) => {
@@ -53,6 +68,7 @@ export function Probe() {
     });
     return () => {
       canvas.state = null;
+      backend.createRenderPipeline = make;
       device?.removeEventListener("uncapturederror", wrong);
     };
   }, [get]);
@@ -149,7 +165,7 @@ export function Panel() {
       run.current = null;
       const { gl } = canvas.state!();
       const { domElement } = gl;
-      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: drawnBy(), ...taken, trouble });
+      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: drawnBy(), ...taken, trouble, shaders: shaders.filter((s) => s.at > timed.from) });
       setNow({ at: "done", report: headed(deviceNow(), report), copied: false });
     });
   }, []);

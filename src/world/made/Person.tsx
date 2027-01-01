@@ -20,6 +20,7 @@ import type { MadeFigure } from "../../lib/made/contract";
 import type { HoldNow } from "../../lib/level/holding";
 import type { Water } from "../../lib/level/melting";
 import type { Look } from "../GalleryPane";
+import { willWear } from "../gpu/standIns";
 import { Icing } from "../ice";
 import { MUTED } from "../libraryModel";
 import { materialOf } from "./materials";
@@ -154,6 +155,8 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
+const fadedOf = (m: MeshStandardMaterial): MeshStandardMaterial => Object.assign(m.clone(), { transparent: true });
+
 function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
@@ -177,6 +180,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => {
     copy.mesh.material = material;
+    willWear(copy.mesh, (m) => fadedOf(m as MeshStandardMaterial));
     return () => {
       icing.step(null, () => null);
       for (const m of fading.current ?? []) m.dispose();
@@ -205,10 +209,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
       return;
     }
     if (shown < 1) {
-      fading.current ??= [material].flat().map((m) => {
-        const faded = Object.assign(m.clone(), { transparent: true });
-        return faded;
-      });
+      fading.current ??= [material].flat().map(fadedOf);
       for (const m of fading.current) m.opacity = shown;
       mesh.material = Array.isArray(material) ? fading.current : fading.current[0]!;
     } else mesh.material = material;

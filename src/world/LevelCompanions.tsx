@@ -29,7 +29,8 @@ import { useDetail } from "./detail";
 import { elliNow, playerState } from "./input";
 import { Icing } from "./ice";
 import { bearers } from "./inHands";
-import { cameraNow, fade } from "./LevelGuidance";
+import { willWear } from "./gpu/standIns";
+import { cameraNow, fade, fadedFrom } from "./LevelGuidance";
 import { PUT } from "./LevelWorld";
 import { mutedFor, ownCopies, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
@@ -293,6 +294,7 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
+    willWear(model, fadedFrom);
     return { model, mixer, materials, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
   }, [gltf, height, figure, turns, detail]);
   useEffect(

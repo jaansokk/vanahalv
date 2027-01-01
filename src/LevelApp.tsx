@@ -114,6 +114,7 @@ import { Words } from "./ui/Words";
 import { saysUpright, screenNow, useScreen, watchScreen, watchTurn } from "./ui/screen";
 import { gpu } from "./world/gpu/renderer";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
+import { sampleBurst } from "./world/Burst";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
@@ -173,6 +174,8 @@ const store = BENCH ? BENCH.storage(localStore()) : localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
 const fresh = params.has("fresh");
 /** Whether the player asks for reduced motion, read as each failure shows. */
+/** What may come into a level's world that isn't in it as it opens, one of each kind. */
+const comes = () => [sampleBurst()];
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 /** How long the note that progress isn't being kept stays. */
 const NOTE_MS = 6000;
@@ -1741,7 +1744,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Effects plays={!still} />
           <WorldClock redraw={still} />
           {answer === "yes" && <FrameSamples location={sampledAt} onSample={onSample} />}
-          <Opening onOpen={onOpen} />
+          <Opening onOpen={onOpen} coming={comes} />
         </Suspense>
         {showStats && <Stats />}
         {BENCH && <BENCH.Probe />}

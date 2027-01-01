@@ -1,7 +1,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { DoubleSide, Matrix4, MeshStandardMaterial, Vector3, type Group, type InstancedMesh, type Mesh, type PerspectiveCamera } from "three";
+import { DoubleSide, Matrix4, MeshStandardMaterial, Vector3, type Group, type InstancedMesh, type Material, type Mesh, type PerspectiveCamera } from "three";
 import { libraryUrl } from "../lib/assets";
 import { bankingOf } from "../lib/banking";
 import { FIGURES } from "../lib/casting";
@@ -20,6 +20,7 @@ import { useDetail } from "./detail";
 import { ownCopies, prepareModel } from "./libraryModel";
 import { playerState } from "./input";
 import { feetPlace } from "./LevelWorld";
+import { willWear } from "./gpu/standIns";
 import { ModelBoundary } from "./ModelBoundary";
 
 // What guidance shows: a stir of leaves near the relevant place and the guides that lead towards
@@ -76,6 +77,9 @@ export function fade(materials: MeshStandardMaterial[], opacity: number) {
     }
   }
 }
+
+/** What `fade` makes of a material that is now solid, or now see-through: the other of the two. */
+export const fadedFrom = (m: Material): Material => Object.assign(m.clone(), { transparent: !m.transparent, depthWrite: m.transparent });
 
 interface GuidanceProps {
   module: LevelModule;
@@ -294,6 +298,7 @@ function LibraryGuide({ def, into }: { def: GuideDef; into: MutableRefObject<Map
       if (carrier) carrier.carry(mixer, dt, how);
       else mixer.update(dt);
     };
+    willWear(model, fadedFrom);
     return { model, mixer, materials, draw };
   }, [gltf, def, figure, detail]);
   useEffect(() => {
