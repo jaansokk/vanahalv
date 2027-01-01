@@ -3,7 +3,7 @@
 // ./main.tsx, as the browser may offer to install before the camp is there.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { APP_PARAM, isAppLanguage, manifestFile } from "./lib/app/manifest";
+import { APP_PARAM, isAppLanguage, manifestFile, type AppLanguage } from "./lib/app/manifest";
 import { BROWSER_KEY, type Visitor } from "./lib/app/install";
 import type { ModeId } from "./lib/language/modes";
 import { LANGUAGE_KEY, keepLanguage, localStore } from "./lib/language/preference";
@@ -42,6 +42,8 @@ window.addEventListener("beforeinstallprompt", (e) => {
 });
 window.addEventListener("appinstalled", () => {
   offer = null;
+  // On Android the app shares this browser's storage, where another language may be kept from before.
+  if (named) keepLanguage(store, named);
   turn("installed");
 });
 
@@ -67,12 +69,17 @@ export async function install(): Promise<void> {
   }
 }
 
+/** The language that the game would be installed in now, or null on a screen that names none. */
+let named: AppLanguage | null = null;
+
 /** Names the manifest in `language`, so that the game is installed in it. */
-export function useAppLanguage(language: ModeId): void {
-  useEffect(() => {
-    document.querySelector('link[rel="manifest"]')?.setAttribute("href", `${import.meta.env.BASE_URL}${manifestFile(isAppLanguage(language) ? language : "en")}`);
-  }, [language]);
+export function nameApp(language: ModeId): void {
+  named = isAppLanguage(language) ? language : "en";
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", `${import.meta.env.BASE_URL}${manifestFile(named)}`);
 }
+
+/** Does so for the language a screen speaks. A phone's browser can install the game from any of them. */
+export const useAppLanguage = (language: ModeId): void => useEffect(() => nameApp(language), [language]);
 
 const store = localStore();
 const params = new URLSearchParams(window.location.search);

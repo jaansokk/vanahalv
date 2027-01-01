@@ -32,7 +32,8 @@ const asksFirst = () => {
 
 function AskToInstall({ onBrowser }: { onBrowser: () => void }) {
   const [language, setLanguage] = useState<ModeId>(() => startLanguage(params.get("lang"), store, import.meta.env.DEV));
-  const [copied, setCopied] = useState(false);
+  /** The address that was copied last, if any: another language has another. */
+  const [copied, setCopied] = useState<string | null>(null);
   const state = useInstalling();
   useAppLanguage(language);
   const chooseLanguage = (m: ModeId) => {
@@ -44,11 +45,11 @@ function AskToInstall({ onBrowser }: { onBrowser: () => void }) {
   const address = `${window.location.origin}${installAddress({ pathname: window.location.pathname, search: `?lang=${language}` })}`;
   const onCopy = () => {
     navigator.clipboard.writeText(address).then(
-      () => setCopied(true),
+      () => setCopied(address),
       (e: unknown) => console.error("Could not copy the address", e),
     );
   };
-  return <GetApp way={way ?? "android"} state={state} language={language} onLanguage={chooseLanguage} onInstall={() => void install()} onBrowser={onBrowser} address={address} onCopy={navigator.clipboard ? onCopy : undefined} copied={copied} />;
+  return <GetApp way={way ?? "android"} state={state} language={language} onLanguage={chooseLanguage} onInstall={() => void install()} onBrowser={onBrowser} address={address} onCopy={navigator.clipboard ? onCopy : undefined} copied={copied === address} />;
 }
 
 export default function CampEntry() {

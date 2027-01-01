@@ -11,7 +11,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { flushSync } from "react-dom";
 import type { WebGLRenderer } from "three";
 import { analytics, useAnswer } from "./analytics";
-import { canFullscreen } from "./installing";
+import { canFullscreen, useAppLanguage } from "./installing";
 import type { FrameSample } from "./lib/analytics/events";
 import { live, presetFor, stepLiveMixed, withoutFog, type Part as LightPart, type Preset } from "./lib/atmosphere";
 import { isTyping, type Vec3 } from "./lib/controls";
@@ -392,6 +392,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   // The language, which the menu changes during play. It is a preference, never part of the
   // playthrough: changing it re-renders the words and nothing else.
   const [language, setLanguage] = useState<ModeId>(firstLanguage);
+  useAppLanguage(language);
   const languageRef = useRef(language);
   languageRef.current = language;
   // How quotes and books show the telling's words: a preference too, changed in the same place.
@@ -1428,9 +1429,12 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       const now = isUpright(open);
       // As they were before the turn: drawing changes them.
       const inPlay = asksRef.current && metRef.current;
-      // Drawn with the turn itself, before loading takes the page's time again.
-      flushSync(() => setUpright(now));
-      if (!now && inPlay && stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
+      // Drawn with the turn itself, before loading takes the page's time again, and both at once, so that
+      // play isn't let go between the question and the menu.
+      flushSync(() => {
+        setUpright(now);
+        if (!now && inPlay && stateRef.current.world.ending === null) setMenu((m) => m ?? "list");
+      });
     };
     return watchTurn(onTurn);
   }, [open]);
