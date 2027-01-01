@@ -1,20 +1,26 @@
 // Every material the game draws with in a level can be built into a shader, and does each thing once.
 
-import { DataTexture, Texture, type CanvasTexture, type Material } from "three";
+import { Color, CubeDepthTexture, DataTexture, PointLight, Texture, type CanvasTexture, type Material } from "three";
+import { NodeMaterial } from "three/webgpu";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
 import { skyMaterial } from "../Atmosphere";
 import { bandMaterial } from "../Backdrop";
 import { grainMaterial } from "../Burst";
 import { clothingMaterial } from "../Elli";
+import { driftMaterial } from "../Fire";
+import { grassMaterial as swayMaterial } from "../Forest";
 import { glowMaterial } from "../glow";
 import { groundMaterial } from "../landscape/groundMaterial";
 import { waterMaterial } from "../landscape/Landscape";
 import { grassMaterial, leafMaterial } from "../landscape/plants";
 import { materialOf, lightMaterial } from "../made/materials";
 import { mistMaterial } from "../Mist";
+import { starMaterial } from "../Stars";
 import { surfaces } from "../surface";
 import { built, complaints, type Extra } from "./building";
+import { roundShadow } from "./roundShadow";
+import { tsl, type N } from "./tsl";
 
 beforeAll(() => {
   // Pictures are only asked for here, and never come.
@@ -75,5 +81,23 @@ describe("the materials of a level, built for WebGPU", () => {
     for (const low of [undefined, "behind-land", "open"] as const) sound(bandMaterial(new DataTexture(new Uint8Array(4), 1, 1), 2, true, low).m);
     sound(mistMaterial().m, { aOffset: 3, aScale: 1, aSeed: 1 });
     sound(grainMaterial().m, { aFrom: 3, aDrifts: 3, aGoes: 4, aIs: 4, aTone: 4 });
+  });
+
+  it("fire and smoke, the stars, and the camp's grass", () => {
+    const tone = new Color();
+    const { vertex, fragment } = sound(driftMaterial({ life: 7, rise: 5, spread: 1, size: [0.5, 3], color0: tone, color1: tone }).m, { aFrom: 3, aSeed: 1, aOut: 2 });
+    // Many sheets lie over one another, so their noise is read, and their colour and fog are worked out at the corners.
+    expect(fragment).toContain("texture_3d<f32>");
+    expect(calls(fragment, "exp")).toBe(0);
+    expect(vertex).toContain("exp(");
+    sound(starMaterial().m, { aAt: 3, aSize: 1 });
+    sound(swayMaterial(), { color: 3 }, true);
+  });
+
+  it("the shadows of a light that shines all round", () => {
+    const { shadow } = new PointLight();
+    const m = new NodeMaterial();
+    m.fragmentNode = tsl.vec4(tsl.vec3(roundShadow({ depthTexture: new CubeDepthTexture(8), bd3D: tsl.positionLocal, distance: (tsl.positionLocal as N).length(), shadow })), 1);
+    expect(calls(sound(m).fragment, "textureSampleCompare")).toBe(5);
   });
 });

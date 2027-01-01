@@ -28,6 +28,8 @@ function stand(): N {
   backend.renderer = renderer;
   renderer._bindings = undefined;
   backend.device = { features: new Set<string>(), limits: {} };
+  // It is never started, and so can't tell what it can do.
+  renderer.hasCompatibility = () => true;
   teachLit(renderer);
   return renderer;
 }
