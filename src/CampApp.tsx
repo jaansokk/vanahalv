@@ -155,7 +155,7 @@ export default function CampApp() {
   const under = camp.show === "promise" || camp.show === "between";
   return (
     <>
-      <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop={menu !== null ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode="dream" view="iso" target={DREAM} settling={false} />
           <Sky mode="dream" />
@@ -172,7 +172,7 @@ export default function CampApp() {
           <Fire />
           <Mist />
           <CameraRig mode="dream" view="iso" settling={!open} />
-          <Effects />
+          <Effects plays={menu === null} />
           <WorldClock redraw={menu !== null} />
           <Opening onOpen={onOpen} />
         </Suspense>
