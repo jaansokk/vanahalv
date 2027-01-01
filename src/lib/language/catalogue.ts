@@ -212,11 +212,24 @@ const ET: Copy = {
   by: "model",
   on: "2026-12-21",
   // What a player is asked before anything is recorded, which the owner reviewed on 31 December 2026.
-  // The words he approved the same day for installing the game stand first.
+  // The words for installing the game stand first. He approved them that day and the day after. In
+  // `app.android-add` "Installi" is what Chrome's own menu says.
   reviewed: [
     "menu.app",
+    "app.install",
+    "app.ios-share",
+    "app.ios-share-note",
+    "app.ios-add",
+    "app.ios-done",
+    "app.android-menu",
+    "app.android-add",
     "app.why",
     "app.browser",
+    "app.have",
+    "app.installed",
+    "app.inside",
+    "app.copy",
+    "app.copied",
     "menu.records",
     "ask.title",
     "ask.switch",
@@ -353,7 +366,7 @@ const ET: Copy = {
     "ask.notice-contact-text": "Andmekaitse kontakt: {name},",
     "ask.notice-id": "Kui soovid selle mängukorra andmed hiljem kustutada, lisa kirjale selle tunnus:",
     "menu.app": "Lisa mäng telefoni",
-    "app.install": "Installi",
+    "app.install": "Paigalda",
     "app.ios-share": "Vajuta jagamisnuppu (Share)",
     "app.ios-share-note": "Ei näe seda? Vaata nupu ⋯ alt.",
     "app.ios-add": "Vali „Add to Home Screen“ (lisa avakuvale)",
