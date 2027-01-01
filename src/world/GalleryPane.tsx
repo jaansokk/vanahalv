@@ -9,7 +9,7 @@ import { mutedTone, mutes, walkInOf, type GalleryEntry } from "../lib/gallery";
 import type { HeritageBuildingId, HeritagePatternId, HeritagePropId } from "../lib/heritage";
 import { dugOf, findPerson, findThing } from "../lib/made/catalogue";
 import { DEFAULT_MOMENT } from "../lib/timeOfDay";
-import { gpu } from "./gpu/renderer";
+import { gpu, plainGpu } from "./gpu/renderer";
 import { Effects } from "./Effects";
 import { HeritageBuilding, WalkInBuilding } from "./HeritageBuildings";
 import { PatternSwatch } from "./HeritagePatterns";
@@ -266,7 +266,7 @@ class PaneBoundary extends Component<{ id: string; onError: (id: string, error: 
 export function GalleryPane({ entry, look, shown, rig, clip, show, onFramed, onError }: PaneProps) {
   const game = look === "game";
   return (
-    <Canvas gl={gpu} shadows="percentage" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
+    <Canvas gl={game ? gpu : plainGpu} shadows="percentage" flat={game} dpr={[1, 2]} camera={{ fov: rig.fov, near: rig.near, far: rig.far, position: [0, 1, 4] }}>
       <FollowRig rig={rig} />
       {game ? (
         <>
@@ -276,7 +276,8 @@ export function GalleryPane({ entry, look, shown, rig, clip, show, onFramed, onE
         </>
       ) : (
         <>
-          <color attach="background" args={["#64676d"]} />
+          {/* It shows as #64676d: the tone curve lies over the background too. */}
+          <color attach="background" args={["#626469"]} />
           <hemisphereLight args={["#ffffff", "#5c5a55", 1.5]} />
         </>
       )}
