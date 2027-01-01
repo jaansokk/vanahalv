@@ -160,6 +160,7 @@ export function leafTexture(): CanvasTexture {
 
 export function foliageMaterial(map: CanvasTexture, color = "#ffffff"): MeshStandardMaterial {
   return new MeshStandardMaterial({
+    name: "leaves",
     map,
     color,
     alphaTest: 0.42,
