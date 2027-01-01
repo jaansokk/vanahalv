@@ -19,7 +19,11 @@ import { mulberry32 } from "../lib/random";
 import { foliageMaterial, leafCrown, leafTexture, needleTexture, spruceBranches } from "./foliage";
 import { birchTrunk, bush, spruceFoliage, spruceTrunk } from "./geometry";
 import { useDispose } from "./dispose";
+import { Lit } from "./gpu/lit";
+import { tsl, type N } from "./gpu/tsl";
 import { surfaces } from "./surface";
+
+const { positionGeometry, positionLocal, referenceAttribute, sin, uniform, vec4 } = tsl;
 
 export const CLEARING_RADIUS = 8.5;
 export const FIRE_POSITION: [number, number, number] = [1.5, 0, -1.6];
@@ -282,6 +286,21 @@ export function Ground({ hearth = true, wear = CAMP_WEAR, water = NONE }: Ground
   );
 }
 
+const grassTime: N = uniform(0);
+
+/** Blades that sway in the wind, their tips the most. */
+export function grassMaterial(): MeshStandardMaterial {
+  const m = new Lit({ vertexColors: true, side: DoubleSide, roughness: 1 });
+  m.name = "sway";
+  const placed: N = referenceAttribute("instanceMatrix", "mat4");
+  const root: N = placed.element(3).xyz;
+  const sway: N = sin(grassTime.mul(1.3).add(root.x.mul(0.35)).add(root.z.mul(0.2))).add(sin(grassTime.mul(2.7).add(root.x)).mul(0.4)).toVar();
+  const up: N = positionGeometry.y;
+  // In the blade's own space, and so turned with it.
+  m.positionNode = positionLocal.add(placed.mul(vec4(sway.mul(0.12).mul(up).mul(up).mul(6), 0, sway.mul(0.04).mul(up), 0)).xyz);
+  return m as unknown as MeshStandardMaterial;
+}
+
 /** Instanced grass blades that sway in the wind. `clear` keeps rectangles bare, such as under the heritage buildings' floors or water. */
 export function Grass({ count = 18000, clear = NONE, hearth = true }: { count?: number; clear?: readonly Rect[]; hearth?: boolean }) {
   const { geometry, material, items } = useMemo(() => {
@@ -297,21 +316,6 @@ export function Grass({ count = 18000, clear = NONE, hearth = true }: { count?: 
     }
     g.setAttribute("color", new Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
-
-    const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 });
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = grassTime;
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;")
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-           vec3 root = instanceMatrix[3].xyz;
-           float sway = sin(uTime * 1.3 + root.x * 0.35 + root.z * 0.2) + 0.4 * sin(uTime * 2.7 + root.x);
-           transformed.x += sway * 0.12 * position.y * position.y * 6.0;
-           transformed.z += sway * 0.04 * position.y;`,
-        );
-    };
 
     const rand = mulberry32(5);
     const o = new Object3D();
@@ -330,7 +334,7 @@ export function Grass({ count = 18000, clear = NONE, hearth = true }: { count?: 
       const c = base.clone().offsetHSL((rand() - 0.5) * 0.06, (rand() - 0.5) * 0.15, (rand() - 0.5) * 0.12);
       list.push({ matrix: o.matrix.clone(), color: c, x, z, scale: 1 });
     }
-    return { geometry: g, material: m, items: list };
+    return { geometry: g, material: grassMaterial(), items: list };
   }, [count, clear, hearth]);
   useDispose(useMemo(() => [geometry, material], [geometry, material]));
 
@@ -340,5 +344,3 @@ export function Grass({ count = 18000, clear = NONE, hearth = true }: { count?: 
 
   return <Instanced geometry={geometry} material={material} items={items} castShadow={false} />;
 }
-
-const grassTime = { value: 0 };
