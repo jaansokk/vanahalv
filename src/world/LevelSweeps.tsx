@@ -1,11 +1,15 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RGBAFormat, RepeatWrapping, type Mesh } from "three";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping, type Mesh } from "three";
 import { crumble, type Grain } from "../lib/level/bursts";
 import type { Id, LevelModule, LevelState, SweepDef } from "../lib/level/contract";
 import { roll } from "../lib/level/landscape/lines";
 import { SWEEPS, deathOf, grappled, knotAt, spineOf, stepHeld, stepSweeps, tipLift, type Grappled, type Swing, type Sweeps } from "../lib/level/sweeps";
 import { Burst } from "./Burst";
+import { Lit } from "./gpu/lit";
+import { fn, tsl, type N } from "./gpu/tsl";
+
+const { Fn, If, attribute, cameraViewMatrix, diffuseColor, dot, float, floor, fract, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, pow, sin, uniform, uv, vec2, vec3, vec4 } = tsl;
 
 // The level's sweeps, drawn: each one long, tapered, wet body, with a groove down its back and a round
 // tip that lifts as the sign that it is about to go. It is shaped each frame on the same spine that
@@ -84,50 +88,37 @@ function grainTexture(): DataTexture {
   return t;
 }
 
-/** How far gone one is that has died, as its material shows it: how dry, and how much of it has fallen to dust, its tip first. */
-interface Gone {
-  uDry: { value: number };
-  uDust: { value: number };
-}
+const speck = fn("speck", "float", { p: "vec2" }, (p) => fract(sin(dot(floor(p), vec2(12.9898, 78.233))).mul(43758.5453)));
 
-function wetMaterial(def: SweepDef, gone: Gone): MeshPhysicalMaterial {
-  const m = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.66, clearcoat: 0.55, clearcoatRoughness: 0.38, bumpMap: grainTexture(), bumpScale: 1.7 });
-  // A room's own light is spread only (./roomShaders.ts), so nothing would shine wet in one: a glint
-  // from above, as strong as the light that falls on it there.
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, gone, { uDryColour: { value: new Color(LOOK.dry) }, uAlong: { value: LOOK.grain / def.length } });
-    shader.fragmentShader = `uniform float uDry;
-      uniform float uDust;
-      uniform vec3 uDryColour;
-      uniform float uAlong;
-      float speck(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
-      ${shader.fragmentShader}`
-      .replace(
-        "#include <color_fragment>",
-        /* glsl */ `#include <color_fragment>
-        {
-          // It pales and greys as it dries, and falls to dust in specks and patches, from its tip in.
-          float light = dot( diffuseColor.rgb, vec3( 0.5, 0.4, 0.1 ) );
-          diffuseColor.rgb = mix( diffuseColor.rgb, uDryColour * ( 0.35 + 3.0 * light ), uDry );
-          if ( uDust > 0.0 ) {
-            float along = vBumpMapUv.x * uAlong;
-            float left = 0.55 * speck( vBumpMapUv * vec2( 17.0, 23.0 ) ) + 0.45 * speck( vBumpMapUv * vec2( 4.0, 5.0 ) );
-            if ( left < uDust * 1.9 - 0.9 * ( 1.0 - along ) ) discard;
-          }
-        }`,
-      )
-      .replace(
-      "#include <opaque_fragment>",
-      /* glsl */ `{
-        vec3 wetFrom = normalize( ( viewMatrix * vec4( 0.2, 1.0, 0.3, 0.0 ) ).xyz );
-        vec3 wetNormal = normalize( normal + 2.0 * nonPerturbedNormal );
-        float wet = pow( max( dot( wetNormal, normalize( wetFrom + normalize( vViewPosition ) ) ), 0.0 ), 60.0 );
-        outgoingLight += ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.08 ) ) * wet * 0.4 * ( 1.0 - uDry );
-      }
-      #include <opaque_fragment>`,
-    );
+/** The skin of one, and how far gone it is once it has died: how dry, and how much of it has fallen to dust, its tip first. */
+export function wetMaterial(def: Pick<SweepDef, "length">) {
+  const u = { dry: uniform(0) as N, dust: uniform(0) as N };
+  const m = new Lit({ name: "sweep", roughness: 0.66, bumpMap: grainTexture(), bumpScale: 1.7 });
+  const [dryColour, along] = [uniform(new Color(LOOK.dry)) as N, uniform(LOOK.grain / def.length) as N];
+  m.colorNode = Fn(() => {
+    const c: N = attribute("color", "vec3").toVar();
+    // It pales and greys as it dries, and falls to dust in specks and patches, from its tip in.
+    const light = dot(c, vec3(0.5, 0.4, 0.1));
+    c.assign(mix(c, dryColour.mul(light.mul(3).add(0.35)), u.dry));
+    If(u.dust.greaterThan(0), () => {
+      const left = speck(uv().mul(vec2(17, 23))).mul(0.55).add(speck(uv().mul(vec2(4, 5))).mul(0.45));
+      left.lessThan(u.dust.mul(1.9).sub(uv().x.mul(along).oneMinus().mul(0.9))).discard();
+    });
+    return vec4(c, 1);
+  })();
+  m.coat = {
+    much: u.dry.oneMinus().mul(0.55),
+    rough: float(0.38),
+    // A room's own light is spread only (./gpu/lit.ts), so nothing would shine wet in one: a glint
+    // from above, as strong as the light that falls on it there.
+    glint: ({ reflectedLight }) => {
+      const falls = reflectedLight.directDiffuse.add(reflectedLight.indirectDiffuse).div(max(diffuseColor.rgb, vec3(0.08)));
+      const above = normalize(cameraViewMatrix.mul(vec4(0.2, 1, 0.3, 0)).xyz);
+      const wet = pow(max(dot(normalize(normalView.add(normalViewGeometry.mul(2))), normalize(above.add(positionViewDirection))), 0), 60);
+      return falls.mul(wet).mul(0.4).mul(u.dry.oneMinus());
+    },
   };
-  return m;
+  return { m, u };
 }
 
 /** Its geometry before it is shaped: the rings joined up, each point's colour, and where its grain goes. */
@@ -241,8 +232,7 @@ function shape(g: BufferGeometry, def: SweepDef, swing: Swing, seconds: number):
 
 function LevelSweep({ def, sweeps }: { def: SweepDef; sweeps: MutableRefObject<Sweeps> }) {
   const mesh = useRef<Mesh>(null);
-  const gone = useMemo<Gone>(() => ({ uDry: { value: 0 }, uDust: { value: 0 } }), []);
-  const material = useMemo(() => wetMaterial(def, gone), [def, gone]);
+  const { m: material, u: gone } = useMemo(() => wetMaterial(def), [def]);
   useEffect(
     () => () => {
       material.bumpMap?.dispose();
@@ -268,10 +258,8 @@ function LevelSweep({ def, sweeps }: { def: SweepDef; sweeps: MutableRefObject<S
     drawn.current = swing;
     m.visible = swing.out > 0 && dust < 1;
     m.castShadow = dust < 0.4;
-    gone.uDry.value = dry;
-    gone.uDust.value = dust;
-    // Never quite none, or its shader would be another one.
-    material.clearcoat = 0.55 * Math.max(0.02, 1 - dry);
+    gone.dry.value = dry;
+    gone.dust.value = dust;
     if (m.visible) shape(geometry, def, swing, sweeps.current.seconds);
   });
   // Its box changes each frame, so it is never culled by where it was.
