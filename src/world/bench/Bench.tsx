@@ -6,10 +6,12 @@ import { headed, type Device } from "../../lib/bench/figures";
 import { playReport, type Timed } from "../../lib/bench/play";
 import { codeSpeed } from "../../lib/bench/speed";
 import { trail } from "../../lib/bench/trail";
+import { SLOTS, SLOT_MS, WEIGHS_MS, weighReport, type Weighed } from "../../lib/bench/weigh";
 import { taken } from "../gpu/finish";
 import { watchPictures } from "../gpu/pace";
 import "./bench.css";
 import { BENCH } from "./mode";
+import { without } from "./without";
 
 /** The canvas's state, once the world is in it. */
 const canvas: { state: (() => RootState) | null } = { state: null };
@@ -73,6 +75,8 @@ export function Steps() {
 /** Whether the world is there to be seen. */
 const isOpen = (): boolean => document.querySelector<HTMLElement>(".level-world")?.dataset.open === "true";
 
+const drawnBy = (): string => ((canvas.state!().gl as unknown as { backend: { isWebGPUBackend?: boolean } }).backend.isWebGPUBackend ? "WebGPU" : "WebGL 2");
+
 /** Where Elli is, as the page says it. */
 const placeNow = () => BENCH!.place ?? (document.querySelector(".level-place")?.textContent?.trim() || "where she stands");
 
@@ -91,7 +95,7 @@ function deviceNow(): Device {
 }
 
 
-type Now = { at: "waiting" } | { at: "ready" } | { at: "running"; left: number } | { at: "done"; report: string; copied: boolean };
+type Now = { at: "waiting" } | { at: "ready" } | { at: "running"; left: number } | { at: "weighing"; left: number } | { at: "done"; report: string; copied: boolean };
 
 /** The measuring mode's own corner of the page: a button, then the time left, then the report. Play goes on beside it. */
 export function Panel() {
@@ -99,6 +103,7 @@ export function Panel() {
   const [rate, setRate] = useState<number | null>(null);
   const text = useRef<HTMLPreElement>(null);
   const run = useRef<{ from: number; pictures: Timed[]; flickers: number[] } | null>(null);
+  const weigh = useRef<{ from: number; pictures: Weighed[]; slot: number; undo: () => void } | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -116,18 +121,35 @@ export function Panel() {
       const picture = { ...shown, ...tally };
       Object.assign(tally, { physics: 0, steps: 0 });
       count++;
+      const weighing = weigh.current;
+      if (weighing) {
+        const at = shown.at - weighing.from;
+        weighing.pictures.push({ at, chip: shown.work + shown.rest, work: shown.work, ...taken });
+        const slot = Math.floor(at / SLOT_MS);
+        if (slot !== weighing.slot) {
+          weighing.slot = slot;
+          weighing.undo();
+          const what = SLOTS[slot];
+          weighing.undo = what ? without(canvas.state!(), what) : () => {};
+        }
+        if (slot >= SLOTS.length) {
+          weigh.current = null;
+          return setNow({ at: "done", report: headed(deviceNow(), weighReport({ place: placeNow(), by: drawnBy(), pictures: weighing.pictures, trouble })), copied: false });
+        }
+      }
       const timed = run.current;
       timed?.pictures.push(picture);
       if (shown.at - since < 1000) return;
       setRate(Math.round((count * 1000) / (shown.at - since)));
       [count, since] = [0, shown.at];
+      if (weighing) return setNow({ at: "weighing", left: Math.ceil((WEIGHS_MS - shown.at + weighing.from) / 1000) });
       if (!timed) return;
       const left = Math.ceil(SECONDS - (shown.at - timed.from) / 1000);
       if (left > 0) return setNow({ at: "running", left });
       run.current = null;
       const { gl } = canvas.state!();
-      const { domElement, backend } = gl as unknown as { domElement: HTMLCanvasElement; backend: { isWebGPUBackend?: boolean } };
-      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: backend.isWebGPUBackend ? "WebGPU" : "WebGL 2", ...taken, trouble });
+      const { domElement } = gl;
+      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: drawnBy(), ...taken, trouble });
       setNow({ at: "done", report: headed(deviceNow(), report), copied: false });
     });
   }, []);
@@ -135,6 +157,10 @@ export function Panel() {
   const start = () => {
     run.current = { from: performance.now(), pictures: [], flickers: [] };
     setNow({ at: "running", left: SECONDS });
+  };
+  const startWeighing = () => {
+    weigh.current = { from: performance.now(), pictures: [], slot: 0, undo: () => {} };
+    setNow({ at: "weighing", left: Math.ceil(WEIGHS_MS / 1000) });
   };
   const copy = async () => {
     if (now.at !== "done") return;
@@ -152,9 +178,16 @@ export function Panel() {
         <div className="bench-plans">
           <output>{rate ?? "–"} a second</output>
           {now.at === "ready" ? (
-            <button type="button" onClick={start}>
-              Time two minutes of play
-            </button>
+            <>
+              <button type="button" onClick={start}>
+                Time two minutes of play
+              </button>
+              <button type="button" onClick={startWeighing}>
+                Weigh its parts
+              </button>
+            </>
+          ) : now.at === "weighing" ? (
+            <output>Stand still. {now.left} s left</output>
           ) : (
             <>
               <output>{now.left} s left</output>

@@ -17,6 +17,7 @@ describe("the report of play", () => {
   it("says when it flickered, what was wrong, and what the chip waited for", () => {
     const text = playReport({ place: "the bench", from: 500, pictures: run(25, 900), flickers: [12_400], size: [1704, 658], by: "WebGPU", calls: 300, triangles: 1_740_000, trouble: ["lost"] }).join("\n");
     expect(text).toContain("40  40");
+    expect(text).toContain("had each for, in ms:\n   17  17");
     expect(text).toContain("FLICKER at 12 s");
     expect(text).toContain("TROUBLE: lost");
     expect(text).toContain("The chip waits while the picture is handed over and shown: 2.0 ms");

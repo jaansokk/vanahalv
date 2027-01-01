@@ -7,7 +7,8 @@
 1. Open the page over **https**, or on the same computer. Safari turns its fast compilers off on plain `http` pages, such as a dev server's address on the local network, and the figures are then of no use. The report says when this has happened.
 2. On a phone, turn Low Power Mode off and hold it as it is played. To compare two runs, start both with the phone in the same state.
 3. Press **Time two minutes of play** and walk about. Tap **It flickered** whenever it does.
-4. When the report shows, tap **Copy** and paste it where it is needed. Nothing is sent anywhere.
+4. Or press **Weigh its parts** and leave the phone alone for two minutes. The picture is drawn without one of its parts at a time, and as it is in between, so the report says what each costs on this very device.
+5. When the report shows, tap **Copy** and paste it where it is needed. Nothing is sent anywhere.
 
 | Address | Where play opens |
 | --- | --- |

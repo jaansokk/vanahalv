@@ -48,6 +48,8 @@ export function playReport({ place, from, pictures, flickers, size, by, calls, t
   return [
     `Play at ${place}, by ${by}. Finished pictures a second, every ${EACH_MS / 1000} s:`,
     `  ${perSecond.map((v) => String(Math.round(v)).padStart(3)).join(" ")}`,
+    `  The chip had each for, in ms:`,
+    `  ${perSecond.map((_, i) => String(Math.round(middle(pictures.filter((p) => p.at > from + i * EACH_MS && p.at <= from + (i + 1) * EACH_MS).map((p) => p.work + p.rest)))).padStart(3)).join(" ")}`,
     `  The least in ten seconds: ${perSecond.length > 0 ? Math.round(Math.min(...perSecond)) : "–"}. The longest wait for a picture: ${ms(Math.max(...gaps))} ms, and 19 times in 20 within ${ms(worst(gaps))}.`,
     flickers.length > 0 ? `  FLICKER at ${flickers.map((t) => Math.round(t / 1000)).join(", ")} s` : "  No flicker was tapped.",
     ...(trouble.length > 0 ? [`  TROUBLE: ${trouble.join("; ")}`] : []),
