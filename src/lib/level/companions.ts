@@ -740,7 +740,7 @@ class Stepping {
     const round = (still: readonly Post[], to: Spot = goal, near?: number) => wayRound(this.groundOf(w), w, to, (p) => this.passable(p) && !still.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + BODY.figure + BODY.gap), near);
     // Round the others too if it can. Where they stand in the only way it goes through them, and they
     // make room as it comes, or a few who each wait for the next to move would stand there for good.
-    const found = round([this.elli[0]!, ...others]) ?? (others.length > 0 ? round([this.elli[0]!]) : null) ?? this.toHer(w, round);
+    const found = round([this.elli[0]!, ...others]) ?? (others.length > 0 ? round([this.elli[0]!]) : null) ?? this.toHer(w, round) ?? this.besideHer(w, goal, round);
     // As good as there, it only has the last bit to go.
     w.path = found && found.length === 0 ? [{ x: goal.x, y: w.y, z: goal.z }] : (found ?? []);
     w.noWay = found ? null : { x: goal.x, z: goal.z };
@@ -751,6 +751,19 @@ class Stepping {
     if (w.doing !== "following" || groundDistance(w, this.feet) < COMPANIONS.apart + COMPANIONS.slack) return null;
     const way = round([this.elli[0]!], this.feet, COMPANIONS.apart);
     // Beside her, and not behind a wall that she stands by.
+    return way?.length && walksStraight(this.groundOf(w), way.at(-1)!, this.feet) ? way : null;
+  }
+
+  /**
+   * The way to beside Elli for one sent to wait on the very spot where she stands: round a wall or in
+   * at a door to her, as far as she lets it, and not only to where it first found its place taken.
+   * Null where she isn't in that place, and where it is beside her already or can't get there.
+   */
+  besideHer(w: Walker, goal: Spot, round: (still: readonly Post[], to: Spot, near: number) => Vec3[] | null): Vec3[] | null {
+    const near = laneRoom() + WALKS.grid;
+    if (w.doing !== "waiting" || w.walk || groundDistance(goal, this.feet) >= near || groundDistance(w, goal) <= near) return null;
+    const way = round([this.elli[0]!], goal, near);
+    // Not behind a wall that she stands by.
     return way?.length && walksStraight(this.groundOf(w), way.at(-1)!, this.feet) ? way : null;
   }
 
