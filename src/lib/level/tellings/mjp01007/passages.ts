@@ -1,6 +1,6 @@
 // The telling, in the words the level shows. The original is exactly as the archive's text spells it,
-// without its page marks. The readings were drafted by a model, and a person has read both languages
-// against the original. One that is changed or cut into other phrases is unreviewed again.
+// without its page marks. The readings were drafted by a model, and a person has reviewed them in both
+// languages. One that is changed or cut into other phrases is unreviewed again.
 // The first two are read in a book, and each of the rest is shown as it is acted out.
 
 import type { Enactment, PassageDef } from "@vanahalv/level";
