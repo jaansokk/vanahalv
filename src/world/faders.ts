@@ -63,7 +63,8 @@ export function faderOf(object: Object3D, key: string, withShadows: boolean): Fa
       throughs.set(solid, through);
     }
     fader.meshes.push({ mesh, solid, through });
-    willWear(mesh, () => through);
+    // Both, as it may have faded away by the time the level opens, where play goes on inside a room.
+    willWear(mesh, () => through, () => solid);
   });
   return fader;
 }
