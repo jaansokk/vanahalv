@@ -7,7 +7,7 @@ import { mulberry32 } from "../lib/random";
 import type { WispStart } from "../lib/walkIn/smoke";
 import { useDispose } from "./dispose";
 import { CLEAR } from "./faders";
-import { FIRE_POSITION } from "./Forest";
+import { FIRE_POSITION, FIRE_REACH } from "./Forest";
 import { roundShadow } from "./gpu/roundShadow";
 import { ease, sFbm2, tsl, type N } from "./gpu/tsl";
 
@@ -200,7 +200,7 @@ export function Fire() {
         shadow-radius={3}
         shadow-filterNode={roundShadow}
         shadow-camera-near={0.2}
-        shadow-camera-far={25}
+        shadow-camera-far={FIRE_REACH}
       />
       <group position={[FIRE_POSITION[0], 0.12, FIRE_POSITION[2]]}>
         <Particles

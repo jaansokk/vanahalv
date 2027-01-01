@@ -9,9 +9,12 @@ import {
   InstancedMesh,
   Material,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
   Object3D,
+  PerspectiveCamera,
   PlaneGeometry,
+  Sphere,
 } from "three";
 import { inRect, type Rect } from "../lib/buildings";
 import type { GroundWear } from "../lib/stages";
@@ -27,6 +30,8 @@ const { positionGeometry, positionLocal, referenceAttribute, sin, uniform, vec4 
 
 export const CLEARING_RADIUS = 8.5;
 export const FIRE_POSITION: [number, number, number] = [1.5, 0, -1.6];
+/** How far the fire's shadows go along x, y and z, in metres. */
+export const FIRE_REACH = 25;
 
 interface Placement {
   matrix: Matrix4;
@@ -78,10 +83,34 @@ function scatter(
   return out;
 }
 
+/** `items` of `geometry` with those that stand where the fire throws shadows first, and how many they are. */
+export function litFirst(items: readonly Placement[], geometry: BufferGeometry): { items: Placement[]; lit: number } {
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  const [fx, , fz] = FIRE_POSITION;
+  const sphere = new Sphere();
+  const isLit = items.map((p) => {
+    const { center, radius } = sphere.copy(geometry.boundingSphere!).applyMatrix4(p.matrix);
+    return Math.max(Math.abs(center.x - fx), Math.abs(center.z - fz)) - radius < FIRE_REACH;
+  });
+  const near = items.filter((_, i) => isLit[i]);
+  return { items: [...near, ...items.filter((_, i) => !isLit[i])], lit: near.length };
+}
+
+// The fire's shadows are drawn to six sides, and each would draw the whole forest, most of which stands too far off.
+// The sun's and the moon's have no perspective, and take all of it.
+const litOnly: Mesh["onBeforeShadow"] = (_renderer, drawn, _camera, light) => {
+  const m = drawn as Object3D as InstancedMesh;
+  if ((light as Partial<PerspectiveCamera>).isPerspectiveCamera) m.count = m.userData.lit as number;
+};
+const everyone: Mesh["onAfterShadow"] = (_renderer, drawn) => {
+  const m = drawn as Object3D as InstancedMesh;
+  m.count = m.instanceMatrix.count;
+};
+
 function Instanced({
   geometry,
   material,
-  items,
+  items: given,
   castShadow = true,
   colored = true,
 }: {
@@ -92,6 +121,7 @@ function Instanced({
   colored?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null);
+  const { items, lit } = useMemo(() => litFirst(given, geometry), [given, geometry]);
   useLayoutEffect(() => {
     const m = ref.current;
     if (!m) return;
@@ -109,6 +139,9 @@ function Instanced({
       castShadow={castShadow}
       receiveShadow
       frustumCulled={false}
+      userData={{ lit }}
+      onBeforeShadow={litOnly}
+      onAfterShadow={everyone}
     />
   );
 }
