@@ -4,12 +4,13 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 
 | File | What it has |
 | --- | --- |
-| [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`. |
+| [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`: `gpu` with the finish below, and `plainGpu` for a page that shows the scene as it is drawn. |
 | [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. |
 | [finish.ts](finish.ts) | Smooth edges, bloom, colours, vignette and grain, and putting the finished picture on the screen. |
 | [lit.ts](lit.ts) | The one lit material, with the rooms' light and the limit on highlights. Models' own materials become it too. |
 | [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps. |
-| [standIns.ts](standIns.ts) | Has every shader of a level made while it opens. |
+| [roundShadow.ts](roundShadow.ts) | How the shadows of a light that shines all round are read, as the camp's fire. |
+| [standIns.ts](standIns.ts) | Has every shader of a level or the camp made while it opens, and of a scene of the search walk under the veil before it. |
 | [building.ts](building.ts) | Builds a material's shader without a graphics chip, for tests. |
 
 Three hands each pass to the chip as it is written. Keeping them back, to hand a whole picture over at once, was tried and taken out: on an iPhone 16 it made play no faster, and Safari refused some pictures (`Validation failure.`). It checks all that is handed over together, and refuses the whole of it if one piece is no longer good.
@@ -37,3 +38,6 @@ These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater,
 - A point is always one pixel wide in WebGPU, so draw dust as small sheets that face the camera ([Burst.tsx](../Burst.tsx)).
 - Don't name anything by a word WGSL keeps for itself, such as `from`.
 - Give a value that many things share, and that changes from picture to picture, `setGroup(renderGroup)`. Three leaves a thing with a plain material as it was until the material itself changes, so it never hears of a new value of its own.
+- Keep the same lights during play. With one more or one fewer, three puts the shader of every lit thing together anew. A light that comes later is there from the start at no strength, as those of the walk's exits are ([SceneStage.tsx](../SceneStage.tsx)).
+- Give a light that shines all round and casts shadows `shadow-filterNode={roundShadow}`, as three's own way has a loop. Its shadows are drawn to six sides, so leave out what stands beyond their reach: of the camp's forest that was most of the trees ([Forest.tsx](../Forest.tsx)).
+- Smoke lies in many sheets over one another, and each is paid for at every point. Work out at a sheet's corners what is the same all over it, as its colour and its fog, and read its noise (`sFbm2`).
