@@ -22,7 +22,6 @@ const KNOWN: Readonly<Record<Id, readonly string[]>> = {
     // Two centimetres, as they part with her between them.
     "confidence: afterwards poor is in rich",
     // To be put right. She stands on the very spot, he stops beside her, and nothing tells her that she is in his way. It goes on only once she has gone about a metre from there.
-    "he-lets-it-down: waits for as long as Elli stands where poor is to",
     "kinsman-sits: waits for as long as Elli stands where kinsman is to",
     "kinswoman-sits: waits for as long as Elli stands where kinswoman is to",
   ],

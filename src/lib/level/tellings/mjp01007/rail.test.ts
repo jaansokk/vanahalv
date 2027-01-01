@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { LevelState, Place } from "@vanahalv/level";
 import level from "../mjp01007.level";
 import { comes, does, offered, resumed } from "../../playTesting";
-import { frame, outing, WALK, type Outing } from "../../companionsTesting";
+import { frame, outing, WALK, walker, type Outing } from "../../companionsTesting";
+import { plays } from "./plays";
 import { STANDS, through } from "./through";
 import { FENCE, GAP as THE_GAP, HE_WAITS } from "./way";
 import { BEFORE_THE_RAIL, LOWERS, THROUGH } from "./yard";
@@ -102,6 +103,25 @@ describe("the rail", () => {
     expect([rail(alone.state), alone.state.world.companions!.poor!.stays?.does]).toEqual(["lowered", "lower-rail"]);
     const done = comes(level, alone.state, far, { stays: 5 }, him).state;
     expect([rail(done), done.world.companions!.poor!.doing, done.world.facts.crossed]).toEqual(["low-marked", "following", true]);
+  });
+
+  it.each([
+    ["on the very spot where he is to do it from", LOWERS.lane],
+    ["right beside it", { x: LOWERS.lane.x - 0.3, z: LOWERS.lane.z + 0.3 }],
+    ["under it", { x: FENCE, z: -0.2 }],
+    ["close by the fence, in nobody's way", { x: FENCE - 0.35, z: -3 }],
+  ])("is let down behind him with her %s, from where she steps back onto the lane if she has to", (_, { x, z }) => {
+    for (const comes of [0.1, 1]) {
+      // She is through, and back on that spot before he is, or just as he comes.
+      const play = plays(at("the-rail-is-up"), here([FENCE - 1, 0.8]));
+      play.runs(comes);
+      play.o.feet = { x, y: 0, z };
+      play.runs(3, () => play.rail() === "low-marked");
+      expect(play.happened.map((h) => h.id), `after ${comes} s`).toEqual(["she-is-through", "he-lets-it-down"]);
+      const him = walker(play.o, "poor");
+      expect(Math.hypot(him.x - LOWERS.lane.x, him.z - LOWERS.lane.z), `after ${comes} s`).toBeLessThan(0.15);
+      expect(play.o.feet.x, `after ${comes} s`).toBeLessThan(FENCE - 0.3);
+    }
   });
 
   it("has come down behind the guests once they are in, also for whoever left while he was still to let it down himself", () => {
