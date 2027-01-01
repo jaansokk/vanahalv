@@ -17,6 +17,7 @@ import { NodeMaterial } from "three/webgpu";
 import { ISO_FOG, live, stepLiveMixed, type Part, type Preset } from "../lib/atmosphere";
 import type { Mode, View } from "../lib/controls";
 import { easeStep } from "../lib/move";
+import { SHADED_BY } from "./faders";
 import { ease, tsl, type N } from "./gpu/tsl";
 
 const { Fn, dot, max, mix, normalize, positionLocal, pow, uniform, vec4 } = tsl;
@@ -166,6 +167,7 @@ export function Lights({ follow }: { follow?: () => { x: number; y: number; z: n
         shadow-camera-right={SHADED}
         shadow-camera-top={SHADED}
         shadow-camera-bottom={-SHADED}
+        shadow-camera-layers-mask={SHADED_BY}
         shadow-camera-near={1}
         shadow-camera-far={120}
         shadow-bias={-0.0004}
