@@ -16,6 +16,7 @@ import { CHILD, FIGURES, readKit, readWeight, type Figure, type Weight } from ".
 import { SPEED, type ClipName } from "./lib/locomotion";
 import { LENS, STRIP_CLIPS, longLens, moments, readStrip, rowsOf, standBack, stripFrame, stripView, type Strip } from "./lib/strip";
 import { ADULT } from "./lib/traversal/body";
+import { gpu } from "./world/gpu/renderer";
 import { Elli, type ElliHandle } from "./world/Elli";
 
 /** How far apart the two stand, in metres. */
@@ -146,7 +147,7 @@ function StripPage({ strip }: { strip: Strip }) {
     <div className="figures figures-strip">
       {rowsOf(held, strip.rows).map((row, r) => (
         <div key={r} className="figures-row">
-          <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: LENS.tall, near: 0.5, far: 400, position: [0, frame.middle, 30] }}>
+          <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} camera={{ fov: LENS.tall, near: 0.5, far: 400, position: [0, frame.middle, 30] }}>
             <PlainLight reach={reach} below={reach} />
             <Suspense fallback={null}>
               {row.map((moment, k) => (
@@ -188,7 +189,7 @@ function LineUp() {
   const nearAt = near ? FIGURES.indexOf(near) : -1;
   return (
     <div className="figures">
-      <Canvas shadows="soft" flat dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 100, position: [0, 1.15, 7.2] }}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 100, position: [0, 1.15, 7.2] }}>
         <PlainLight />
         <Suspense fallback={null}>
           {FIGURES.map((figure, i) => (

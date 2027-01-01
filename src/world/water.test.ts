@@ -1,10 +1,11 @@
-// The glitter goes into three's own shaders: each place it is put must be there, once, and it must
-// keep what the water's material was already taught.
+// The glitter goes on what the lights leave, and keeps what the water's material was already taught.
 
-import { MeshStandardMaterial, ShaderChunk, ShaderLib, type WebGLProgramParametersWithUniforms } from "three";
+import { MeshStandardMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { presetFor } from "../lib/atmosphere";
-import { clearness, glitterShaders, glitters } from "./water";
+import { built, complaints } from "./gpu/building";
+import { Lit } from "./gpu/lit";
+import { clearness, glitters } from "./water";
 
 describe("the glitter on open water", () => {
   it("is whole under a low sun and the moon, and hardly there under a grey day", () => {
@@ -16,45 +17,32 @@ describe("the glitter on open water", () => {
     expect(at("daytime")).toBeLessThan(0.2);
   });
 
-  const { vertexShader, fragmentShader } = ShaderLib.standard!;
+  const made = (sky?: number) => {
+    const { fragment } = built(glitters(new Lit({ transparent: true }), sky));
+    expect(complaints).toEqual([]);
+    return fragment.slice(fragment.indexOf("fn main("));
+  };
 
-  it("is put after the lights, in place of three's own highlight", () => {
-    for (const anchor of ["#include <common>", "#include <project_vertex>"]) expect(vertexShader.split(anchor)).toHaveLength(2);
-    for (const anchor of ["#include <common>", "#include <clipping_planes_fragment>", "#include <lights_fragment_end>"]) expect(fragmentShader.split(anchor)).toHaveLength(2);
-    const taught = glitterShaders(vertexShader, fragmentShader);
-    expect(taught.vertexShader).toContain("vGlitter = ( modelMatrix");
-    expect(taught.fragmentShader.indexOf("reflectedLight.directSpecular = vec3( 0.0 );")).toBeGreaterThan(taught.fragmentShader.indexOf("#include <lights_fragment_end>"));
+  it("is put in place of the sun's own highlight, after all the lights", () => {
+    const water = made();
+    const last = water.lastIndexOf("directSpecular = softLight( directSpecular");
+    expect(last).toBeGreaterThan(0);
+    expect(water.indexOf("directSpecular = vec3<f32>( 0.0, 0.0, 0.0 );", last)).toBeGreaterThan(last);
   });
 
-  it("uses only what three's chunks give it there", () => {
-    expect(ShaderChunk.common).toContain("vec3 inverseTransformDirection(");
-    expect(ShaderChunk.lights_pars_begin).toContain("uniform DirectionalLight directionalLights[ NUM_DIR_LIGHTS ];");
-    expect(ShaderChunk.lights_fragment_begin).toContain("vec3 geometryNormal = normal;");
+  it("works its ripples out once, for the path and for the sky it gives back where it is asked to", () => {
+    for (const water of [made(), made(1)]) expect(water.split("gRipple(")).toHaveLength(3);
+    expect(made(1)).toMatch(/EmissiveColor = .*\+/);
+    expect(made()).not.toMatch(/EmissiveColor = .*\+/);
   });
 
-  it("keeps what the material was taught before, and shares no program with one that lacks it", () => {
-    const m = new MeshStandardMaterial();
+  it("keeps what the material was taught before, and leaves one alone that isn't lit as the game's are", () => {
+    const m = new Lit({});
     const seen: string[] = [];
-    m.onBeforeCompile = () => void seen.push("before");
-    m.customProgramCacheKey = () => "land-water";
-    glitters(m);
-    const shader = { uniforms: {}, vertexShader, fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
-    m.onBeforeCompile(shader, undefined as never);
+    m.after.push(() => void seen.push("before"));
+    built(glitters(m));
     expect(seen).toEqual(["before"]);
-    expect(shader.uniforms.uGlitterTime).toBeDefined();
-    expect(shader.fragmentShader).toContain("gSlope");
-    expect(m.customProgramCacheKey()).toBe("land-water|glitter");
-    expect(shader.fragmentShader).not.toContain("uGlitterSky");
-  });
-
-  it("gives back the sky where it is asked to, by what the path is drawn with", () => {
-    expect(fragmentShader.split("#include <emissivemap_fragment>")).toHaveLength(2);
-    const taught = glitterShaders(vertexShader, fragmentShader, 1).fragmentShader;
-    expect(taught.indexOf("vec2 gHere;")).toBeLessThan(taught.indexOf("float gGlance("));
-    // The ripples cost the most, so they are worked out once, before anything drawn with them.
-    expect(taught.split("gSlope( vGlitter.xz )")).toHaveLength(2);
-    expect(taught.indexOf("gHere = gSlope(")).toBeLessThan(taught.indexOf("#include <map_fragment>"));
-    expect(taught.indexOf("totalEmissiveRadiance += 1.0000 * uGlitterSky")).toBeGreaterThan(taught.indexOf("#include <normal_fragment_maps>"));
-    expect(glitters(new MeshStandardMaterial(), 1).customProgramCacheKey()).not.toBe(glitters(new MeshStandardMaterial()).customProgramCacheKey());
+    const other = new MeshStandardMaterial();
+    expect(glitters(other, 1)).toBe(other);
   });
 });

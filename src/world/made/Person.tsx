@@ -22,7 +22,6 @@ import type { Water } from "../../lib/level/melting";
 import type { Look } from "../GalleryPane";
 import { Icing } from "../ice";
 import { MUTED } from "../libraryModel";
-import { shaderOf } from "../RoomLight";
 import { materialOf } from "./materials";
 
 // A made person: a mesh built in code from a description (../../lib/figures/person.ts), on a skeleton
@@ -208,7 +207,6 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
     if (shown < 1) {
       fading.current ??= [material].flat().map((m) => {
         const faded = Object.assign(m.clone(), { transparent: true });
-        shaderOf(m, faded);
         return faded;
       });
       for (const m of fading.current) m.opacity = shown;

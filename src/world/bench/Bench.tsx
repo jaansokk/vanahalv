@@ -1,31 +1,41 @@
-import { addEffect, useThree, type RootState } from "@react-three/fiber";
+import { useThree, type RootState } from "@react-three/fiber";
 import { useAfterPhysicsStep, useBeforePhysicsStep } from "@react-three/rapier";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { headed, reportOf, type Device, type PlaceResult } from "../../lib/bench/figures";
-import { PLANS, plansReport } from "../../lib/bench/plans";
+import { headed, type Device } from "../../lib/bench/figures";
+import { playReport, type Timed } from "../../lib/bench/play";
 import { codeSpeed } from "../../lib/bench/speed";
-import type { Kept } from "../../lib/bench/options";
+import { watchPictures } from "../gpu/pace";
 import "./bench.css";
-import { BENCH, KEPT_KEY } from "./mode";
-import { EACH_MS, REST_MS, measure, stageOf, timePlans, type Doing, type Stage } from "./run";
-import { Stopped, tally } from "./watch";
+import { BENCH } from "./mode";
 
 /** The canvas's state, once the world is in it. */
 const canvas: { state: (() => RootState) | null } = { state: null };
+/** What the physics has taken for the picture under way. */
+const tally = { physics: 0, steps: 0 };
+/** What the graphics have said was wrong. */
+const trouble: string[] = [];
+
+/** How long play is timed for, in seconds. */
+const SECONDS = 120;
 
 export function Probe() {
   const get = useThree((s) => s.get);
   useEffect(() => {
     canvas.state = get;
+    const { device } = (get().gl as unknown as { backend: { device?: EventTarget & { lost: Promise<{ reason: string; message: string }> } } }).backend;
+    const wrong = (e: Event) => void (trouble.length < 4 && trouble.push((e as Event & { error: Error }).error.message.slice(0, 200)));
+    device?.addEventListener("uncapturederror", wrong);
+    void device?.lost.then((e) => e.reason !== "destroyed" && trouble.push(`the device was lost: ${e.message}`));
     return () => {
       canvas.state = null;
+      device?.removeEventListener("uncapturederror", wrong);
     };
   }, [get]);
   return null;
 }
 
-/** Counts and times the physics' steps in each frame. */
+/** Counts and times the physics' steps for each picture. */
 export function Steps() {
   const from = useRef(0);
   useBeforePhysicsStep(() => {
@@ -38,17 +48,11 @@ export function Steps() {
   return null;
 }
 
-/** Whether the world is there to be seen: a level says so, and the regular game is once it has drawn for a while. */
-function isOpen(): boolean {
-  const level = document.querySelector<HTMLElement>(".level-world");
-  if (level) return level.dataset.open === "true";
-  return (canvas.state?.().gl.info.render.frame ?? 0) > 60;
-}
+/** Whether the world is there to be seen. */
+const isOpen = (): boolean => document.querySelector<HTMLElement>(".level-world")?.dataset.open === "true";
 
 /** Where Elli is, as the page says it. */
-const placeNow = () => document.querySelector(".level-place")?.textContent?.trim() || "here";
-/** The view the camera has: the isometric one looks down, and the side one nearly level. */
-const viewNow = () => ((canvas.state?.().camera.matrixWorld.elements[9] ?? 0) > 0.3 ? "isometric" : "side");
+const placeNow = () => BENCH!.place ?? (document.querySelector(".level-place")?.textContent?.trim() || "where she stands");
 
 function deviceNow(): Device {
   const params = new URLSearchParams(window.location.search);
@@ -64,96 +68,51 @@ function deviceNow(): Device {
   };
 }
 
-/** The frames a second over the last second, for a person to see while playing. */
-function Rate() {
-  const [rate, setRate] = useState<number | null>(null);
-  useEffect(() => {
-    let [count, from] = [0, performance.now()];
-    return addEffect(() => {
-      count++;
-      const now = performance.now();
-      if (now - from < 1000) return;
-      setRate(Math.round((count * 1000) / (now - from)));
-      [count, from] = [0, now];
-    });
-  }, []);
-  return <output>{rate ?? "–"} a second</output>;
-}
 
-type Now = { at: "waiting" } | { at: "ready"; note: string | null } | { at: "running"; doing: Doing } | { at: "done"; report: string; copied: boolean };
+type Now = { at: "waiting" } | { at: "ready" } | { at: "running"; left: number } | { at: "done"; report: string; copied: boolean };
 
-/** The measuring mode's own corner of the page: a button, then what it is doing, then the report. */
+/** The measuring mode's own corner of the page: a button, then the time left, then the report. Play goes on beside it. */
 export function Panel() {
-  const { options, kept, place } = BENCH!;
   const [now, setNow] = useState<Now>({ at: "waiting" });
-  const opened = useRef<number | null>(null);
+  const [rate, setRate] = useState<number | null>(null);
   const text = useRef<HTMLPreElement>(null);
-  const stage = useRef<Stage | null>(null);
-  const [plan, setPlan] = useState("now");
-
-  /** Runs one of the two runs, with the screen kept on where the browser lets it. */
-  const run = useCallback(async (of: (stage: Stage, say: (doing: Doing) => void) => Promise<string | null>) => {
-    if (!stage.current) return;
-    setPlan("now");
-    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
-    try {
-      const report = await of(stage.current, (doing) => setNow({ at: "running", doing }));
-      if (report !== null) setNow({ at: "done", report, copied: false });
-      // The opening is long past when it is measured again without a reload.
-      opened.current = null;
-    } catch (e) {
-      if (!(e instanceof Stopped)) console.error("The measuring stopped", e);
-      setNow({ at: "ready", note: e instanceof Stopped ? "Play stopped while it was being measured. Close the menu and keep the page in front." : "The measuring failed. The console says why." });
-    } finally {
-      void awake?.release();
-    }
-  }, []);
-
-  const start = useCallback(
-    () =>
-      run(async (on, say) => {
-        const first = await measure(on, say, { place: place ?? placeNow(), view: viewNow(), opened: opened.current });
-        const results: PlaceResult[] = [...kept, first];
-        if (results.length < options.places.length) {
-          window.sessionStorage.setItem(KEPT_KEY, JSON.stringify({ search: window.location.search, results } satisfies Kept));
-          window.location.reload();
-          return null;
-        }
-        window.sessionStorage.removeItem(KEPT_KEY);
-        return reportOf(deviceNow(), results);
-      }),
-    [run, kept, options, place],
-  );
-
-  const startPlans = () =>
-    run(async (on, say) => {
-      const where = { place: place ?? placeNow(), view: viewNow() };
-      const timed = await timePlans(on, say);
-      return headed(deviceNow(), [plansReport({ ...where, each: EACH_MS, rest: REST_MS, timed })]);
-    });
-
-  const choose = (id: string) => {
-    stage.current?.only(PLANS.find((p) => p.id === id)!.changes);
-    setPlan(id);
-  };
+  const run = useRef<{ from: number; pictures: Timed[]; flickers: number[] } | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!canvas.state || !isOpen()) return;
       window.clearInterval(timer);
-      opened.current = performance.now();
-      stage.current = stageOf(canvas.state);
-      // A run over several places goes on by itself after its first.
-      if (kept.length > 0) window.setTimeout(() => void start(), 2000);
-      else setNow({ at: "ready", note: null });
+      setNow({ at: "ready" });
     }, 50);
-    return () => {
-      window.clearInterval(timer);
-      stage.current?.stop();
-      stage.current = null;
-    };
-  }, [kept, start]);
+    return () => window.clearInterval(timer);
+  }, []);
 
+  useEffect(() => {
+    let [count, since] = [0, performance.now()];
+    return watchPictures((shown) => {
+      const picture = { ...shown, ...tally };
+      Object.assign(tally, { physics: 0, steps: 0 });
+      count++;
+      const timed = run.current;
+      timed?.pictures.push(picture);
+      if (shown.at - since < 1000) return;
+      setRate(Math.round((count * 1000) / (shown.at - since)));
+      [count, since] = [0, shown.at];
+      if (!timed) return;
+      const left = Math.ceil(SECONDS - (shown.at - timed.from) / 1000);
+      if (left > 0) return setNow({ at: "running", left });
+      run.current = null;
+      const { gl } = canvas.state!();
+      const { info, domElement, backend } = gl as unknown as { info: { render: { drawCalls: number; triangles: number } }; domElement: HTMLCanvasElement; backend: { isWebGPUBackend?: boolean } };
+      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: backend.isWebGPUBackend ? "WebGPU" : "WebGL 2", calls: info.render.drawCalls, triangles: info.render.triangles, trouble });
+      setNow({ at: "done", report: headed(deviceNow(), report), copied: false });
+    });
+  }, []);
+
+  const start = () => {
+    run.current = { from: performance.now(), pictures: [], flickers: [] };
+    setNow({ at: "running", left: SECONDS });
+  };
   const copy = async () => {
     if (now.at !== "done") return;
     const copied = await navigator.clipboard?.writeText(now.report).then(() => true, () => false);
@@ -165,30 +124,22 @@ export function Panel() {
   if (now.at === "waiting") return null;
   return createPortal(
     <div className="bench" data-bench data-at={now.at}>
-      {now.at === "ready" && (
-        <>
-          <div className="bench-plans" role="group" aria-label="Play with">
-            {[...PLANS].sort((a, b) => a.label.localeCompare(b.label)).map((p) => (
-              <button key={p.id} type="button" title={p.says} aria-pressed={plan === p.id} onClick={() => choose(p.id)}>
-                {p.label}
+      {now.at !== "done" && (
+        <div className="bench-plans">
+          <output>{rate ?? "–"} a second</output>
+          {now.at === "ready" ? (
+            <button type="button" onClick={start}>
+              Time two minutes of play
+            </button>
+          ) : (
+            <>
+              <output>{now.left} s left</output>
+              <button type="button" onClick={() => run.current?.flickers.push(performance.now() - run.current.from)}>
+                It flickered
               </button>
-            ))}
-            <Rate />
-          </div>
-          <button type="button" onClick={() => void start()}>
-            {options.places.length > 1 ? `Measure ${options.places.length} places` : "Measure here"}
-          </button>
-          <button type="button" onClick={() => void startPlans()}>
-            Time the plans
-          </button>
-        </>
-      )}
-      {now.at === "ready" && now.note && <p>{now.note}</p>}
-      {now.at === "running" && (
-        <p>
-          {options.places.length > 1 && `Place ${kept.length + 1} of ${options.places.length}. `}
-          {now.doing.step} of {now.doing.of}: {now.doing.label}. Leave the page as it is.
-        </p>
+            </>
+          )}
+        </div>
       )}
       {now.at === "done" && (
         <>
@@ -196,7 +147,7 @@ export function Panel() {
             <button type="button" onClick={() => void copy()}>
               {now.copied ? "Copied" : "Copy"}
             </button>
-            <button type="button" onClick={() => setNow({ at: "ready", note: null })}>
+            <button type="button" onClick={() => setNow({ at: "ready" })}>
               Close
             </button>
           </div>

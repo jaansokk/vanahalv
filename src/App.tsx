@@ -31,6 +31,7 @@ import { MoveVeil, type VeilSky } from "./ui/MoveVeil";
 import { overlays } from "./ui/overlay";
 import { ScenePanel } from "./ui/ScenePanel";
 import type { TroubleState } from "./ui/TroubleNote";
+import { gpu } from "./world/gpu/renderer";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
 import { CameraRig } from "./world/CameraRig";
@@ -447,7 +448,7 @@ export function App() {
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />

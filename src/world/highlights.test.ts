@@ -1,10 +1,8 @@
 // No highlight may blind, and no number the frame can't hold may reach the bloom, whatever is drawn.
+// That the shaders keep to it is in ./gpu/lit.test.ts.
 
-import { ShaderChunk, ShaderLib } from "three";
 import { describe, expect, it } from "vitest";
-import { HIGHLIGHT, LAMPLIGHT, highlightAt, softened, teachHighlights } from "./highlights";
-
-const pristine = () => ({ common: "common", normal_fragment_maps: "maps", lights_fragment_end: "end", opaque_fragment: "opaque" });
+import { HIGHLIGHT, LAMPLIGHT, highlightAt, softened } from "./highlights";
 
 describe("how bright a highlight is", () => {
   it("leaves an ordinary one alone and never passes its most, even from the sharpest", () => {
@@ -33,30 +31,5 @@ describe("how bright a lamp close by lights something", () => {
     expect(softened(0.3, LAMPLIGHT)).toBe(0.3);
     // A nightgown 20 cm from a strong lamp, where three has it at some 75.
     expect(softened(75, LAMPLIGHT)).toBeLessThanOrEqual(LAMPLIGHT.most);
-  });
-});
-
-describe("the limit in three's shaders", () => {
-  it("is there once, however often it is taught", () => {
-    const chunks: Record<string, string> = pristine();
-    teachHighlights(chunks);
-    const once = { ...chunks };
-    teachHighlights(chunks);
-    expect(chunks).toEqual(once);
-    expect(chunks.lights_fragment_end).toContain("softHighlight( reflectedLight.directSpecular )");
-    expect(chunks.opaque_fragment!.indexOf("soundLight( outgoingLight")).toBeLessThan(chunks.opaque_fragment!.indexOf("opaque"));
-  });
-
-  it.each(["standard", "physical", "lambert", "phong", "toon"] as const)("reaches a %s material, after its lights and before its colour is out", (kind) => {
-    const { fragmentShader } = ShaderLib[kind]!;
-    const at = ["common", "normal_fragment_maps", "lights_fragment_end", "opaque_fragment"].map((c) => fragmentShader.indexOf(`#include <${c}>`));
-    expect(at.every((i) => i >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(ShaderChunk.common).toContain("vec3 softHighlight(");
-  });
-
-  it("uses only what three's chunks give it there", () => {
-    expect(ShaderChunk.lights_physical_pars_fragment).toContain("vec3 clearcoatSpecularDirect = vec3( 0.0 );");
-    expect(ShaderChunk.opaque_fragment).toContain("gl_FragColor = vec4( outgoingLight, diffuseColor.a );");
   });
 });

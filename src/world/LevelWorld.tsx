@@ -93,7 +93,7 @@ interface Fader {
 const faders = new Set<Fader>();
 
 /** Makes the meshes under `ref` fade together, as what `key` names does, with their shadows or without. Nothing without a `key`. */
-export function useFader(ref: RefObject<Object3D>, key: string | undefined, withShadows = false) {
+export function useFader(ref: RefObject<Object3D | null>, key: string | undefined, withShadows = false) {
   useEffect(() => {
     const object = ref.current;
     if (!object || key === undefined) return;
@@ -122,7 +122,7 @@ interface Leaver {
 }
 const leavers = new Set<Leaver>();
 
-function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
+function useLeaves(ref: RefObject<Object3D | null>, key: string | undefined) {
   useEffect(() => {
     const object = ref.current;
     if (!object || key === undefined) return;
@@ -137,7 +137,7 @@ function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
 /** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
 const hiders = new Set<Object3D>();
 
-function useHider(ref: RefObject<Object3D>, hides: boolean) {
+function useHider(ref: RefObject<Object3D | null>, hides: boolean) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hides) return;

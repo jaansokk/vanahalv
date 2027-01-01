@@ -1,11 +1,16 @@
-import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3, type Material } from "three";
+import { BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3, type Material, type MeshStandardMaterial } from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { FITS, type Fringe, type PlantInLeaf } from "../../lib/level/landscape/planting";
 import { ridged, rolls } from "../../lib/made/growing";
 import { mulberry32 } from "../../lib/random";
-import { foliageMaterial, leafCrown, leafTexture, needleTexture, spruceBranches } from "../foliage";
+import { leafCrown, leafTexture, needleTexture, spruceBranches } from "../foliage";
 import { birchTrunk, rock, spruceFoliage, spruceTrunk } from "../geometry";
+import { Lit } from "../gpu/lit";
+import { tsl, type N } from "../gpu/tsl";
 import { surfaceMaterial, surfaces } from "../surface";
+
+const { cameraViewMatrix, float, mix, normalViewGeometry, normalize, positionGeometry, positionLocal, referenceAttribute, sin, uniform, vec4 } = tsl;
 
 // The landscape's plants: the game's own spruce, birch, bush and rock (../foliage.ts,
 // ../geometry.ts), and a pine, an alder, tall grass, reeds and a fallen trunk made the same way. A
@@ -406,33 +411,30 @@ const log = () => {
   return merged([whole, ...stubs]);
 };
 
-const time = { value: 0 };
-const sway = { value: 1 };
+const time: N = uniform(0);
+const sway: N = uniform(1);
 /** Moves the grasses' wind on. Still under reduced motion. */
 export function blow(seconds: number, still: boolean): void {
   time.value = seconds;
   sway.value = still ? 0 : 1;
 }
 
+/** Where each of many stands: its own matrix. By the time a material moves what it draws, that is in its place already. */
+const placed: N = referenceAttribute("instanceMatrix", "mat4");
+
 /** Grass that sways, its tips the most. `by` is how far, as a share of its height. */
 export function grassMaterial(colour: string, by: number): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: colour, vertexColors: true, side: DoubleSide, roughness: 1 });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: time, uSway: sway, uSwayBy: { value: by } });
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uSway;\nuniform float uSwayBy;").replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
-       {
-         vec3 root = instanceMatrix[ 3 ].xyz;
-         float gust = sin( uTime * 1.3 + root.x * 0.35 + root.z * 0.2 ) + 0.4 * sin( uTime * 2.7 + root.x );
-         transformed.xz += vec2( 1.0, 0.35 ) * gust * uSway * uSwayBy * position.y * position.y;
-       }`,
-    );
-    // A blade is as light from behind as from before, so that no tuft has black ones in it.
-    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal *= faceDirection;");
-  };
-  m.customProgramCacheKey = () => "sway";
-  return m;
+  const m = new Lit({ color: colour, vertexColors: true, side: DoubleSide, roughness: 1 });
+  m.name = "sway";
+  if (by > 0) {
+    const root: N = placed.element(3).xyz;
+    const gust = sin(time.mul(1.3).add(root.x.mul(0.35)).add(root.z.mul(0.2))).add(sin(time.mul(2.7).add(root.x)).mul(0.4));
+    const far = gust.mul(sway).mul(uniform(by)).mul(positionGeometry.y).mul(positionGeometry.y);
+    m.positionNode = positionLocal.add(placed.mul(vec4(far, 0, far.mul(0.35), 0)).xyz);
+  }
+  // A blade is as light from behind as from before, so that no tuft has black ones in it.
+  m.normalNode = normalViewGeometry;
+  return m as unknown as MeshStandardMaterial;
 }
 
 /** How far leaves turn up to the sky, against out of their crown, as a trial value: enough that the side away from the sun isn't black. */
@@ -443,14 +445,12 @@ const LEAVES_UP = 0.9;
  * hold for a card's either side: turned with the side seen, as three does, half of every bush was black.
  */
 export function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMaterial {
-  const m = foliageMaterial(map, color);
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\nnormal = normalize( normal * faceDirection + ${LEAVES_UP.toFixed(2)} * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );`);
-    // No shine: at a grazing angle to a low light, a whole card of leaves would flash white.
-    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularColor = vec3( 0.0 );\nmaterial.specularF90 = 0.0;");
-  };
-  m.customProgramCacheKey = () => "leaves";
-  return m;
+  const m = new Lit({ map, color: color ?? "#ffffff", alphaTest: 0.42, side: DoubleSide, roughness: 0.85 });
+  m.name = "leaves";
+  m.normalNode = normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(0, LEAVES_UP, 0, 0)).xyz));
+  // No shine: at a grazing angle to a low light, a whole card of leaves would flash white.
+  m.shineNode = float(0);
+  return m as unknown as MeshStandardMaterial;
 }
 
 /** Everything the plants are drawn with, made once for a level and disposed with it. */
@@ -551,19 +551,18 @@ export interface Dark {
 
 /** The fringe's dark shapes, drawn `show` of their size, each about its own foot. `sprigs` and `needles` are the nursery's pictures. */
 export function fringeParts({ sprigs, needles }: Nursery["pictures"]) {
-  const show = { value: 1 };
+  const show: N = uniform(1);
   // Unlit, so that a low sun doesn't turn them red: they are only ever dark shapes in the fog.
-  const shown = (m: MeshBasicMaterial): MeshBasicMaterial => {
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.uShow = show;
-      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uShow;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed *= uShow;");
-    };
-    m.customProgramCacheKey = () => "fringe";
+  const shown = (of: ConstructorParameters<typeof MeshBasicNodeMaterial>[0]): Material => {
+    const m = new MeshBasicNodeMaterial(of);
+    m.name = "fringe";
+    const foot: N = placed.element(3).xyz;
+    (m as N).positionNode = mix(foot, positionLocal, show);
     return m;
   };
-  const plain = shown(new MeshBasicMaterial({ color: "#0d0c0a", side: DoubleSide }));
-  const darkLeaves = shown(new MeshBasicMaterial({ map: sprigs, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide }));
-  const darkNeedles = shown(new MeshBasicMaterial({ map: needles, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide }));
+  const plain = shown({ color: "#0d0c0a", side: DoubleSide });
+  const darkLeaves = shown({ map: sprigs, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide });
+  const darkNeedles = shown({ map: needles, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide });
   const shapes: Record<Fringe["id"], Dark> = {
     "tall-grass": { geometry: blades(109, 26, 0.75, 0.016, 0.34, 0.4, 0.3), material: plain },
     spruce: { geometry: farSpruce(), material: darkNeedles },

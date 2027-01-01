@@ -4,19 +4,25 @@
 import type { LevelModule } from "../level/contract";
 import type { PreferenceStore } from "../language/preference";
 import { recordOf, type OpenResult } from "../level/saves";
-import { startLevel } from "../level/state";
+import { applyOutcome, startLevel } from "../level/state";
 import type { PlaceResult } from "./figures";
 
 export interface BenchOptions {
   /** The level's checkpoints to measure at, one after another, from `?bench=ID,ID`. None measures wherever Elli stands. */
   places: string[];
+  /** What is already solved there, from `&solved=ID,ID`. */
+  solved: string[];
+  /** Whether everyone who goes with Elli in the level has joined her, from `&joined`. */
+  joined: boolean;
 }
+
+const ids = (list: string | null): string[] => (list ?? "").split(",").map((p) => p.trim()).filter(Boolean);
 
 /** Reads `?bench` from the page's query string, or null without it. */
 export function readBenchOptions(search: string): BenchOptions | null {
-  const asked = new URLSearchParams(search).get("bench");
-  if (asked === null) return null;
-  return { places: asked.split(",").map((p) => p.trim()).filter(Boolean) };
+  const params = new URLSearchParams(search);
+  if (!params.has("bench")) return null;
+  return { places: ids(params.get("bench")), solved: ids(params.get("solved")), joined: params.has("joined") };
 }
 
 /** What a run over several places has measured so far, kept across the page's reloads for the same address. */
@@ -48,15 +54,17 @@ export function apartStore(store: PreferenceStore | null): PreferenceStore {
 }
 
 /**
- * Opens `module` at a checkpoint, with everything else in the level as it is at its start. So a
- * place is the same each time it is measured, but companions who would have joined by then aren't there.
+ * Opens `module` at a checkpoint, with everything else in the level as it is at its start, but for what
+ * is said to be `solved` and whether its companions have `joined`. So a place is the same each time it is measured.
  */
-export function openAtCheckpoint(module: LevelModule, checkpoint: string, choices: Readonly<Record<string, string>>, now: Date, local: string | null = null): OpenResult {
+export function openAtCheckpoint(module: LevelModule, checkpoint: string, { solved, joined }: Pick<BenchOptions, "solved" | "joined">, choices: Readonly<Record<string, string>>, now: Date, local: string | null = null): OpenResult {
   if (!module.checkpoints.some((c) => c.id === checkpoint)) {
     return { ok: false, message: `?bench names no checkpoint of this level: "${checkpoint}". It has ${module.checkpoints.map((c) => c.id).join(", ")}.` };
   }
   const started = startLevel(module, choices, local);
   if (!started.ok) return started;
-  const state = { ...started.state, checkpoint };
+  const companions = joined ? Object.fromEntries((module.companions ?? []).map((c) => [c.id, { doing: "following" as const }])) : {};
+  const gone = [...solved.map((solve) => ({ solve })), { companions }].reduce((state, outcome) => applyOutcome(module, state, outcome, null, "bench").state, started.state);
+  const state = { ...gone, checkpoint };
   return { ok: true, opened: { state, record: recordOf(state, 1, now.toISOString(), now), how: "new", writable: true, setAside: null, written: null } };
 }

@@ -1,78 +1,68 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { BufferGeometry, Color, CustomBlending, Float32BufferAttribute, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type Points } from "three";
+import { Color, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Mesh } from "three";
+import { NodeMaterial } from "three/webgpu";
 import { lastsFor, type Grain } from "../lib/level/bursts";
-import { NOISE_GLSL, sceneAir } from "./Fire";
+import { sceneAir } from "./Fire";
+import { ease, fbm2, tsl, type N } from "./gpu/tsl";
+
+const { Fn, attribute, cameraProjectionMatrix, dot, exp, fract, length, max, mix, modelViewMatrix, positionGeometry, select, sqrt, step, uniform, uv, varyingProperty, vec2, vec3, vec4 } = tsl;
 
 // Smoke, dust and crumbs that come once (../lib/level/bursts.ts), all of a burst in one draw call, and
 // in none before it and after it. What glows adds its light, and what doesn't covers what is behind it.
 
-const vertex = /* glsl */ `
-  attribute vec3 aDrifts;
+/** The dust's material, and what changes in it each frame. Each grain is a small sheet that faces the camera. */
+export function grainMaterial() {
+  const u = { time: uniform(0) as N, scale: uniform(1) as N, lit: uniform(1) as N, fogged: uniform(0) as N, fogColour: uniform(new Color()) as N, fogDensity: uniform(0) as N };
+  const starts: N = attribute("aFrom", "vec3");
   // How fast the air stops it, how hard it falls, how low, and when it comes.
-  attribute vec4 aGoes;
+  const goes: N = attribute("aGoes", "vec4");
   // How long it lasts, how wide it comes and goes, and how thick it is.
-  attribute vec4 aIs;
-  attribute vec4 aTone;
-  uniform float uTime;
-  uniform float uScale;
-  varying float vU;
-  varying float vThick;
-  varying vec4 vTone;
-  varying float vSeed;
-  varying float vDepth;
-  varying float vSize;
-  void main() {
-    float s = uTime - aGoes.w;
-    vU = s / aIs.x;
-    float gone = 1.0 - exp(-aGoes.x * max(s, 0.0));
-    vec3 p = position + aDrifts * gone;
-    p.y = max(aGoes.z, p.y - 0.5 * aGoes.y * s * s);
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
-    vSize = mix(aIs.y, aIs.z, sqrt(clamp(vU, 0.0, 1.0)));
+  const is: N = attribute("aIs", "vec4");
+  const out = (type: string, name: string): N => varyingProperty(type, name);
+  const [vU, vSeed, vDepth, vSize, vThick, vTone] = [out("float", "grainU"), out("float", "grainSeed"), out("float", "grainDepth"), out("float", "grainSize"), out("float", "grainThick"), out("vec4", "grainTone")];
+  const m = new NodeMaterial();
+  Object.assign(m, { transparent: true, depthWrite: false, fog: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+  m.vertexNode = Fn(() => {
+    const s: N = u.time.sub(goes.w).toVar();
+    vU.assign(s.div(is.x));
+    const gone = exp(goes.x.negate().mul(max(s, 0))).oneMinus();
+    const at: N = starts.add(attribute("aDrifts", "vec3").mul(gone)).toVar();
+    at.y.assign(max(goes.z, at.y.sub(goes.y.mul(0.5).mul(s).mul(s))));
+    const mv: N = modelViewMatrix.mul(vec4(at, 1)).toVar();
+    vSize.assign(mix(is.y, is.z, sqrt(vU.clamp(0, 1))));
+    vDepth.assign(mv.z.negate());
+    vThick.assign(is.w);
+    vTone.assign(attribute("aTone", "vec4"));
+    vSeed.assign(fract(dot(starts, vec3(3.71, 1.93, 5.17)).add(goes.w.mul(7.3))));
+    // No smaller than a point and a half of the picture.
+    const wide = max(vSize, vDepth.mul(1.5).div(u.scale));
+    const clip: N = cameraProjectionMatrix.mul(mv.add(vec4(positionGeometry.xy.mul(wide), 0, 0))).toVar();
     // Hidden only by what stands well before it, or the ground would cut off the foot of a round one.
-    vec4 nearer = projectionMatrix * (mv + vec4(0.0, 0.0, 0.75 * vSize, 0.0));
-    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+    const nearer: N = cameraProjectionMatrix.mul(mv.add(vec4(0, 0, vSize.mul(0.75), 0))).toVar();
+    clip.z.assign(nearer.z.div(nearer.w).mul(clip.w));
     // One that hasn't come, or is gone, is nowhere.
-    gl_PointSize = (vU < 0.0 || vU > 1.0) ? 0.0 : max(1.5, vSize * uScale / -mv.z);
-    if (vU < 0.0 || vU > 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    vThick = aIs.w;
-    vTone = aTone;
-    vSeed = fract(dot(position, vec3(3.71, 1.93, 5.17)) + aGoes.w * 7.3);
-    vDepth = -mv.z;
-  }
-`;
-
-const fragment = /* glsl */ `
-  ${NOISE_GLSL}
-  uniform vec3 uFogColor;
-  uniform float uFogDensity;
-  uniform float uLit;
-  uniform float uFogged;
-  varying float vU;
-  varying float vThick;
-  varying vec4 vTone;
-  varying float vSeed;
-  varying float vDepth;
-  varying float vSize;
-  void main() {
-    vec2 c = gl_PointCoord - 0.5;
-    float disc = 1.0 - smoothstep(0.15, 1.0, length(c) * 2.0);
+    return select(vU.lessThan(0).or(vU.greaterThan(1)), vec4(2, 2, 2, 1), clip);
+  })();
+  m.fragmentNode = Fn(() => {
+    const c: N = uv().sub(0.5).toVar();
+    const spark: N = step(0.99, vTone.a).toVar();
+    const disc = ease(0.15, 1, length(c).mul(2)).oneMinus();
     // Smoke is ragged, and a crumb or a spark is a speck.
-    float n = fbm(c * 3.2 + vec2(vSeed * 37.0, vU * 1.6 - vSeed * 11.0));
-    float shape = disc * mix(1.0, smoothstep(0.22, 0.78, n), smoothstep(0.05, 0.2, vSize) * (1.0 - step(0.99, vTone.a)));
-    float life = smoothstep(0.0, 0.08, vU) * (1.0 - smoothstep(0.4, 1.0, vU));
-    float a = shape * life * vThick;
-    if (a < 0.002) discard;
+    const n = fbm2(c.mul(3.2).add(vec2(vSeed.mul(37), vU.mul(1.6).sub(vSeed.mul(11)))));
+    const shape = disc.mul(mix(1, ease(0.22, 0.78, n), ease(0.05, 0.2, vSize).mul(spark.oneMinus())));
+    const life = ease(0, 0.08, vU).mul(ease(0.4, 1, vU).oneMinus());
+    const a: N = shape.mul(life).mul(vThick).toVar();
+    a.lessThan(0.002).discard();
     // Its own light goes out over the first of its life.
-    float glow = vTone.a * (vTone.a > 0.99 ? 1.0 - 0.6 * vU : 1.0 - smoothstep(0.0, 0.34, vU));
-    vec3 lit = vTone.rgb * mix(uLit, 1.0, glow);
-    lit = mix(lit + vec3(1.0, 0.62, 0.28) * 0.5 * glow * (1.0 - step(0.99, vTone.a)), uFogColor, uFogged * (1.0 - exp(-uFogDensity * uFogDensity * vDepth * vDepth)));
-    float covers = vTone.a > 0.99 ? 0.0 : 1.0;
-    gl_FragColor = vec4(lit * a, a * covers);
-  }
-`;
+    const glow: N = vTone.a.mul(mix(ease(0, 0.34, vU).oneMinus(), vU.mul(0.6).oneMinus(), spark)).toVar();
+    const lit: N = vTone.rgb.mul(mix(u.lit, 1, glow)).add(vec3(1, 0.62, 0.28).mul(0.5).mul(glow).mul(spark.oneMinus()));
+    const thick: N = u.fogDensity.mul(vDepth).toVar();
+    const seen = mix(lit, u.fogColour, u.fogged.mul(exp(thick.mul(thick).negate()).oneMinus()));
+    return vec4(seen.mul(a), a.mul(spark.oneMinus()));
+  })();
+  return { m, u };
+}
 
 /**
  * Plays `grains` once from when it is mounted, `lit` being how bright what doesn't glow is where it
@@ -80,36 +70,28 @@ const fragment = /* glsl */ `
  * own space is that of what it stands in.
  */
 export function Burst({ grains, lit = 0.6, fogged = 0.2 }: { grains: readonly Grain[]; lit?: number; fogged?: number }) {
-  const ref = useRef<Points>(null);
+  const ref = useRef<Mesh>(null);
   const gone = useRef(0);
   const height = useThree((s) => s.size.height * s.viewport.dpr);
   const projection = useThree((s) => s.camera.projectionMatrix);
   const seconds = useMemo(() => lastsFor(grains), [grains]);
   const geometry = useMemo(() => {
-    const g = new BufferGeometry();
+    const sheet = new PlaneGeometry(1, 1);
+    const g = new InstancedBufferGeometry();
+    g.index = sheet.index;
+    g.setAttribute("position", sheet.attributes.position!);
+    g.setAttribute("uv", sheet.attributes.uv!);
+    g.instanceCount = grains.length;
     const c = new Color();
-    const list = (of: (g: Grain) => readonly number[], size: number, name: string) => g.setAttribute(name, new Float32BufferAttribute(grains.flatMap(of), size));
-    list((p) => p.from, 3, "position");
+    const list = (of: (g: Grain) => readonly number[], size: number, name: string) => g.setAttribute(name, new InstancedBufferAttribute(new Float32Array(grains.flatMap(of)), size));
+    list((p) => p.from, 3, "aFrom");
     list((p) => p.drifts, 3, "aDrifts");
     list((p) => [p.stops, p.falls, p.floor, p.born], 4, "aGoes");
     list((p) => [p.lasts, p.size[0], p.size[1], p.thick], 4, "aIs");
     list((p) => [...c.set(p.colour).toArray(), p.glows], 4, "aTone");
     return g;
   }, [grains]);
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-        uniforms: { uTime: { value: 0 }, uScale: { value: 1 }, uLit: { value: 1 }, uFogged: { value: 0 }, uFogColor: { value: new Color() }, uFogDensity: { value: 0 } },
-        vertexShader: vertex,
-        fragmentShader: fragment,
-      }),
-    [],
-  );
+  const { m: material, u } = useMemo(grainMaterial, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   useFrame((state, dt) => {
@@ -117,14 +99,13 @@ export function Burst({ grains, lit = 0.6, fogged = 0.2 }: { grains: readonly Gr
     if (!points?.visible) return;
     gone.current += Math.min(dt, 1 / 20);
     points.visible = gone.current < seconds;
-    const u = material.uniforms;
-    u.uTime!.value = gone.current;
-    u.uScale!.value = height * 0.5 * projection.elements[5]!;
-    u.uLit!.value = lit;
-    u.uFogged!.value = fogged;
+    u.time.value = gone.current;
+    u.scale.value = height * 0.5 * projection.elements[5]!;
+    u.lit.value = lit;
+    u.fogged.value = fogged;
     const air = sceneAir(state.scene);
-    (u.uFogColor!.value as Color).copy(air.colour);
-    u.uFogDensity!.value = air.density;
+    (u.fogColour.value as Color).copy(air.colour);
+    u.fogDensity.value = air.density;
   });
-  return <points ref={ref} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} />;
+  return <mesh ref={ref} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} />;
 }

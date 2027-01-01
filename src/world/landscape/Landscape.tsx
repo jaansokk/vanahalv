@@ -1,16 +1,20 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D, type Group, type Material } from "three";
+import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Object3D, type Group, type Material, type MeshStandardMaterial } from "three";
 import type { LevelModule } from "../../lib/level/contract";
 import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
 import { fringeOf, isInSnow, isUndergrowth, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
-import { glitters } from "../water";
+import { Lit } from "../gpu/lit";
+import { ease, noise2, tsl, type N } from "../gpu/tsl";
+import { glance, glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 import { winterNursery, type WinterNursery } from "./winterPlants";
+
+const { attribute, max, mix, positionWorld, vec3 } = tsl;
 
 // A level's country (../../lib/level/landscape/): its land, still water, plants and dark fringe, drawn
 // over the plain boxes Elli walks on. Nothing here is solid. The land and the plants are cut along x
@@ -68,35 +72,24 @@ const WATERS = {
   dark: { shade: "#0d1a13", edge: 0.74, deep: 0.985, from: 0.01, to: 0.16, sky: 0.3, cast: [0.42, 1, 0.66], glints: 0.5 },
 } as const;
 
-function waterMaterial(kind: keyof typeof WATERS): MeshStandardMaterial {
+export function waterMaterial(kind: keyof typeof WATERS): MeshStandardMaterial {
   const { shade, edge, deep, from, to, sky, cast, glints } = WATERS[kind];
-  const m = new MeshStandardMaterial({ color: shade, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
-  m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vDepthBelow;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-float below = vDepthBelow + 0.05 * ( gNoise( vGlitter.xz * 2.3 ) - 0.5 );
-diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( ${edge}, ${deep}, smoothstep( ${from}, ${to}, below ) );`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
-      );
-    if (!cast) return;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `outgoingLight = ( outgoingLight - reflectedLight.directSpecular ) * vec3( ${cast.join(", ")} ) + reflectedLight.directSpecular * ${glints};
-#include <opaque_fragment>`,
-    );
-  };
-  m.customProgramCacheKey = () => `land-water ${kind}`;
-  return glitters(m, sky);
+  const m = new Lit({ color: shade, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
+  m.name = `land-water ${kind}`;
+  glitters(m, sky);
+  const below: N = attribute("depth", "float").add(noise2(positionWorld.xz.mul(2.3)).sub(0.5).mul(0.05));
+  const wet: N = ease(0, 0.035, below);
+  m.opacityNode = wet.mul(max(mix(edge, deep, ease(from, to, below)), glance()));
+  if (cast) {
+    const keeps = vec3(...cast);
+    m.emissiveNode = (m.emissiveNode as N).mul(keeps);
+    m.after.push(({ reflectedLight }) => {
+      reflectedLight.directDiffuse.mulAssign(keeps);
+      reflectedLight.indirectDiffuse.mulAssign(keeps);
+      reflectedLight.directSpecular.mulAssign(glints);
+    });
+  }
+  return m as unknown as MeshStandardMaterial;
 }
 
 /**

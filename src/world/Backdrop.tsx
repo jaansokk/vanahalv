@@ -7,10 +7,11 @@ import {
   Group,
   Mesh,
   MirroredRepeatWrapping,
-  ShaderMaterial,
   SRGBColorSpace,
   TextureLoader,
+  type Texture,
 } from "three";
+import { NodeMaterial } from "three/webgpu";
 import { backdropUrl } from "../lib/assets";
 import { live } from "../lib/atmosphere";
 import { DREAM_PLATE, PLATES, plateImage } from "../lib/backdrops";
@@ -18,6 +19,9 @@ import type { Mode } from "../lib/controls";
 import { easeStep } from "../lib/move";
 import { backdropImages } from "../lib/readiness";
 import type { TimeOfDay } from "../lib/timeOfDay";
+import { ease, tsl, type N } from "./gpu/tsl";
+
+const { Fn, float, max, mix, texture, uniform, uv, vec2, vec4 } = tsl;
 
 // Painted backdrops: curved bands far behind the trees, facing the side view and the dream.
 // They drift with the camera more slowly than the trees, for parallax, and are hazed into the
@@ -34,50 +38,32 @@ const RADIUS = 95;
 const ARC = 1.9; // radians, about 109°
 const ASPECT = 1.5; // width / height of the images
 
-const vertex = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const fragment = /* glsl */ `
-  uniform sampler2D uMap;
-  uniform float uRepeat;
-  uniform float uShift;
-  uniform float uTopFade;
-  uniform float uOpacity;
-  uniform float uPart;
-  uniform float uOver;
-  uniform vec3 uTint;
-  uniform vec3 uFog;
-  uniform float uHaze;
-  uniform float uLow;
-  uniform float uOpen;
-  varying vec2 vUv;
-  void main() {
+/** A band's material, drawn from `map` repeated so many times, and what changes in it each frame. */
+export function bandMaterial(map: Texture, repeat: number, topFade: boolean, low: BandProps["low"]) {
+  const u = { shift: uniform(0) as N, opacity: uniform(0) as N, part: uniform(1) as N, over: uniform(0) as N, tint: uniform(new Color()) as N, fog: uniform(new Color()) as N, haze: uniform(0.4) as N };
+  const m = new NodeMaterial();
+  Object.assign(m, { side: BackSide, transparent: true, depthWrite: false, fog: false });
+  m.fragmentNode = Fn(() => {
+    const at: N = uv();
     // Seen from inside the band, u runs right to left, so flip it.
-    vec2 uv = vec2((1.0 - vUv.x) * uRepeat + uShift, vUv.y);
-    vec3 c = texture2D(uMap, uv).rgb * uTint;
+    const c: N = texture(map, vec2(at.x.oneMinus().mul(repeat).add(u.shift), at.y)).rgb.mul(u.tint).toVar();
     // More haze low down, where the backdrop meets the fogged ground.
-    float haze = uHaze * mix(1.0, 0.45, smoothstep(0.05, 0.6, vUv.y));
+    const haze: N = u.haze.mul(mix(1, 0.45, ease(0.05, 0.6, at.y))).toVar();
     // Behind land that rises, the picture comes out of the fog only over it, and by a foggy day
     // hardly even there, or the far trees, which are all fog, would stand out pale before it.
-    haze = max(haze, uLow * mix(1.0, 0.76 * smoothstep(0.35, 0.75, uHaze), smoothstep(0.28, 0.7, vUv.y)));
+    if (low === "behind-land") haze.assign(max(haze, mix(1, ease(0.35, 0.75, u.haze).mul(0.76), ease(0.28, 0.7, at.y))));
     // Where the land falls away, only its foot is fog.
-    haze = max(haze, uOpen * (1.0 - smoothstep(0.02, 0.2, vUv.y)));
-    c = mix(c, uFog, haze);
-    float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-    float top = mix(1.0, 1.0 - smoothstep(0.45, 0.95, vUv.y), uTopFade);
-    float a = edge * top * uOpacity;
+    if (low === "open") haze.assign(max(haze, ease(0.02, 0.2, at.y).oneMinus()));
+    const edge = ease(0, 0.08, at.x).mul(ease(1, 0.92, at.x));
+    const a: N = edge.mul(topFade ? ease(0.45, 0.95, at.y).oneMinus() : float(1)).mul(u.opacity).toVar();
     // One of several pictures of the same plate, each with its part of it, drawn over one another: it
     // counts on what those over it will cover, so that they always cover as much as one does.
-    a = a * uPart / max(1e-4, 1.0 - a * uOver);
-    if (a < 0.002) discard;
-    gl_FragColor = vec4(c, a);
-  }
-`;
+    a.assign(a.mul(u.part).div(max(1e-4, a.mul(u.over).oneMinus())));
+    a.lessThan(0.002).discard();
+    return vec4(mix(c, u.fog, haze), a);
+  })();
+  return { m, u };
+}
 
 interface BandProps {
   /** The image's URL: the plate, its variant for a time of day, or the dream's night sky. */
@@ -124,7 +110,7 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
   const mesh = useRef<Mesh>(null);
   const loaded = useRef(false);
   const gone = useRef(false);
-  const { geometry, material, map } = useMemo(() => {
+  const { geometry, material, u, map, repeat } = useMemo(() => {
     const g = new CylinderGeometry(RADIUS, RADIUS, height, 64, 1, true, Math.PI - ARC / 2, ARC);
     g.translate(0, bottom + height / 2, 0);
     loaded.current = false;
@@ -148,29 +134,8 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
     map.wrapS = MirroredRepeatWrapping;
     // Repeat the image across the arc so it keeps its aspect at this height.
     const repeat = Math.max(1, Math.round((RADIUS * ARC) / (height * ASPECT)));
-    const m = new ShaderMaterial({
-      uniforms: {
-        uMap: { value: map },
-        uRepeat: { value: repeat },
-        uShift: { value: 0 },
-        uLow: { value: low === "behind-land" ? 1 : 0 },
-        uOpen: { value: low === "open" ? 1 : 0 },
-        uTopFade: { value: topFade ? 1 : 0 },
-        uOpacity: { value: 0 },
-        uPart: { value: 1 },
-        uOver: { value: 0 },
-        uTint: { value: new Color() },
-        uFog: { value: new Color() },
-        uHaze: { value: 0.4 },
-      },
-      vertexShader: vertex,
-      fragmentShader: fragment,
-      side: BackSide,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-    });
-    return { geometry: g, material: m, map };
+    const { m, u } = bandMaterial(map, repeat, topFade, low);
+    return { geometry: g, material: m, u, map, repeat };
     // onFailed and onLoaded are stable; a new one shouldn't reload the image.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, height, bottom, topFade, low]);
@@ -185,18 +150,17 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
   );
 
   useFrame((_, dt) => {
-    const u = material.uniforms;
     // A band shows once its image has loaded, so it never shows blank.
     const target = show && loaded.current ? (share ? share() : 1) : 0;
-    if (part) [u.uPart!.value, u.uOver!.value] = part(loaded.current);
-    if (shift) u.uShift!.value = (shift() * u.uRepeat!.value) / (RADIUS * ARC);
-    u.uOpacity!.value += (target - u.uOpacity!.value) * easeStep(dt, 1.4, settling);
-    const tint = u.uTint!.value as Color;
+    if (part) [u.part.value, u.over.value] = part(loaded.current);
+    if (shift) u.shift.value = (shift() * repeat) / (RADIUS * ARC);
+    u.opacity.value += (target - u.opacity.value) * easeStep(dt, 1.4, settling);
+    const tint = u.tint.value as Color;
     tint.copy(live.backdropTint);
     if (painted) tint.lerpColors(white, live.backdropTint, PAINTED_TINT);
-    (u.uFog!.value as Color).copy(live.fogColor);
-    u.uHaze!.value = live.backdropHaze;
-    const visible = u.uOpacity!.value * u.uPart!.value > 0.002;
+    (u.fog.value as Color).copy(live.fogColor);
+    u.haze.value = live.backdropHaze;
+    const visible = u.opacity.value * u.part.value > 0.002;
     if (mesh.current) mesh.current.visible = visible;
     // A band that is neither shown nor kept, as one of a time of day gone by, goes once it has faded
     // out, so its image is freed.

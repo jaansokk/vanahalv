@@ -1,0 +1,27 @@
+# Drawing with WebGPU
+
+The game draws with three.js's `WebGPURenderer`, and its shaders are written in TSL, three's own shader language, which becomes WGSL for WebGPU and GLSL for WebGL 2. `?webgl` in the address draws with WebGL 2 instead, to compare.
+
+| File | What it has |
+| --- | --- |
+| [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`. |
+| [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. |
+| [finish.ts](finish.ts) | Smooth edges, bloom, colours, vignette and grain, and putting the finished picture on the screen. |
+| [lit.ts](lit.ts) | The one lit material, with the rooms' light and the limit on highlights. Models' own materials become it too. |
+| [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps. |
+| [building.ts](building.ts) | Builds a material's shader without a graphics chip, for tests. |
+
+## Not moved yet
+
+These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater, things that sweep through a level, ice, and the regular game's fire, forest and stars. A `ShaderMaterial` is drawn blank, and three says it "is not compatible". What is taught with `onBeforeCompile` is drawn without it.
+
+## Writing a shader
+
+- Add a new material to [building.test.ts](building.test.ts). It fails on anything three complains about.
+- Give what the colour, roughness and bumps share to a `property()` and assign it in the colour's `Fn`, which runs first. Otherwise it is worked out again for each.
+- Use `ease` and not `smoothstep` where the first edge may be the greater: WGSL has no falling `smoothstep`.
+- Put a condition on the normal inside a function made with `fn`. In the open it makes three report a recursion.
+- `positionNode` is applied after a copy's own matrix. Take that matrix from `referenceAttribute("instanceMatrix", "mat4")`.
+- A point is always one pixel wide in WebGPU, so draw dust as small sheets that face the camera ([Burst.tsx](../Burst.tsx)).
+- Don't name anything by a word WGSL keeps for itself, such as `from`.
+- Give a value that many things share, and that changes from picture to picture, `setGroup(renderGroup)`. Three leaves a thing with a plain material as it was until the material itself changes, so it never hears of a new value of its own.

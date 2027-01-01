@@ -10,7 +10,7 @@
 // (`?figures&gait=kit`, ./figure.ts `readKit`); the game never does. Pure three.js, so it can be tested without a renderer. The
 // numbers are Claude's, for Jaan to judge.
 
-import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type KeyframeTrack, type Object3D } from "three";
+import { AnimationClip, type Interpolant, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type KeyframeTrack, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { CLIPS } from "./locomotion";
 import { aimLimb, bendLeg } from "./pose";
@@ -227,7 +227,7 @@ export function poser(clip: AnimationClip, rig: Rig): (time: number) => void {
     const [name, property] = track.name.split(".");
     const bone = name ? rig.bones.get(name) : undefined;
     if (!bone || (property !== "quaternion" && property !== "position")) return [];
-    return [{ bone, property, at: track.createInterpolant() }];
+    return [{ bone, property, at: (track as KeyframeTrack & { createInterpolant(): Interpolant }).createInterpolant() }];
   });
   return (time) => {
     for (const part of parts) {

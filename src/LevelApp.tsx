@@ -112,6 +112,7 @@ import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
 import { saysUpright, screenNow, useScreen, watchScreen, watchTurn } from "./ui/screen";
+import { gpu } from "./world/gpu/renderer";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
@@ -1659,7 +1660,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={still ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <LoadModels urls={urls} onFailed={onModelFailed} />
           <GlInfo into={glRef} />
@@ -1737,7 +1738,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Mist follow={follow} indoors={indoorsNow} />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
-          <Effects />
+          <Effects plays={!still} />
           <WorldClock redraw={still} />
           {answer === "yes" && <FrameSamples location={sampledAt} onSample={onSample} />}
           <Opening onOpen={onOpen} />

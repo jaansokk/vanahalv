@@ -8,7 +8,6 @@ import { Color, type Material, MeshDepthMaterial, MeshPhysicalMaterial, type Obj
 import { live } from "../lib/atmosphere";
 import { runOf, type Water } from "../lib/level/melting";
 import { glowMaterial } from "./glow";
-import { taughtAs } from "./RoomLight";
 
 /** What the shaders of one figure read. */
 interface Uniforms {
@@ -156,7 +155,6 @@ function ownAbove(material: Material, uniforms: Uniforms): Material {
   // A clone has the settings but not what the original was taught.
   m.onBeforeCompile = material.onBeforeCompile;
   m.customProgramCacheKey = material.customProgramCacheKey;
-  taughtAs(material, m);
   teach(m, uniforms, "ice-own", true, (text) => text.replace("#include <color_fragment>", OWN));
   return m;
 }

@@ -4,7 +4,6 @@ import { Box3, Color, Group, Mesh, MeshStandardMaterial, Vector3, type Material 
 import { APPEARS, appearing, puff } from "../lib/level/bursts";
 import type { ObjectDef } from "../lib/level/contract";
 import { Burst } from "./Burst";
-import { shaderOf } from "./RoomLight";
 
 // A thing that comes out of a puff of smoke, all light at first (../lib/level/contract.ts
 // `ObjectDef.appears`). Only how it is drawn: for the rules it is there from the first.
@@ -27,7 +26,6 @@ export function useAppeared(hidden: boolean): MutableRefObject<boolean> {
 /** A material that shows as much as it is told, in place of one that other things share. */
 export function ghostOf(m: Material): Material {
   const g = m.clone();
-  shaderOf(m, g);
   g.transparent = true;
   return g;
 }

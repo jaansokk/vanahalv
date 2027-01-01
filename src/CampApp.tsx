@@ -33,6 +33,7 @@ import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
 import { useScreen } from "./ui/screen";
 import { Words } from "./ui/Words";
+import { gpu } from "./world/gpu/renderer";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
 import { CameraRig } from "./world/CameraRig";
@@ -154,7 +155,7 @@ export default function CampApp() {
   const under = camp.show === "promise" || camp.show === "between";
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={menu !== null ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop={menu !== null ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode="dream" view="iso" target={DREAM} settling={false} />
           <Sky mode="dream" />

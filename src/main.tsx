@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode, Suspense, lazy, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import "./installing";
 import { screenOf, type Screen } from "./lib/journey/address";
@@ -19,7 +19,7 @@ const FiguresApp = lazy(() => import("./FiguresApp"));
 // ?made=ID shows a made asset from several sides at once, to judge it by (./MadeApp.tsx).
 const MadeApp = lazy(() => import("./MadeApp"));
 
-const SCREENS: Record<Screen, () => JSX.Element> = {
+const SCREENS: Record<Screen, () => ReactElement> = {
   camp: () => <CampEntry />,
   walk: () => <App />,
   level: () => <LevelApp options={levelOptions} />,

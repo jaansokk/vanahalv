@@ -10,13 +10,16 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
-  ShaderMaterial,
   SphereGeometry,
   Vector3,
 } from "three";
+import { NodeMaterial } from "three/webgpu";
 import { ISO_FOG, live, stepLiveMixed, type Part, type Preset } from "../lib/atmosphere";
 import type { Mode, View } from "../lib/controls";
 import { easeStep } from "../lib/move";
+import { ease, tsl, type N } from "./gpu/tsl";
+
+const { Fn, dot, max, mix, normalize, positionLocal, pow, uniform, vec4 } = tsl;
 
 /**
  * Eases the shared atmosphere towards the screen's preset, `target`, and applies fog. The dream has
@@ -46,32 +49,23 @@ export function AtmosphereDriver({ mode, view, target, settling, above }: { mode
   );
 }
 
-const skyVertex = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const skyFragment = /* glsl */ `
-  uniform vec3 uTop;
-  uniform vec3 uHorizon;
-  uniform vec3 uGlow;
-  uniform vec3 uFog;
-  uniform vec3 uSunDir;
-  varying vec3 vDir;
-  void main() {
-    vec3 d = normalize(vDir);
-    float h = d.y;
-    vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 0.55, h));
-    float g = max(dot(d, uSunDir), 0.0);
-    col += uGlow * (pow(g, 6.0) * 0.9 + pow(g, 48.0) * 1.5) * (1.0 - smoothstep(0.0, 0.5, h));
+/** The sky's material, and what it takes from the light each frame. */
+export function skyMaterial() {
+  const colour = () => uniform(new Color()) as N;
+  const u = { top: colour(), horizon: colour(), glow: colour(), fog: colour(), sun: uniform(new Vector3()) as N };
+  const m = new NodeMaterial();
+  Object.assign(m, { side: BackSide, depthWrite: false, fog: false });
+  m.fragmentNode = Fn(() => {
+    const d: N = normalize(positionLocal).toVar();
+    const h: N = d.y;
+    const col: N = mix(u.horizon, u.top, ease(0, 0.55, h)).toVar();
+    const g: N = max(dot(d, u.sun), 0).toVar();
+    col.addAssign(u.glow.mul(pow(g, 6).mul(0.9).add(pow(g, 48).mul(1.5))).mul(ease(0, 0.5, h).oneMinus()));
     // Below the horizon the sky meets the fog, so the ground's far edge disappears.
-    col = mix(uFog, col, smoothstep(-0.08, 0.06, h));
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
+    return vec4(mix(u.fog, col, ease(-0.08, 0.06, h)), 1);
+  })();
+  return { m, u };
+}
 
 // The moon's colour at full strength, past white so that it blooms. A veiled moon is dimmer.
 const MOON = [2.4, 2.5, 2.8] as const;
@@ -81,36 +75,18 @@ const MOON = [2.4, 2.5, 2.8] as const;
  * sky. In a scene it stands behind the painted backdrop, so the treetops cover it.
  */
 export function Sky({ mode }: { mode: Mode }) {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        side: BackSide,
-        depthWrite: false,
-        fog: false,
-        uniforms: {
-          uTop: { value: new Color() },
-          uHorizon: { value: new Color() },
-          uGlow: { value: new Color() },
-          uFog: { value: new Color() },
-          uSunDir: { value: new Vector3() },
-        },
-        vertexShader: skyVertex,
-        fragmentShader: skyFragment,
-      }),
-    [],
-  );
+  const { m: material, u } = useMemo(skyMaterial, []);
   const moon = useRef<Mesh<SphereGeometry, MeshBasicMaterial>>(null);
   const stars = useRef<Group>(null);
   const camera = useThree((s) => s.camera);
   const sky = useRef<Mesh>(null);
 
   useFrame(() => {
-    const u = material.uniforms;
-    (u.uTop!.value as Color).copy(live.skyTop);
-    (u.uHorizon!.value as Color).copy(live.skyHorizon);
-    (u.uGlow!.value as Color).copy(live.skyGlow);
-    (u.uFog!.value as Color).copy(live.fogColor);
-    (u.uSunDir!.value as Vector3).copy(live.keyPosition).normalize();
+    u.top.value.copy(live.skyTop);
+    u.horizon.value.copy(live.skyHorizon);
+    u.glow.value.copy(live.skyGlow);
+    u.fog.value.copy(live.fogColor);
+    u.sun.value.copy(live.keyPosition).normalize();
     // The sky and stars follow the camera, so they stay at infinity.
     sky.current?.position.copy(camera.position);
     stars.current?.position.copy(camera.position);

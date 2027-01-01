@@ -47,7 +47,11 @@ import { ICE } from "../lib/traversal/ice";
 import { WELLIES, bootTop, wellies } from "../lib/wellies";
 import { LEFT_ARM, armWithBasket, armsNow, bodyAtWork, handRound, handsAtWork, hemInHands } from "../lib/workPose";
 import { ELLI_ORDER, elliBody, glowCopy } from "./glow";
+import { Lit } from "./gpu/lit";
+import { ease as easeBetween, tsl, type N } from "./gpu/tsl";
 import { hangOnArm, type Basket } from "./hangOnArm";
+
+const { Fn, abs, max, mix, positionGeometry, uniform, vec4 } = tsl;
 
 /** What the player controller tells the figure each frame. */
 export interface ElliMotion {
@@ -195,62 +199,41 @@ interface Clothing {
  * are painted by how far a point is from her middle, which is along her arm on a body modelled with
  * its arms straight out.
  */
-function clothingMaterial(): Clothing {
-  const m = new MeshStandardMaterial({ roughness: 0.85 });
-  const uniforms = {
-    uTop: { value: new Color() },
-    uLegs: { value: new Color() },
-    uBoots: { value: new Color() },
-    uSkin: { value: new Color() },
+export function clothingMaterial(): Clothing {
+  const m = new Lit({ roughness: 0.85 });
+  m.name = "elli-clothing";
+  const colour = () => uniform(new Color()) as N;
+  const u = {
+    top: colour(),
+    legs: colour(),
+    boots: colour(),
+    skin: colour(),
     /** The waist, the top of her boots, her neck and her wrists. */
-    uLines: { value: new Vector4() },
+    lines: uniform(new Vector4()) as N,
     /** How far from her middle her neckline reaches. */
-    uNeck: { value: 1e3 },
+    neck: uniform(1e3) as N,
     /** Nothing of her is drawn below this height in her rest pose: her feet, inside real boots. */
-    uHidden: { value: -1e3 },
+    hidden: uniform(-1e3) as N,
   };
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-varying vec3 vRest;
-uniform vec3 uTop;
-uniform vec3 uLegs;
-uniform vec3 uBoots;
-uniform vec3 uSkin;
-uniform vec4 uLines;
-uniform float uNeck;
-uniform float uHidden;`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-if (vRest.y < uHidden) discard;
-float e = 0.012;
-vec3 cloth = mix(uLegs, uTop, smoothstep(uLines.x - e, uLines.x + e, vRest.y));
-cloth = mix(uBoots, cloth, smoothstep(uLines.y - e, uLines.y + e, vRest.y));
-float reach = abs(vRest.x);
-float bare = smoothstep(uLines.z - e, uLines.z + e, vRest.y) * (1.0 - smoothstep(uNeck - e, uNeck + e, reach));
-float skin = max(bare, smoothstep(uLines.w - e, uLines.w + e, reach));
-diffuseColor.rgb = mix(cloth, uSkin, skin);`,
-      );
-  };
-  m.customProgramCacheKey = () => "elli-clothing";
+  m.colorNode = Fn(() => {
+    const { y, x }: N = positionGeometry;
+    y.lessThan(u.hidden).discard();
+    const over = (line: N, at: N): N => easeBetween(line.sub(0.012), line.add(0.012), at);
+    const reach: N = abs(x).toVar();
+    const cloth = mix(u.boots, mix(u.legs, u.top, over(u.lines.x, y)), over(u.lines.y, y));
+    const bare = over(u.lines.z, y).mul(over(u.neck, reach).oneMinus());
+    return vec4(mix(cloth, u.skin, max(bare, over(u.lines.w, reach))), 1);
+  })();
   return {
-    material: m,
+    material: m as unknown as MeshStandardMaterial,
     paint(to) {
-      uniforms.uTop.value.setRGB(...to.top);
-      uniforms.uLegs.value.setRGB(...to.legs);
-      uniforms.uBoots.value.setRGB(...to.boots);
-      uniforms.uSkin.value.setRGB(...to.skin);
-      uniforms.uLines.value.set(to.waist, to.bootTop, to.neck, to.wrist);
-      uniforms.uNeck.value = to.neckWide ?? 1e3;
-      uniforms.uHidden.value = to.hidden ?? -1e3;
+      u.top.value.setRGB(...to.top);
+      u.legs.value.setRGB(...to.legs);
+      u.boots.value.setRGB(...to.boots);
+      u.skin.value.setRGB(...to.skin);
+      u.lines.value.set(to.waist, to.bootTop, to.neck, to.wrist);
+      u.neck.value = to.neckWide ?? 1e3;
+      u.hidden.value = to.hidden ?? -1e3;
     },
   };
 }

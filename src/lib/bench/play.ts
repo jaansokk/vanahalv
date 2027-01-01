@@ -1,0 +1,60 @@
+// The report of play timed while somebody plays: how many finished pictures a second reached the screen in every
+// ten seconds, and what each took. Pure, so it can be tested. See ../../world/bench/README.md.
+
+import type { Shown } from "../../world/gpu/pace";
+
+/** One picture, with the physics' share of its work. */
+export interface Timed extends Shown {
+  /** Steps the physics took for the picture after it, and their ms. */
+  steps: number;
+  physics: number;
+}
+
+export const EACH_MS = 10_000;
+
+export const middle = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? NaN;
+/** What all but one in twenty stay under. */
+export const worst = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? NaN;
+
+/** Finished pictures a second in each whole stretch of `each` ms from `from` on. */
+export function rates(at: readonly number[], from: number, each: number = EACH_MS): number[] {
+  const end = at.at(-1) ?? from;
+  return Array.from({ length: Math.floor((end - from) / each + 0.01) }, (_, i) => (at.filter((t) => t > from + i * each && t <= from + (i + 1) * each).length * 1000) / each);
+}
+
+const ms = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : "–");
+
+export interface PlayRun {
+  place: string;
+  /** When it began, in the pictures' own time. */
+  from: number;
+  pictures: readonly Timed[];
+  /** When the player said that it flickered, in ms from its beginning. */
+  flickers: readonly number[];
+  /** The width and height drawn, in points of the screen's own. */
+  size: readonly [number, number];
+  by: string;
+  calls: number;
+  triangles: number;
+  /** What the graphics said was wrong, if anything. */
+  trouble: readonly string[];
+}
+
+export function playReport({ place, from, pictures, flickers, size, by, calls, triangles, trouble }: PlayRun): string[] {
+  const perSecond = rates(pictures.map((p) => p.at), from);
+  const gaps = pictures.slice(1).map((p, i) => p.at - pictures[i]!.at);
+  const late = pictures.slice(-Math.ceil(pictures.length / 3));
+  const of = (key: "work" | "waits" | "rest" | "physics" | "steps") => late.map((p) => p[key]);
+  return [
+    `Play at ${place}, by ${by}. Finished pictures a second, every ${EACH_MS / 1000} s:`,
+    `  ${perSecond.map((v) => String(Math.round(v)).padStart(3)).join(" ")}`,
+    `  The least in ten seconds: ${perSecond.length > 0 ? Math.round(Math.min(...perSecond)) : "–"}. The longest wait for a picture: ${ms(Math.max(...gaps))} ms, and 19 times in 20 within ${ms(worst(gaps))}.`,
+    flickers.length > 0 ? `  FLICKER at ${flickers.map((t) => Math.round(t / 1000)).join(", ")} s` : "  No flicker was tapped.",
+    ...(trouble.length > 0 ? [`  TROUBLE: ${trouble.join("; ")}`] : []),
+    `In the last third, for each picture:`,
+    `  The game's work while the chip draws: ${ms(middle(of("work")))} ms, 19 times in 20 within ${ms(worst(of("work")))}. The physics is ${ms(middle(of("physics")))} of it, in ${middle(of("steps"))} steps.`,
+    `  The chip draws on after that for ${ms(middle(of("rest")))} ms. Where this is near 0, the game's work is what takes the longest.`,
+    `  The chip waits while the picture is handed over and shown: ${ms(middle(of("waits")))} ms, 19 times in 20 within ${ms(worst(of("waits")))}.`,
+    `  ${size[0]} × ${size[1]}, ${calls} draw calls, ${Math.round(triangles / 1000)} thousand triangles.`,
+  ];
+}
