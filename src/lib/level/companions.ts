@@ -645,7 +645,7 @@ class Stepping {
     }
     const now = [this.post(w)];
     const then = [this.post(next)];
-    if (heldUp(now, then, this.ground.way(Math.max(w.y, y)), WALKS.wall)) return false;
+    if (heldUp(now, then, this.ground.near(Math.max(w.y, y), x, z), WALKS.wall)) return false;
     const held = heldUp(now, then, this.bodies(w.id));
     if (held) {
       const other = shoves > 0 ? this.walkers.find((o) => o.id === held.id && !gone(o)) : undefined;

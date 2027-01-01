@@ -4,8 +4,8 @@
 // tested. See ./README.md, Companions.
 
 import { body, type Vec3 } from "../traversal/body";
-import { bounds, groundBelow, slopeAt, topAt, waterAt, type Terrain } from "../traversal/terrain";
-import { BODY, figureParts, heights, nearest, restingParts, type Part, type Post } from "./bodies";
+import { bounds, bySquares, groundBelow, slopeAt, topAt, waterAt, type Terrain } from "../traversal/terrain";
+import { BODY, extent, figureParts, heights, nearest, restingParts, type Part, type Post } from "./bodies";
 import type { Id, LevelModule, LevelState, Spot } from "./contract";
 import { groundDistance, inArea, locationAt } from "./place";
 import { worldTerrain } from "./reach";
@@ -56,6 +56,8 @@ export interface Ground {
   foot(x: number, z: number, from: number): number | null;
   /** What stands still and is in the way of feet at height `feet`: solids, fixed figures and things put down. A slope isn't, for it is ground: `foot` says where it is too high. With `slopes` it counts by the box around it, as for one in the air. */
   way(feet: number, slopes?: boolean): readonly Part[];
+  /** Those of `way(feet)` that could leave no room at (x, z), and a few a little further off. */
+  near(feet: number, x: number, z: number): readonly Part[];
   /** The ground at (x, z) where a companion fits, clear of what stands still, or null. */
   room(x: number, z: number, from: number): number | null;
   /** How far a body standing at (x, z), its feet at `y`, is from the nearest thing in its way: less than 0 where it would be in it. */
@@ -76,6 +78,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number,
   const things = [...figureParts(module), ...restingParts(module, state.world)];
   const ways = new Map<string, Part[]>();
   const banks = terrain.slopes.map(({ solid }) => ({ solid, box: bounds(solid), deep: (2 * solid.half.y) / Math.cos(solid.rx + solid.rz) }));
+  const banksBy = bySquares(banks, (b) => b.box, BODY.figure);
   const rooms = new Map<number, number | null>();
 
   const foot = (x: number, z: number, from: number): number | null => {
@@ -93,7 +96,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number,
     if (water && water.depth > wades) return null;
     if (terrain.slopes.length > 0 && slopeAt(terrain, { x, y, z })?.slippery) return null;
     if (hazards.some((h) => (h.below === undefined || y < h.below) && inArea(h.area, { x, z }, WALKS.sole))) return null;
-    if (banks.some((b) => bars(b, x, z, y))) return null;
+    if (banksBy(x, z).some((b) => bars(b, x, z, y))) return null;
     return y;
   };
   /** Whether a slope stands in the way of a body with its feet at (x, y, z), as its side or its high end does: somewhere round the body it is higher than a step. */
@@ -118,6 +121,13 @@ export function groundOf(module: LevelModule, state: LevelState, height: number,
     }
     return parts;
   };
+  const nears = new Map<readonly Part[], (x: number, z: number) => readonly Part[]>();
+  const near = (feet: number, x: number, z: number): readonly Part[] => {
+    const parts = way(feet);
+    let find = nears.get(parts);
+    if (!find) nears.set(parts, (find = bySquares(parts, extent, BODY.figure + WALKS.wall)));
+    return find(x, z);
+  };
   const gap = (x: number, z: number, y: number): number => {
     const post = [figurePost("@", { x, y, z }, height)];
     return Math.min(Infinity, ...way(y).map((o) => nearest(post, o)));
@@ -130,7 +140,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number,
       y = foot(x, z, from);
       if (y !== null) {
         const post = [figurePost("@", { x, y, z }, height)];
-        if (way(y).some((o) => nearest(post, o) < WALKS.wall)) y = null;
+        if (near(y, x, z).some((o) => nearest(post, o) < WALKS.wall)) y = null;
       }
       // Kept for the spots about, not for everywhere they ever walked.
       if (rooms.size > 20_000) rooms.clear();
@@ -138,7 +148,7 @@ export function groundOf(module: LevelModule, state: LevelState, height: number,
     }
     return y;
   };
-  const ground = { terrain, foot, way, room, gap };
+  const ground = { terrain, foot, way, near, room, gap };
   byBody.set(key, ground);
   return ground;
 }
