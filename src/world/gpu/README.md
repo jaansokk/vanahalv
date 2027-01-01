@@ -16,7 +16,7 @@ Three hands each pass to the chip as it is written. Keeping them back, to hand a
 
 ## Not moved yet
 
-These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater, things that sweep through a level, ice, and the regular game's fire, forest and stars. A `ShaderMaterial` is drawn blank, and three says it "is not compatible". What is taught with `onBeforeCompile` is drawn without it.
+The regular game's fire, forest and stars still have GLSL, which WebGPU can't draw. A `ShaderMaterial` is drawn blank, and three says it "is not compatible". What is taught with `onBeforeCompile` is drawn without it. Everything of the levels is moved.
 
 ## Writing a shader
 
