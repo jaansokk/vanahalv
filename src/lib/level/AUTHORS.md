@@ -63,6 +63,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 - **In reach by the rules can still be out of reach in play.** Add your level to [fitted.test.ts](fitted.test.ts), which tries every prompt with room to spare.
 - **A wide `reach` for what she runs past.** The default, 1.2 m, shows a prompt for less than a second.
 - **Whoever follows is about 1 m behind her.** Inside a doorway, leave that much more room before something waits for both. Ask where he is with `ctx.companion("id")`.
+- **A scene that somebody waits for begins wherever she stands.** The player can't see the box it waits in, and nothing says that she has to come nearer. Give it the whole location as its `area`, and have the camera go to those it is about. Leave out only the ground they need, and have her step off that with `leaves`.
 - **Save by what has happened.** Give a checkpoint in an outcome, as the starter does. One with a `reach` saves again whenever she passes it, on her way back too.
 - **Declare every fact**, as null where it has no value yet.
 - **One thing is one object** with states. Use several only where it must change between carried and fixed.
@@ -72,7 +73,8 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 ## Tests that every level has
 
 - [registry.test.ts](registry.test.ts) validates it, and [tellings.test.ts](tellings.test.ts) checks its passages and plays its `through.ts`, looking for names that the level doesn't have. Both find it by themselves.
-- [tellings.moments.test.ts](tellings.moments.test.ts) finds it too. It plays every staged moment from several places, and names whoever is in something, in a door's way or beside their seat, and whoever doesn't arrive. What you leave as it is goes into its `KNOWN`, with the reason.
+- [tellings.moments.test.ts](tellings.moments.test.ts) finds it too. It plays every staged moment from several places, and names whoever is in something, in a door's way or beside their seat, and whoever doesn't arrive. Elli also stands on each spot where somebody is sent, in a moment or between two, and it names what then waits for as long as she stays. What you leave as it is goes into its `KNOWN`, with the reason.
+- [tellings.waiting.test.ts](tellings.waiting.test.ts) finds it too. Where somebody waits for a scene to begin, it puts Elli all over the location where they wait, a metre apart, and names the scene and the places from where it never begins. Widen its area, or write into its `KNOWN` what tells the player to come nearer, and how large a share of the places that may be.
 - [tellings.offers.test.ts](tellings.offers.test.ts) prints where one step changes what the button does. Read what it prints: `npx vitest run src/lib/level/tellings.offers.test.ts`. A choice that costs something has a place of its own.
 - [tellings.saves.test.ts](tellings.saves.test.ts) stands still at every save on the way for ten minutes, and fails if she is lost there. Where a press sets off something that goes by itself to a loss, save before the press.
 - Copied with the starter: that it reaches its ending with everything solved, shows every passage, can be resumed at each step, and has no edge to walk off.

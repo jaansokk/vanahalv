@@ -78,6 +78,25 @@ describe("the check of staged moments", () => {
     expect(faults(asked(glides))).toContain("asked: stool glides through ash");
   });
 
+  describe("with Elli on the spot where somebody is sent after it", () => {
+    /** Ash tells something where they were sent, once within `near` of it. */
+    const tells = (near: number): ArrivalDef => ({
+      id: "ash-tells",
+      area: { x: [-14, 6], z: [-8, 8] },
+      active: (ctx) => ctx.solved("asked") && Math.hypot((ctx.companion("ash")?.x ?? 99) - THERE.x, (ctx.companion("ash")?.z ?? 99) - THERE.z) < near,
+      act: () => ({ facts: { told: true } }),
+    });
+    const level = (near: number): LevelModule => ({ ...asked(sitsDown, { arrivals: [tells(near)] }), begin: () => ({ companions: { ash: { doing: "following" } }, facts: { told: false } }) });
+
+    it("finds what waits for them for as long as she stays", () => {
+      expect(faults(level(0.3))).toEqual(["ash-tells: waits for as long as Elli stands where ash is to"]);
+    });
+
+    it("is content where it begins with them beside her", () => {
+      expect(faults(level(1.2))).toEqual([]);
+    });
+  });
+
   it("names a moment that nothing brings on", () => {
     const level = asked(sitsDown);
     expect(playMoments({ ...level, moments: [...level.moments!, { id: "forgotten", beats: [{ seconds: 1 }] }] }, through).unplayed).toEqual(["forgotten"]);

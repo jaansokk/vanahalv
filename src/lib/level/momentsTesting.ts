@@ -1,9 +1,10 @@
 // Plays every staged moment of a level from several places where Elli may stand as it begins, with
 // everybody as they are drawn, and tells what goes wrong: somebody inside something solid, inside
 // another or in the way of a door as it swings, a seat with nothing under it or that nobody gets to, and
-// somebody who doesn't arrive. The level needs only its way through (./playTesting.ts). The moments that
-// mistakes and other ways bring on are found from there. ./tellings.moments.test.ts runs it over every
-// level made from a telling.
+// somebody who doesn't arrive. Elli also stands on each spot where somebody goes, in a moment and between
+// them, and what was to come of it has to come all the same. The level needs only its way through
+// (./playTesting.ts). The moments that mistakes and other ways bring on are found from there.
+// ./tellings.moments.test.ts runs it over every level made from a telling.
 
 import { Box3, Euler, Quaternion, Vector3 } from "three";
 import { findPerson, findThing, layersOf, madeId, poseOf, shownState, statesOf, BODY_PART } from "../made/catalogue";
@@ -23,14 +24,14 @@ import { boxesIn, worldTerrain } from "./reach";
 import { SIT, UPRIGHT, beforeSeat, seatAhead, stepSeated, wayTo, type Seated } from "./sitting";
 import { arrivalAt, arrive, commitStaged, dueFor, failStaged, finishBook, hazardsNow, interact, offerAt, offers, seePage, type Due, type Staged, type Stands, type Step } from "./state";
 import { stepSweeps } from "./sweeps";
+import { between, due as canCome } from "./waitingTesting";
 
 /** How it plays, in metres and seconds. */
 const PLAYS = {
   /** A frame, short enough for everybody to be stepped as in play. */
   dt: 1 / 30,
-  /** From how many places it begins each moment, as far from one another as they can be, and from how many more in the way of what happens in it. */
+  /** From how many places it begins each moment, as far from one another as they can be. It begins it once more from each spot where somebody goes or something swings in it. */
   starts: 4,
-  inTheWay: 4,
   /** How long she stands where something happens once the others are there too. */
   stands: 6,
   /** How far round where she was, and round what she does something with, she is looked for. */
@@ -47,6 +48,9 @@ const PLAYS = {
   /** How long play goes on after the last for everybody to get to their places, and for how long of that nobody has to have come nearer. */
   after: 40,
   still: 10,
+  /** How near one counts as being where it was sent, and how far round there she may stand for what was to come of it. */
+  there: 1,
+  about: 1.5,
 } as const;
 
 /** How much of something wrong is let pass, in metres. */
@@ -68,7 +72,7 @@ const PUT = 1.5;
 
 /** One thing that went wrong, the same however many places it goes wrong from: `key` names it, and `worst` says where it is worst and by how much. */
 export interface Fault {
-  /** `moment: what`, for a list of those that are known. */
+  /** `moment: what`, or `arrival: what` for one that waits, for a list of those that are known. */
   key: string;
   worst: string;
   by: number;
@@ -176,7 +180,7 @@ class Cues {
           const near = places.reduce((a, b) => (groundDistance(b, to) < groundDistance(a, to) ? b : a));
           return groundDistance(near, to) < 0.5 ? [near] : [];
         });
-        yield { state, moment, by, starts: [...new Set([...spread(places, PLAYS.starts), ...spread(about, PLAYS.inTheWay)])], stage, ...how };
+        yield { state, moment, by, starts: [...new Set([...spread(places, PLAYS.starts), ...spread(about, about.length)])], stage, ...how };
       }
     }.bind(this);
 
@@ -525,6 +529,8 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
   const cues = new Cues(level);
   const queue: Stop[] = [];
   const seen = new Set<string>();
+  /** The spots she has stood on as somebody was sent there. */
+  const stoodOn = new Set<string>();
   const lookFrom = (stop: Stop): boolean => {
     const key = sameAs(stop);
     if (!stop.staged && seen.has(key)) return false;
@@ -588,6 +594,7 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
       if (!goesOn) {
         lookFrom({ state, at });
         if (on) runsOn(state, company, at);
+        if (on) onTheirSpots(state, company, at);
         return settles(state, company, at, say);
       }
       staged = goesOn;
@@ -597,7 +604,7 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
   const goingOn = (state: LevelState, company: Company, at: Place): Outing => ({ ...outing(level, state.checkpoint, 1.6, state), feet: feetAt(at), company });
 
   /** She runs `to` somewhere and stands there a while, and what comes there comes, up to the first moment, or `quietly` only once she is there. Where everybody is then. */
-  const comesOn = (state: LevelState, company: Company, from: Place, to: Spot, quietly = false): { state: LevelState; company: Company; at: Place; staged: Staged | null } => {
+  const comesOn = (state: LevelState, company: Company, from: Place, to: Spot, quietly = false, stands: number = PLAYS.stands): { state: LevelState; company: Company; at: Place; staged: Staged | null } => {
     const o = goingOn(state, company, from);
     let [at, due]: [Place, Due] = [from, {}];
     /** One frame of it, or what it brings on. */
@@ -605,11 +612,11 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
       frame(o, vx, vz);
       if (quietly && (vx !== 0 || vz !== 0)) return null;
       at = placeOf(o.feet, from);
-      const stands = standsOf(level, o.company);
-      due = dueFor(level, o.state, at, true, due, DT, stands);
-      const next = arrivalAt(level, o.state, at, true, null, stands, due);
+      const people = standsOf(level, o.company);
+      due = dueFor(level, o.state, at, true, due, DT, people);
+      const next = arrivalAt(level, o.state, at, true, null, people, due);
       if (!next) return null;
-      const step = arrive(level, o.state, next.id, at, stands);
+      const step = arrive(level, o.state, next.id, at, people);
       const staged = stagedBy(step);
       if (staged || step.events.some((e) => e.kind === "failed")) return { staged };
       o.state = step.state;
@@ -624,7 +631,7 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
         if (came) return ended(came.staged);
       }
     }
-    for (let t = 0; t < PLAYS.stands; t += DT) {
+    for (let t = 0; t < stands; t += DT) {
       const came = goes(0, 0);
       if (came) return ended(came.staged);
     }
@@ -637,6 +644,30 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
       const there = a.hangs === undefined ? cues.comesTo({ state, at: from }, a) : null;
       const came = there && comesOn(state, company, from, there.at);
       if (came?.staged) return plays(came.state, came.company, came.staged, came.at, false);
+    }
+  };
+
+  /** She runs ahead to the very spot where somebody was sent, and stands there as they come: they stop beside her, and what was to come of it has to come all the same. */
+  const onTheirSpots = (state: LevelState, company: Company, from: Place): void => {
+    for (const [id, { doing, place }] of Object.entries(state.world.companions ?? {})) {
+      const sent = company.walkers.find((w) => w.id === id);
+      const key = JSON.stringify([id, place]);
+      if (doing !== "waiting" || !place || !sent || groundDistance(sent, place) < PLAYS.there || stoodOn.has(key)) continue;
+      stoodOn.add(key);
+      const came = comesOn(state, company, from, place, false, PLAYS.after);
+      if (came.staged) {
+        plays(came.state, came.company, came.staged, came.at, false);
+        continue;
+      }
+      const now = came.company.walkers.find((w) => w.id === id);
+      if (came.state.world.ending !== null || JSON.stringify(came.state.world.companions?.[id]?.place) !== JSON.stringify(place) || groundDistance(came.at, place) > PLAYS.there || !now) continue;
+      const stands = standsOf(level, came.company);
+      const about = [came.at, ...groundAbout(level, came.state.world, came.at, [place], PLAYS.about)];
+      // Only what waits for nothing but them, and not what would begin if she stood elsewhere (./waitingTesting.ts).
+      const comes = (a: ArrivalDef, p: Place, at: Stands) => a.hangs === undefined && canCome(level, came.state, a, p, at);
+      for (const a of level.arrivals ?? []) {
+        if (!comes(a, came.at, stands) && about.some((p) => comes(a, p, { ...stands, [id]: place }) && !comes(a, p, stands))) tell(a.id, spot(came.at))(`waits for as long as Elli stands where ${id} is to`, groundDistance(now, place));
+      }
     }
   };
 
@@ -683,6 +714,12 @@ export function playMoments(level: LevelModule, through: (level: LevelModule) =>
     }
     // From there, and from what the moments that this brought on leave.
     beside = apart(queue.slice(from));
+  }
+  // Whoever is sent somewhere by what she does or where she comes, without a moment, sets off from where it was.
+  let before: Stop | null = null;
+  for (const stop of between(level, stopsOn(level, through))) {
+    if (before && !before.staged && stop.state.world.companions !== before.state.world.companions && stop.state.world.ending === null) onTheirSpots(stop.state, gather(level, before.state, stop.at, before.state.checkpoint), stop.at);
+    before = stop;
   }
   return { faults: [...faults.values()].map(({ places: _, ...f }) => f), unplayed: missing(), played };
 }
