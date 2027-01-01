@@ -1,5 +1,5 @@
-// Elli stands on the very spot where the boy is to come, at the wall of bread. It goes on all the same,
-// without her having to guess that she is in his way.
+// Elli stands on the very spot where the boy is to come: at the wall of bread, and before the low door
+// with his gold. It goes on all the same, without her having to guess that she is in his way.
 import { describe, expect, it } from "vitest";
 import type { LevelState, Spot } from "@vanahalv/level";
 import level from "../mjp01100.level";
@@ -7,7 +7,7 @@ import { join, standsOf } from "../../companions";
 import { actOut, DT, frame, outing, RUN, walker, WALK, type Outing } from "../../companionsTesting";
 import { locationAt } from "../../place";
 import { arrivalAt, arrive, commitStaged, dueFor, interact, type Due, type Step } from "../../state";
-import { through } from "./through";
+import { STANDS, through } from "./through";
 import { by } from "./way";
 
 const steps = through(level);
@@ -111,5 +111,51 @@ describe("Elli in the boy's place at the wall of bread", () => {
     play.stands(5);
     expect(play.happened).toEqual(["the-boy-sees-the-house", "the-boy-eats-the-house"]);
     expect(play.o.feet).toMatchObject({ x, z });
+  });
+});
+
+describe("Elli before the low door, as the boy comes out with his gold", () => {
+  const OUT = by(-1.5, -0.7);
+  /** They have both been at the gold, and she has gone out again to so far from where he is to come. */
+  const out = (dx: number, dz: number) => {
+    const play = plays(at("the-gold-is-open"));
+    play.walks(WALK(), by(-1.5, -1.6), by(-1.4, -2.2));
+    play.stands(8, () => play.happened.includes("he-fills-his-hat"));
+    play.does("fill-the-basket");
+    play.stands(1);
+    play.walks(WALK(), by(-1.5, -1.5), { x: OUT.x + dx, z: OUT.z + dz });
+    return play;
+  };
+  const comes = (play: ReturnType<typeof plays>) => play.happened.includes("he-comes-with-the-gold");
+  const room = (play: ReturnType<typeof plays>) => locationAt(level.locations, play.boy()) === "room";
+
+  it.each([["right where he is to come", 0, 0], ["a little to a side", 0.3, 0], ["in the doorway", 0, -0.4]] as const)("has him behind her, and he goes with her from there: %s", (_, dx, dz) => {
+    const play = out(dx, dz);
+    const { x, z } = play.o.feet;
+    expect(play.stands(10, () => comes(play))).toBeLessThan(3);
+    play.stands(2);
+    expect([play.o.feet.x, play.o.feet.z, play.held.seconds]).toEqual([x, z, 0]);
+    // A step is enough for him to come along, and then out after her to the door.
+    play.walks(WALK(), by(-0.9, -0.5));
+    for (const [x, z] of [STANDS.byTheStick, STANDS.atTheDoor]) play.walks(WALK(), { x, z });
+    play.stands(2);
+    expect(room(play)).toBe(true);
+    expect(off(play.boy(), play.o.feet)).toBeLessThan(1.4);
+    expect(play.o.state.world.objects.hat!.state).toBe("in-his-hands");
+    expect(play.o.wrong).toEqual([]);
+  });
+
+  it.each([[0.9, 0.2], [0.6, 0], [0, 0.6], [1.5, 0.6]] as const)("has him come out into the room first if she leaves him the way: %s, %s from there", (dx, dz) => {
+    const play = out(dx, dz);
+    play.stands(5, () => comes(play));
+    expect([comes(play), room(play)]).toEqual([true, true]);
+  });
+
+  it("has him go with her too if she steps back just as he comes", () => {
+    const play = out(0.4, 0.3);
+    expect(comes(play)).toBe(false);
+    play.walks(WALK(), OUT);
+    expect(play.stands(10, () => comes(play))).toBeLessThan(3);
+    expect(play.o.wrong).toEqual([]);
   });
 });

@@ -257,6 +257,13 @@ const TO_THE_HEAP: CompanionChange = { doing: "waiting", place: { location: GOLD
 const hasBeen = (ctx: LevelContext): boolean => !!ctx.world.arrived?.some((id) => id === "he-fills-his-hat" || id === "enough-gold");
 /** She is down by the lake: whatever held him up at the house, he comes now, or they would never get home. */
 const byTheLake = (ctx: LevelContext): boolean => (ctx.at?.x ?? 0) > SEAM.farBank - 3;
+/** Where he comes out to with his gold, before the low door. */
+const OUT_OF_THE_GOLD = inRoom(LOW_DOOR.x, -0.7);
+/** She stands there herself or in the doorway, in his only way out, and he right behind her: so near he needn't be shown the way. */
+const isBehindHer = (ctx: LevelContext): boolean => {
+  const [her, boy] = [ctx.at, ctx.companion("boy")];
+  return her !== null && boy !== null && Math.hypot(her.x - OUT_OF_THE_GOLD.x, her.z - OUT_OF_THE_GOLD.z) < 0.5 && Math.hypot(her.x - boy.x, her.z - boy.z) < 0.8;
+};
 const WITH_GOLD = { hat: { state: "in-his-hands" } } as const;
 const twigNow = (ctx: LevelContext) => ctx.solved("bowl-empty") && !ctx.solved("twig-shown");
 const boneNow = (ctx: LevelContext) => ctx.solved("bird-eaten") && !ctx.solved("bone-shown");
@@ -578,13 +585,13 @@ export const roomScene: Scene = {
       id: "enough-gold",
       area: HERE_OR_OUT,
       active: (ctx) => ctx.solved("gold-found") && ctx.at?.location !== GOLD && (!!ctx.world.arrived?.includes("he-fills-his-hat") || byTheLake(ctx)),
-      act: () => ({ companions: { boy: waits(LOW_DOOR.x, -0.7) }, objects: WITH_GOLD }),
+      act: () => ({ companions: { boy: { doing: "waiting", place: OUT_OF_THE_GOLD } }, objects: WITH_GOLD }),
     },
     {
       id: "he-comes-with-the-gold",
       area: HERE_OR_OUT,
       // Not before: he is still on his way in when she runs in ahead of him, and it happens only once.
-      active: (ctx) => !!ctx.world.arrived?.includes("enough-gold") && (ctx.companion("boy")?.location === ROOM || byTheLake(ctx)),
+      active: (ctx) => !!ctx.world.arrived?.includes("enough-gold") && (ctx.companion("boy")?.location === ROOM || isBehindHer(ctx) || byTheLake(ctx)),
       act: () => ({ companions: { boy: { doing: "following" } } }),
     },
   ],

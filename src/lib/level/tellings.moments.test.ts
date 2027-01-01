@@ -27,8 +27,6 @@ const KNOWN: Readonly<Record<Id, readonly string[]>> = {
     "kinswoman-sits: waits for as long as Elli stands where kinswoman is to",
   ],
   mjp01100: [
-    // To be put right, as those of mjp01007.
-    "he-comes-with-the-gold: waits for as long as Elli stands where boy is to",
     // From between the boy and the oven, where only the stand-in gets to: in play he keeps her from it, and where he stops her nothing is offered.
     "in-she-goes: boy is in Elli",
   ],
