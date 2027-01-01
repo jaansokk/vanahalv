@@ -5,6 +5,7 @@ import { ExtrudeGeometry, MeshStandardMaterial, Shape } from "three";
 import { live } from "../lib/atmosphere";
 import { LEDGES } from "../lib/stages";
 import { mulberry32 } from "../lib/random";
+import { useDispose } from "./dispose";
 import { FIRE_POSITION } from "./Forest";
 import { rock } from "./geometry";
 import { surfaces } from "./surface";
@@ -33,6 +34,7 @@ function Tent() {
     const door = new ExtrudeGeometry(o, { depth: 0.02, bevelEnabled: false }).translate(0, 0, 1.3);
     return { canvas: roof, opening: door };
   }, []);
+  useDispose(useMemo(() => [canvas, opening], [canvas, opening]));
   return (
     <group position={TENT_POSITION} rotation={[0, 0.5, 0]}>
       <mesh geometry={canvas} material={mats.canvas} castShadow receiveShadow />
@@ -63,6 +65,7 @@ function Campfire() {
     () => new MeshStandardMaterial({ color: "#1b1410", roughness: 1, emissive: "#ff4410", emissiveIntensity: 1 }),
     [],
   );
+  useDispose(useMemo(() => [stoneGeo, ember], [stoneGeo, ember]));
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     // Embers glow and breathe, more visibly once the flames have died down.
@@ -110,6 +113,7 @@ function Campfire() {
  */
 export function Ledges() {
   const geo = useMemo(() => ({ big: rock(2), small: rock(2) }), []);
+  useDispose(useMemo(() => [geo.big, geo.small], [geo]));
   const { rock: low, high, log, stump } = LEDGES;
   return (
     <>

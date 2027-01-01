@@ -1,6 +1,6 @@
-import { Box3, BoxGeometry, Frustum, Group, Matrix4, Mesh, PerspectiveCamera } from "three";
+import { Bone, Box3, BoxGeometry, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Skeleton, SkinnedMesh } from "three";
 import { describe, expect, it } from "vitest";
-import { boundWhole } from "./libraryModel";
+import { boundWhole, discardBones } from "./libraryModel";
 
 describe("a library model out of view", () => {
   it("is left out whole, however its meshes are turned and scaled, and not while any of it may show", () => {
@@ -27,4 +27,15 @@ describe("a library model out of view", () => {
     expect(inView(6)).toEqual([true, true]);
     expect(inView(9)).toEqual([false, false]);
   });
+});
+
+it("lets go of a copy's bones, and not of the loaded model's shape", () => {
+  const fox = new SkinnedMesh(new BoxGeometry());
+  fox.bind(new Skeleton([new Bone()]));
+  fox.skeleton.computeBoneTexture();
+  const gone: string[] = [];
+  fox.skeleton.boneTexture!.addEventListener("dispose", () => gone.push("bones"));
+  fox.geometry.addEventListener("dispose", () => gone.push("shape"));
+  discardBones(new Group().add(fox, new Mesh()));
+  expect(gone).toEqual(["bones"]);
 });
