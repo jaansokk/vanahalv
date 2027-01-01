@@ -2,7 +2,7 @@
 // needs it comes into the picture, and every picture waits for it: an iPhone 16 stood still for up to 1.8 s.
 // Asking for them to be made aside doesn't help, as Safari holds the pictures back for those too.
 
-import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Points, SkinnedMesh, type Material, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Points, SkinnedMesh, type Material, type Object3D } from "three";
 
 type Another = (worn: Material) => Material;
 const later = new WeakMap<Object3D, readonly Another[]>();
@@ -16,6 +16,9 @@ type Drawn = Mesh | Points;
 type Numbers = Float32ArrayConstructor;
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
 
+/** Whether numbers that lie side by side are for each time a thing is drawn, and not for each of its points. */
+const eachTime = (data: InterleavedBuffer): data is InstancedInterleavedBuffer => (data as InstancedInterleavedBuffer).isInstancedInterleavedBuffer === true;
+
 const isDrawn = (o: Object3D): o is Drawn => (o as Mesh).isMesh === true || (o as Points).isPoints === true;
 
 /** Three points in one spot, or for what is drawn many times one of it, laid out in memory as in `of`: the shader is made for that too. */
@@ -28,7 +31,7 @@ function noSize(of: BufferGeometry): BufferGeometry {
     const Kind = a.array.constructor as Numbers;
     if ((a as InterleavedBufferAttribute).isInterleavedBufferAttribute) {
       const { data, offset } = a as InterleavedBufferAttribute;
-      if (!shared.has(data)) shared.set(data, new InterleavedBuffer(new Kind(3 * data.stride), data.stride));
+      if (!shared.has(data)) shared.set(data, eachTime(data) ? new InstancedInterleavedBuffer(new Kind(data.stride), data.stride, data.meshPerAttribute) : new InterleavedBuffer(new Kind(3 * data.stride), data.stride));
       geometry.setAttribute(name, new InterleavedBufferAttribute(shared.get(data)!, a.itemSize, offset, a.normalized));
     } else if ((a as InstancedBufferAttribute).isInstancedBufferAttribute) geometry.setAttribute(name, new InstancedBufferAttribute(new Kind(a.itemSize), a.itemSize, a.normalized));
     else geometry.setAttribute(name, new BufferAttribute(new Kind(3 * a.itemSize), a.itemSize, a.normalized));
@@ -40,7 +43,7 @@ function noSize(of: BufferGeometry): BufferGeometry {
 function kindOf(o: Drawn): string {
   const attributes = (Object.entries(o.geometry.attributes) as [string, Attribute][]).map(([name, a]) => {
     const { data, offset } = a as InterleavedBufferAttribute;
-    return [name, a.array.constructor.name, a.itemSize, a.normalized, data ? `${data.stride}+${offset}` : ""].join(" ");
+    return [name, a.array.constructor.name, a.itemSize, a.normalized, data ? `${data.stride}+${offset}${eachTime(data) ? " each" : ""}` : ""].join(" ");
   });
   const many = (o as InstancedMesh).isInstancedMesh ? `${(o as InstancedMesh).instanceMatrix.count} ${(o as InstancedMesh).instanceColor !== null}` : "";
   return [o.type, ...attributes.sort(), many, (o as SkinnedMesh).skeleton?.bones.length, o.receiveShadow, o.castShadow].join("|");
