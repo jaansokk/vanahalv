@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { Euler, Matrix4, Mesh, Quaternion, Vector3, type Group, type Material } from "three";
 import { borneIn, everBorne, HANDS_S } from "../lib/level/bearing";
 import type { Id, LevelModule, ObjectDef, ObjectState, WorldState } from "../lib/level/contract";
@@ -48,7 +48,7 @@ function fadeWith(g: Group, shown: number, ghosts: Ghost[]): void {
     }
 }
 
-function HandedThing({ module, def, state }: { module: LevelModule; def: ObjectDef; state: ObjectState }) {
+const HandedThing = memo(function HandedThing({ module, def, state }: { module: LevelModule; def: ObjectDef; state: ObjectState }) {
   const ref = useRef<Group>(null);
   const home = useRef<Group>(null);
   /** Who had it when it was last drawn, "" for nobody, and null when it wasn't. */
@@ -126,7 +126,7 @@ function HandedThing({ module, def, state }: { module: LevelModule; def: ObjectD
       </group>
     </group>
   );
-}
+});
 
 /** Everything of the level's that a companion ever bears, where `world` has it. What it blocks where it lies is with the other objects (./LevelWorld.tsx). */
 export function HandedThings({ module, world }: { module: LevelModule; world: WorldState }) {

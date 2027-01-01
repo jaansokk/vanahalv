@@ -170,7 +170,8 @@ export interface Reached extends Vec3 {
 }
 
 const snap = (v: number) => Math.round(v / WALKS.grid) * WALKS.grid;
-const keyOf = (x: number, z: number) => (Math.round(x / WALKS.grid) + 0x8000) * 0x10000 + Math.round(z / WALKS.grid) + 0x8000;
+// Small enough for a whole number of 31 bits, which a Map looks up faster.
+const keyOf = (x: number, z: number) => (Math.round(x / WALKS.grid) + 0x2000) * 0x4000 + Math.round(z / WALKS.grid) + 0x2000;
 
 /**
  * The spots a companion could walk to from `from`, nearest first on foot, as far as `within` metres

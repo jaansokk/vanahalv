@@ -610,8 +610,10 @@ class Stepping {
     return [...this.elli, ...this.around.others, ...(past ? [] : this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.bodyOf(o)))];
   }
 
+  private here: Id | null = null;
+  /** Where she is. */
   location(): Id {
-    return locationAt(this.module.locations, this.feet) ?? this.module.locations[0]!.id;
+    return (this.here ??= locationAt(this.module.locations, this.feet) ?? this.module.locations[0]!.id);
   }
 
   onLane(p: Spot): boolean {

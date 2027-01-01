@@ -185,6 +185,8 @@ const QUOTE_LOWERS = -0.75;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
 const RESTORE_HOLD_MS = 600;
+/** The same each time, as the physics tells every body in the level of a new one. */
+const GRAVITY: [x: number, y: number, z: number] = [0, -9.81, 0];
 /** No room closed. */
 const NONE: ReadonlySet<Id> = new Set();
 
@@ -1677,7 +1679,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={() => (actedRef.current ? drawnNow() : shownNow())} grip={() => (traversal.pending ? gripped.current : null)} elli={() => ({ hold: traversal.hold, taken: traversal.taken?.now })} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={() => stagedState(module, shownNow(), moment.current?.staging ?? null)} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
-          <Physics gravity={[0, -9.81, 0]}>
+          <Physics gravity={GRAVITY}>
             <LevelShapes module={module} location={location} world={objectsWorld} />
             <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
             {!open && <LevelToCome module={module} world={objectsWorld} />}
