@@ -1,4 +1,15 @@
+/* How far what stands at the left and right edges keeps further in on a phone whose camera or rounded
+   corners take some of the picture's sides (viewport-fit=cover in index.html). The same on both, so that
+   what is in the middle stays there. Registered, so that src/ui/screen.ts can read it in pixels. */
+@property --side {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 :root {
+  --side: max(0px, max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) - 14px);
+  --home: env(safe-area-inset-bottom, 0px);
   --ink: #f2ece2;
   --ink-dim: rgba(242, 236, 226, 0.62);
   --veil: rgba(12, 14, 20, 0.38);
@@ -23,6 +34,9 @@ body,
   background: #0b0d12;
   color: var(--ink);
   font-family: var(--sans);
+  /* On a phone held sideways an iPhone would make some of the letters larger by itself, and not others. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* A level's world, which is dark until all of it is in its place (./world/Opening.tsx). */
@@ -46,7 +60,7 @@ canvas {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 18px 22px;
+  padding: max(18px, env(safe-area-inset-top, 0px)) calc(22px + var(--side)) max(18px, var(--home));
 }
 
 .hud-top {
@@ -1946,7 +1960,7 @@ kbd {
    screen. */
 .touch {
   position: fixed;
-  inset: 0;
+  inset: 0 var(--side);
   /* Over a book's page, and under the veil. */
   z-index: 16;
   pointer-events: none;
@@ -1958,10 +1972,11 @@ kbd {
 .touch-stick-zone {
   pointer-events: auto;
   position: absolute;
-  left: 0;
+  /* From the very edge, wherever the thumb lies. */
+  left: calc(-1 * var(--side));
   top: 22%;
   bottom: 0;
-  width: 50%;
+  width: calc(50% + var(--side));
   touch-action: none;
 }
 
@@ -1976,7 +1991,7 @@ kbd {
   background: rgba(10, 12, 14, 0.25);
   opacity: 0.35;
   /* Its resting place, until a thumb comes down: low on the left. */
-  transform: translate(32px, calc(78vh - 112px - 36px));
+  transform: translate(calc(32px + var(--side)), calc(78vh - 112px - 36px));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2078,13 +2093,13 @@ kbd {
 
   /* With the lines on the sky, under Elli's feet and not over her. */
   .hud[data-sky="true"] .level-prompt {
-    bottom: max(12px, var(--foot, 0px) + 12px);
+    bottom: max(12px, var(--home), var(--foot, 0px) + 12px);
   }
 
   /* At the foot, so that it leaves in sight what the level ends with. */
   .level-ending {
     top: auto;
-    bottom: 10px;
+    bottom: max(10px, var(--home));
     padding: 10px 20px 12px;
   }
 
@@ -2460,11 +2475,11 @@ kbd {
 /* On a phone held sideways, between the stick and the buttons. */
 @media (max-height: 480px) {
   .level-quote {
-    padding-bottom: 12px;
+    padding-bottom: max(12px, var(--home));
   }
 
   .level-quote-words {
-    max-width: min(560px, calc(100% - 260px));
+    max-width: min(560px, calc(100% - 260px - var(--side)));
   }
 
   .level-quote-original {
@@ -2482,7 +2497,7 @@ kbd {
 /* On a tablet, between them too. */
 @media (min-width: 641px) and (min-height: 481px) {
   [data-touch="true"] .level-quote-words {
-    max-width: min(780px, calc(100% - 260px));
+    max-width: min(780px, calc(100% - 260px - var(--side)));
   }
 }
 
@@ -2656,7 +2671,7 @@ kbd {
 
 /* By touch, a few words by the stick and the buttons themselves (.touch). */
 .first-controls[data-input="touch"] {
-  inset: 0;
+  inset: 0 var(--side);
   transform: none;
   display: block;
   font-size: 15px;
@@ -3062,8 +3077,8 @@ kbd {
 /* Down to the credit at the foot. */
 .camp[data-show="promise"] {
   top: 20%;
-  width: calc(100% - 44px);
-  max-height: calc(80% - 52px);
+  width: calc(100% - 44px - 2 * var(--side));
+  max-height: calc(80% - 42px - max(10px, var(--home)));
   overflow: hidden auto;
 }
 
@@ -3080,9 +3095,9 @@ kbd {
 /* Who told it and who wrote it down, at the foot of the screen. */
 .camp-credit {
   position: absolute;
-  left: 22px;
-  right: 22px;
-  bottom: max(10px, env(safe-area-inset-bottom));
+  left: calc(22px + var(--side));
+  right: calc(22px + var(--side));
+  bottom: max(10px, var(--home));
   margin: 0;
   text-align: center;
   text-wrap: balance;
@@ -3165,8 +3180,8 @@ kbd {
   /* Between the title and the menu's button, with the stars beside the way to sleep. */
   .camp[data-show="promise"] {
     top: 10px;
-    width: calc(100% - 140px);
-    max-height: calc(100% - 52px);
+    width: calc(100% - 140px - 2 * var(--side));
+    max-height: calc(100% - 46px - max(6px, var(--home)));
     padding-bottom: 0;
     display: grid;
     grid-template-columns: auto auto;
@@ -3195,7 +3210,187 @@ kbd {
   }
 
   .camp-credit {
-    bottom: max(6px, env(safe-area-inset-bottom));
+    bottom: max(6px, var(--home));
     font-size: 11px;
+  }
+}
+
+/* What a phone's browser shows before the camp: how to install the game (./ui/GetApp.tsx). One column on
+   a phone held upright, and two on one held sideways. */
+.get-app {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  padding: max(20px, env(safe-area-inset-top, 0px)) calc(24px + var(--side)) max(20px, var(--home));
+  background: radial-gradient(120% 80% at 50% 0%, #131b2e, #050912 70%);
+  font: 16px/1.45 var(--sans);
+}
+
+.get-app p {
+  margin: 0;
+}
+
+.get-app-body {
+  display: grid;
+  justify-items: center;
+  gap: 30px;
+  width: min(340px, 100%);
+  margin: auto;
+  padding-block: 44px 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.get-app-head {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.get-app-head img {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.get-app-head h1 {
+  margin: 0;
+  font: 32px/1.2 var(--serif);
+}
+
+.get-app-way {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+
+.get-app-way ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.get-app-way li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.get-app-way li svg {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.get-app-way small {
+  display: block;
+  font-size: 14px;
+  color: var(--ink-dim);
+}
+
+.get-app-button {
+  min-height: 52px;
+  padding: 10px 34px;
+  font: 20px/1.3 var(--serif);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.get-app-address {
+  overflow-wrap: anywhere;
+  color: var(--ink-dim);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.get-app-notes {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink-dim);
+}
+
+/* Each of the two sentences stays whole where the line has room for it. */
+.get-app-why {
+  display: inline-block;
+}
+
+/* The way on in the browser: a link among the small print, with room for a thumb round it. */
+.get-app-notes button {
+  margin: -12px -6px;
+  padding: 12px 6px;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.get-app-language {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: calc(14px + var(--side));
+  padding: 12px;
+  font: 15px/1.3 var(--sans);
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.get-app button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+@media (max-height: 480px) {
+  .get-app-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 18px 44px;
+    width: min(680px, 100%);
+    padding-block: 0;
+  }
+
+  .get-app-head {
+    align-self: end;
+    gap: 12px;
+  }
+
+  .get-app-head img {
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+  }
+
+  .get-app-head h1 {
+    font-size: 27px;
+  }
+
+  .get-app-way {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .get-app-notes {
+    align-self: start;
   }
 }

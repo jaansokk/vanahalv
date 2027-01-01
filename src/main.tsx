@@ -1,13 +1,14 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
+import "./installing";
 import { screenOf, type Screen } from "./lib/journey/address";
 import { readLevelOptions } from "./lib/level/options";
 import { DreamTitle } from "./ui/DreamTitle";
 import "./styles.css";
 
 // Each screen loads only when the page's address opens it (./lib/journey/address.ts).
-// The camp, where the game opens (./CampApp.tsx).
-const CampApp = lazy(() => import("./CampApp"));
+// The camp, where the game opens, and before it on a phone the question to install the game (./CampEntry.tsx).
+const CampEntry = lazy(() => import("./CampEntry"));
 // ?walk, or an option of its own, opens the search walk, which needs the service (./App.tsx).
 const App = lazy(() => import("./App").then((m) => ({ default: m.App })));
 // ?level=ID plays a level directly, and ?level alone lists them (./LevelApp.tsx).
@@ -19,7 +20,7 @@ const FiguresApp = lazy(() => import("./FiguresApp"));
 const MadeApp = lazy(() => import("./MadeApp"));
 
 const SCREENS: Record<Screen, () => JSX.Element> = {
-  camp: () => <CampApp />,
+  camp: () => <CampEntry />,
   walk: () => <App />,
   level: () => <LevelApp options={levelOptions} />,
   figures: () => <FiguresApp />,

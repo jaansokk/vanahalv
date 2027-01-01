@@ -3,11 +3,13 @@ import { Ui } from "./Words";
 
 /**
  * Asks the player to turn a phone held upright, over the level, which stands still under it as it does
- * under the menu. Turning the phone is all there is to do, so there is nothing to press.
+ * under the menu. Turning the phone is all there is to do, so there is nothing to press. Where the page is
+ * still laid out sideways, `across` is how wide the phone is as it is held, in pixels: only that much of the
+ * page is in sight, from its left.
  */
-export function TurnPhone({ mode }: { mode: ModeId }) {
+export function TurnPhone({ mode, across }: { mode: ModeId; across?: number }) {
   return (
-    <div className="turn-phone" role="alert" lang={MODES[mode].tag}>
+    <div className="turn-phone" role="alert" lang={MODES[mode].tag} style={{ width: across }}>
       <div>
         {/* A phone standing upright, and an arrow round it to the right. */}
         <svg viewBox="0 0 120 120" aria-hidden="true">

@@ -22,6 +22,28 @@ The camp and a level lead to each other by address, `?level=ID&dream`, and each 
 
 See [the dream's rules](../src/lib/journey/dream.ts), [what the camp shows](../src/lib/journey/stars.ts) and [the addresses](../src/lib/journey/address.ts).
 
+## On a phone's home screen
+
+On a phone the game is meant to be played as an installed web app, and in the browser second. The project's owner decided this on 31 December 2026. A browser's bars take much of a screen held sideways, and an iPhone's browser has no fullscreen.
+
+- **The question.** On a phone, the camp's address first shows how to install the game ([GetApp.tsx](../src/ui/GetApp.tsx)), and the camp's world isn't loaded behind it. Playing in the browser is a line among the small print. Once chosen, it is kept under `vanahalv:browser`, and the question doesn't come by itself again. **Get the app** in the camp's menu brings it back.
+- **Who isn't asked:** a player on a tablet or a computer, in the installed app, at a level opened by its own address, or with a dream kept in this browser.
+- **How.** On Android a button has the browser ask, as soon as the browser allows it, and until then the screen gives the steps in its menu. An iPhone has only the steps in its share sheet. The browser inside another app, such as Instagram's, can't install anything, so there the screen gives the address to open elsewhere.
+- **The app** opens at the camp without the browser's bars, on Android in fullscreen and held sideways, which holds for a tablet there too. An iPhone passes over both, so a level still asks for a phone held upright to be turned. The menu has no Fullscreen there.
+- **What it keeps.** On an iPhone the app has a storage of its own, so progress doesn't come along from the browser. It opens in the language that was on the screen as it was installed, at the camp or in a level, until the player chooses another there. On Android the app shares the browser's storage, so that language is kept as the game is installed, in place of one kept before.
+- **No offline play,** and no service worker. A new release shows the next time the app is opened.
+- **Round the camera.** The page reaches the screen's edges (`viewport-fit=cover`). What stands at the left and right keeps `--side` further in ([styles.css](../src/styles.css)), and what is at the foot stays over the home indicator.
+- **Turning the phone.** As an iPhone is turned, `window.innerWidth` can still give the width from before, and nothing says when it is right again (WebKit bug [170595](https://bugs.webkit.org/show_bug.cgi?id=170595)). So whatever sets words for the screen's size, or asks how the phone is held, measures the page as it is laid out ([screen.ts](../src/ui/screen.ts)). While a level loads, the page can stand still for seconds at a time, and a turned iPhone goes on showing it as it was laid out before. The question to turn the phone then also goes by what the phone says itself, stands in the part of the page in sight, and is drawn with the turn itself, before loading takes the page's time again. The touch controls come once the level has opened.
+
+**Tried on one phone,** an iPhone 16, on 31 December 2026 and 1 January 2027. The installed app fills the screen in the camp and in a level, and play works.
+
+- It gave the width from before a turn, as the bug above says: 393 by 393 pixels on a page laid out 852 by 393. That had set the promised passage too narrow. The mended passage hasn't been tried there yet.
+- While a level loaded, the page stood still for up to 7.6 seconds at a time. A phone turned in such a stretch shows the tale's name half out of sight until the page moves again. Only loading that leaves the page free, or a loading screen that looks right either way round, can mend that. This was over plain `http`, where Safari runs the game's code much more slowly. Over HTTPS, as on the public site, the stretches should be shorter, but they haven't been measured.
+
+Still to be tried are an Android phone, and an app opened or brought back while an iPhone is held sideways, where WebKit bug [336512](https://bugs.webkit.org/show_bug.cgi?id=336512) may leave a blank band.
+
+See [who is asked and how](../src/lib/app/install.ts), [the manifest](../src/lib/app/manifest.ts), one for each language, and [the icon](../assets/app/CREDITS.md).
+
 ## Client and service
 
 This is the search walk. `?walk` opens it, and so does any of its own options, such as `?fixtures`, `?dev` or `?mode=scene`.
@@ -78,7 +100,7 @@ Scene spots share a layout per view, mirrored and offset deterministically per e
 
 **Esc**, **P** and the menu button open the pause menu. Escape closes overlays newest first. The gallery handles its own close, and scene transitions suppress menu input. Leaving fullscreen opens the menu. Switching tabs or windows opens it during a scene.
 
-The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Language settings, Fullscreen where available, and Dream again during a walk. Where [what happens in play is recorded](analytics.md), it also offers Your play data, to read the notice and change the answer. Dream again asks for confirmation before ending an active walk.
+The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Language settings, Fullscreen where available, and Dream again during a walk. In a phone's browser the camp's menu also offers [Get the app](#on-a-phones-home-screen). Where [what happens in play is recorded](analytics.md), it also offers Your play data, to read the notice and change the answer. Dream again asks for confirmation before ending an active walk.
 
 Menu buttons support arrows, Home, End, Tab, Enter and Space. Focus stays within the menu and returns to the appropriate control or the playing area when it closes. Text fields keep their input keys. First-scene hints show movement and menu controls, then run and jump, and yield to dialogue.
 
@@ -145,6 +167,7 @@ These URL options also work without `?dev`.
 
 | Options | Effect |
 | --- | --- |
+| `?install`, `?browser` | Ask to [install the game](#on-a-phones-home-screen) whatever was chosen before, or go on to the camp in the browser and keep that choice. The landing page's links use them. |
 | `?walk` | Open the [search walk](#client-and-service) instead of the camp. |
 | `?fixtures` | Run the walk's labelled invented demo locally, without the service. |
 | `?mode=scene`, `?view=side`, `?backdrop=lake` | Open on a scene, select a starting view or pick an initial backdrop. |
@@ -164,7 +187,7 @@ These URL options also work without `?dev`.
 
 ## Hosting
 
-`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service.
+`npm run build` produces a static client with base `/` by default. `VANAHALV_BASE` sets a subpath. The build writes the web app manifests, `manifest.json` and `manifest.et.json`, beside the page for that path. Like the page, they must be asked for anew each time. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service.
 
 The public game is at [www.vanahalv.ee/p/](https://www.vanahalv.ee/p/), built with `VANAHALV_BASE=/p/` and with [analytics](analytics.md), and has no search service there. [`deploy/deploy.sh`](../deploy/deploy.sh) builds a merged commit and puts it there, keeps three releases and goes back to an earlier one. It needs SSH access to the host. The site's root is the landing page, which has a repository of its own.
 

@@ -5,7 +5,7 @@ import { quoteView } from "../level/passages";
 import { phrasesOf } from "../level/reading";
 import { levelSources } from "../level/registry";
 import type { SaveStore } from "../level/saves";
-import { campAddress, levelAddress, screenOf, spokenAddress } from "./address";
+import { campAddress, installAddress, levelAddress, screenOf, spokenAddress } from "./address";
 import { DREAM_KEY, NOTHING, beginDream, endLevel, enterLevel, leaveDream, nextOf, offeredPaths, playAgain, readKept, writeKept, type Kept } from "./dream";
 import { DREAM_EVENT, commit, dreamId, levelEnds, levelOpens } from "./follow";
 import { campRoom, layoutPromise } from "./page";
@@ -222,6 +222,8 @@ describe("the page's address", () => {
     expect(levelAddress("mjp01006", { pathname: "/p/", search: "" })).toBe("/p/?level=mjp01006&dream");
     expect(levelAddress("mjp01006", { pathname: "/", search: "?lang=et&stats&walk" })).toBe("/?level=mjp01006&dream&lang=et&stats");
     expect(campAddress({ pathname: "/p/", search: "?level=mjp01006&dream" })).toBe("/p/");
+    expect(campAddress({ pathname: "/p/", search: "?install&lang=et" })).toBe("/p/?lang=et");
+    expect(installAddress({ pathname: "/p/", search: "?lang=et&browser" })).toBe("/p/?install&lang=et");
     expect(campAddress({ pathname: "/p/", search: "?level=mjp01006&dream&debug&vary=time:night" })).toBe("/p/?debug");
   });
 
@@ -234,13 +236,14 @@ describe("the page's address", () => {
 });
 
 describe("the promised passage", () => {
-  const SCREENS = { desktop: [1280, 720], large: [1920, 1080], sideways: [852, 393], "sideways in a browser": [844, 340], "small sideways": [667, 375], upright: [390, 844], "small upright": [375, 667] } as const;
+  const SCREENS = { desktop: [1280, 720], large: [1920, 1080], sideways: [852, 393], "sideways round a camera": [852, 393, 45, 21], "small round a camera": [812, 375, 36, 21], "sideways in a browser": [844, 340], "small sideways": [667, 375], upright: [390, 844], "small upright": [375, 667], "upright over a bar": [393, 793, 0, 34] } as const;
 
   it("fits every screen whole, in letters that can be read", () => {
     for (const { id, promise } of TELLINGS) {
       for (const mode of ["en", "et"] as const) {
-        for (const [name, [width, height]] of Object.entries(SCREENS)) {
-          const room = campRoom({ width, height });
+        for (const [name, [width, height, sides, foot]] of Object.entries<readonly [number, number, number?, number?]>(SCREENS)) {
+          const room = campRoom({ width, height, sides, foot });
+          expect(room.width + 2 * room.side).toBe(width);
           const { leaves, size, lead } = layoutPromise(quoteView(promise, mode, "both"), room);
           const units = leaves.flatMap((l) => l.units.flat());
           const said = `${id} ${mode} ${name}`;
@@ -251,6 +254,15 @@ describe("the promised passage", () => {
         }
       }
     }
+  });
+
+  it("gives way to the credit only as far as a bar at the screen's foot lifts it", () => {
+    const high = (screen: { width: number; height: number }, foot?: number) => campRoom({ ...screen, foot }).height;
+    const [sideways, upright] = [{ width: 852, height: 393 }, { width: 393, height: 793 }];
+    expect(high(sideways) - high(sideways, 21)).toBe(15);
+    expect(high(upright) - high(upright, 34)).toBeCloseTo(24);
+    // The credit stands clear of a lower one already.
+    expect(high(sideways, 5)).toBe(high(sideways));
   });
 
   it("stays on one page where it doesn't fit, for the camp to scroll", () => {

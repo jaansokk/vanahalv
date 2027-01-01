@@ -14,6 +14,11 @@ describe("a phone held upright", () => {
     expect(shown("et")).toContain('lang="et"');
   });
 
+  it("is asked in the part of the page in sight, while the page is still laid out sideways", () => {
+    expect(renderToStaticMarkup(<TurnPhone mode="en" across={393} />)).toMatch(/^<div class="turn-phone"[^>]*style="width:393px"/);
+    expect(shown("en")).not.toContain("width:");
+  });
+
   it("shows a drawing that screen readers pass over, and has nothing to press", () => {
     expect(shown("en")).toMatch(/<svg[^>]*aria-hidden="true"/);
     expect(shown("en")).toContain('role="alert"');

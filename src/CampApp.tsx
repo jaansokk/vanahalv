@@ -8,10 +8,12 @@ import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { analytics, useAnswer } from "./analytics";
+import { canFullscreen, useAppLanguage, visitor } from "./installing";
+import { offersInstall } from "./lib/app/install";
 import { DREAM, live, stepLive } from "./lib/atmosphere";
 import { DEFAULT_PLATE } from "./lib/backdrops";
 import { isTyping } from "./lib/controls";
-import { levelAddress, spokenAddress } from "./lib/journey/address";
+import { installAddress, levelAddress, spokenAddress } from "./lib/journey/address";
 import { beginDream, leaveDream, playAgain, readKept, type Changed } from "./lib/journey/dream";
 import { commit, dreamId } from "./lib/journey/follow";
 import type { Path, Telling } from "./lib/journey/paths";
@@ -29,6 +31,7 @@ import { CampHud } from "./ui/CampHud";
 import { ControlsCard } from "./ui/FirstControls";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
+import { useScreen } from "./ui/screen";
 import { Words } from "./ui/Words";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
@@ -51,7 +54,7 @@ const touch = wantsTouch({
   coarse: window.matchMedia?.("(pointer: coarse)").matches ?? false,
   param: params.get("touch"),
 });
-const canFullscreen = document.fullscreenEnabled === true;
+const offersApp = offersInstall(visitor());
 const isFullscreen = () => document.fullscreenElement != null;
 
 /** What Elli turns to look at: the lantern and the fire. */
@@ -70,13 +73,9 @@ export default function CampApp() {
   const [asleep, setAsleep] = useState<Telling | null>(null);
   const [language, setLanguage] = useState<ModeId>(() => startLanguage(params.get("lang"), store, import.meta.env.DEV));
   const [quotes, setQuotes] = useState<QuotesId>(() => startQuotes(params.get("quotes"), store));
+  useAppLanguage(language);
   const [menu, setMenu] = useState<MenuView | null>(null);
-  const [screen, setScreen] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
-  useEffect(() => {
-    const onResize = () => setScreen({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const screen = useScreen();
   const [fullscreen, setFullscreen] = useState(() => canFullscreen && isFullscreen());
   // A first-time player is asked before anything is recorded, and anybody can change the answer from the menu.
   const { answer, inMenu, asks, putOff } = useAnswer(open && asleep === null);
@@ -197,6 +196,7 @@ export default function CampApp() {
                 }
               : undefined
           }
+          onApp={offersApp ? () => window.location.assign(installAddress(window.location)) : undefined}
           quotes={quotes}
           onQuotes={(q) => {
             setQuotes(q);

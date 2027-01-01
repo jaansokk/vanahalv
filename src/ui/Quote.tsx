@@ -3,6 +3,7 @@ import type { ModeId } from "../lib/language/modes";
 import { uiPlain } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
 import { useOverlay } from "./overlay";
+import { screenNow, watchScreen } from "./screen";
 import { Ui, Words } from "./Words";
 
 // A passage of the tale the player has just acted out, at the foot of the screen, which play goes on
@@ -42,11 +43,11 @@ function Shown({ view, mode, leaving, followed, onClose }: { view: PassageView; 
   useLayoutEffect(() => {
     const screen = box.current?.closest<HTMLElement>(".hud")?.parentElement;
     if (!screen) return;
-    const measure = () => screen.style.setProperty("--foot", `${Math.round(window.innerHeight - box.current!.getBoundingClientRect().top)}px`);
+    const measure = () => screen.style.setProperty("--foot", `${Math.round(screenNow().height - box.current!.getBoundingClientRect().top)}px`);
     measure();
-    window.addEventListener("resize", measure);
+    const unwatch = watchScreen(measure);
     return () => {
-      window.removeEventListener("resize", measure);
+      unwatch();
       screen.style.removeProperty("--foot");
     };
   }, [view.id, view.original?.lang, view.reading?.lang]);

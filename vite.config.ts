@@ -1,11 +1,12 @@
 /// <reference types="vitest/config" />
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { configDefaults } from "vitest/config";
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from "vite";
+import { APP_ICONS, APP_LANGUAGES, manifestFile, manifestOf } from "./src/lib/app/manifest";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
@@ -81,13 +82,43 @@ export function privateLevels(dir: string | null, named = dir !== null): Plugin 
   };
 }
 
+/**
+ * Lets a phone install the game: writes the web app manifests (src/lib/app/manifest.ts) beside the page,
+ * for the path the game is served at, with their icons among the hashed assets. The page names the first
+ * of them, and src/installing.ts the one in the player's language.
+ */
+export function webApp(): Plugin {
+  let base = "/";
+  const written = (icon: (file: string) => string) => APP_LANGUAGES.map((language) => ({ file: manifestFile(language), source: JSON.stringify(manifestOf(language, base, icon), null, 2) }));
+  return {
+    name: "vanahalv-web-app",
+    configResolved(config) {
+      base = config.base;
+    },
+    transformIndexHtml: () => [{ tag: "link", attrs: { rel: "manifest", href: `${base}${manifestFile("en")}` }, injectTo: "head" }],
+    configureServer(server) {
+      const files = written((file) => `${base}assets/app/${file}`);
+      server.middlewares.use((req, res, next) => {
+        const found = files.find(({ file }) => req.url?.split("?")[0] === `${base}${file}`);
+        if (!found) return next();
+        res.setHeader("Content-Type", "application/json");
+        res.end(found.source);
+      });
+    },
+    generateBundle() {
+      const drawn = new Map(APP_ICONS.map(({ file }) => [file, this.emitFile({ type: "asset", name: file, source: readFileSync(join(ROOT, "assets/app", file)) })]));
+      for (const { file, source } of written((icon) => `${base}${this.getFileName(drawn.get(icon as (typeof APP_ICONS)[number]["file"])!)}`)) this.emitFile({ type: "asset", fileName: file, source });
+    },
+  };
+}
+
 // The app imports what it uses from assets/, so a build carries only those files. Nothing
 // is served from a public folder: assets/ also holds generation scripts, prompts and credits.
 export default defineConfig(({ command }) => {
   // Only the dev server reads the private levels' folder, so a stale one can't stop a build.
   const privateDir = command === "serve" ? privateLevelsDir() : null;
   return {
-    plugins: [react(), privateLevels(privateDir, Boolean(process.env.VANAHALV_PRIVATE_LEVELS))],
+    plugins: [react(), webApp(), privateLevels(privateDir, Boolean(process.env.VANAHALV_PRIVATE_LEVELS))],
     // A level module imports the level contract as @vanahalv/level, inside this repository or outside it.
     resolve: { alias: { "@vanahalv/level": fileURLToPath(new URL("./src/lib/level/index.ts", import.meta.url)) } },
     // The test site serves the game at its root, so its build keeps the default base. VANAHALV_BASE
