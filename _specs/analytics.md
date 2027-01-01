@@ -115,7 +115,7 @@ ANALYTICS_PATH=analytics/local/events.sqlite uv run python -m analytics.report
 ssh -t www.vanahalv.ee sudo -u vanahalv-analytics /srv/vanahalv-analytics/current/report
 ```
 
-It has totals only, by level:
+It counts the dreams, with the levels opened outside one, and their devices. A visit to the camp alone isn't counted, since whoever says yes there or comes back after a dream would be counted again. The rest is totals by level:
 
 - how many played and finished, and the last checkpoint and objective of those who stopped. A finished level that is only opened again isn't counted;
 - the time between checkpoints, and from each required act to the next save, also at the checkpoint she has already, as medians. *Play s* leaves out every stop. *With scenes s* counts moments and books. A stretch that a reload cut is counted with all its failures, but its time isn't;

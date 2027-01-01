@@ -443,6 +443,27 @@ def test_the_report_groups_frames_by_device_and_names_nobody():
     assert not any(e["page"] in text or (e["dream"] or "–none–") in text for e in played())
 
 
+def test_a_player_who_agrees_at_the_camp_is_counted_once():
+    phone = {
+        "touch": True, "language": "et", "system": "android", "browser": "chrome", "model": "Some Phone",
+        "width": 412, "height": 923, "ratio": 263,
+    }  # fmt: skip
+    dream = fresh()
+    # The yes comes before the dream has begun, so the camp tells of the device outside one.
+    camp = Page(level=None).tell(0, "page", screen="camp", **phone)
+    camp.dream = dream
+    camp.tell(5000, "dream-began", path="wit")
+    level = Page(dream).tell(0, "page", screen="level", **phone)
+    level.tell(100, "begin", how="new", checkpoint="start", objective="open-gate", ending=None)
+    # Back at the camp once the dream is over, and then gone.
+    after = Page(level=None).tell(0, "page", screen="camp", **phone).tell(10, "lost", count=3)
+    result = report([*camp.events, *level.events, *after.events])
+    assert (result["sessions"], result["devices"]) == (1, {"Some Phone": 1})
+    assert result["dreams"]["wit"]["begun"] == 1
+    # What a device let go of is told all the same.
+    assert result["events lost on devices"] == 3
+
+
 def test_the_report_of_nothing_is_empty():
     assert report([]) == {
         "sessions": 0,

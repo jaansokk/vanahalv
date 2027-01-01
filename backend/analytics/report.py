@@ -2,8 +2,9 @@
 
     uv run python -m analytics.report [--db PATH] [--json]
 
-- A *session* is a dream, or a page load where a level was opened outside one. They are read one at a
-  time, so the report fits in memory however many there are.
+- A *session* is a dream, or a page load where a level was opened outside one. The camp alone is none:
+  who says yes there, or comes back after a dream, would be counted again. They are read one at a time,
+  so the report fits in memory however many there are.
 - *Play* is the time between two events with nothing holding it. *With scenes* also counts staged
   moments and books. Neither counts loading, the menu, a hidden page or a failure being shown.
 - A *stretch* goes from one checkpoint to the next other one reached. One that a reload or a late yes cut
@@ -124,10 +125,11 @@ def add_session(
     pages: dict[str, list[Event]] = defaultdict(list)
     for event in events:
         pages[event["page"]].append(event)
-    totals.sessions += 1
     device = _device(next((e["data"] for e in events if e["event"] == "page"), None))
-    if device != "unknown":
-        totals.devices[device] += 1
+    if any(e["dream"] or e["level"] for e in events):
+        totals.sessions += 1
+        if device != "unknown":
+            totals.devices[device] += 1
     visits: dict[str, Visit] = {}
     dream: dict[str, Any] = {}
     # In the order they were played, so that the last is where the session stopped.
