@@ -18,6 +18,9 @@ export const grade = {
   time: uniform(0) as N,
 };
 
+/** What the last picture of the scene took, for the measuring mode. Three counts for each refresh of the screen, in which a phone may only have put a picture on the canvas. */
+export const taken = { calls: 0, triangles: 0 };
+
 const LEVELS = 8;
 const RADIUS = 0.75;
 const [THRESHOLD, SMOOTHING] = [0.85, 0.25];
@@ -173,7 +176,10 @@ export class Finish {
     // The scene is drawn once in each of the renderer's frames, which only its own loop moves on.
     (renderer as N)._nodes.nodeFrame.update();
     renderer.setRenderTarget(this.out);
+    const { render } = renderer.info;
+    const [calls, triangles] = [render.drawCalls, render.triangles];
     this.pipeline.render();
+    Object.assign(taken, { calls: render.drawCalls - calls, triangles: render.triangles - triangles });
     renderer.setRenderTarget(null);
   }
 

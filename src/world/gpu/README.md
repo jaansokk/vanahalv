@@ -11,6 +11,8 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 | [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps. |
 | [building.ts](building.ts) | Builds a material's shader without a graphics chip, for tests. |
 
+Three hands each pass to the chip as it is written. Keeping them back, to hand a whole picture over at once, was tried and taken out: on an iPhone 16 it made play no faster, and Safari refused some pictures (`Validation failure.`). It checks all that is handed over together, and refuses the whole of it if one piece is no longer good.
+
 ## Not moved yet
 
 These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater, things that sweep through a level, ice, and the regular game's fire, forest and stars. A `ShaderMaterial` is drawn blank, and three says it "is not compatible". What is taught with `onBeforeCompile` is drawn without it.

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { headed, type Device } from "../../lib/bench/figures";
 import { playReport, type Timed } from "../../lib/bench/play";
 import { codeSpeed } from "../../lib/bench/speed";
+import { trail } from "../../lib/bench/trail";
+import { taken } from "../gpu/finish";
 import { watchPictures } from "../gpu/pace";
 import "./bench.css";
 import { BENCH } from "./mode";
@@ -16,6 +18,21 @@ const tally = { physics: 0, steps: 0 };
 /** What the graphics have said was wrong. */
 const trouble: string[] = [];
 
+/** Where the browser keeps things between loads, if it lets the page have it. */
+function shelf(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const steps = trail(shelf(), () => performance.now());
+if (steps.before) trouble.push(`the load before this one was cut off. It had come to this: ${steps.before}`);
+steps.mark("the page had begun");
+window.addEventListener("pagehide", steps.rest);
+document.addEventListener("visibilitychange", () => (document.hidden ? steps.rest() : steps.resume()));
+
 /** How long play is timed for, in seconds. */
 const SECONDS = 120;
 
@@ -23,10 +40,15 @@ export function Probe() {
   const get = useThree((s) => s.get);
   useEffect(() => {
     canvas.state = get;
+    steps.mark("the graphics were ready");
     const { device } = (get().gl as unknown as { backend: { device?: EventTarget & { lost: Promise<{ reason: string; message: string }> } } }).backend;
     const wrong = (e: Event) => void (trouble.length < 4 && trouble.push((e as Event & { error: Error }).error.message.slice(0, 200)));
     device?.addEventListener("uncapturederror", wrong);
-    void device?.lost.then((e) => e.reason !== "destroyed" && trouble.push(`the device was lost: ${e.message}`));
+    void device?.lost.then((e) => {
+      if (e.reason === "destroyed") return;
+      trouble.push(`the device was lost: ${e.message}`);
+      steps.mark(`the graphics were lost (${e.message.slice(0, 120)})`);
+    });
     return () => {
       canvas.state = null;
       device?.removeEventListener("uncapturederror", wrong);
@@ -82,6 +104,7 @@ export function Panel() {
     const timer = window.setInterval(() => {
       if (!canvas.state || !isOpen()) return;
       window.clearInterval(timer);
+      steps.mark("the level was open");
       setNow({ at: "ready" });
     }, 50);
     return () => window.clearInterval(timer);
@@ -103,8 +126,8 @@ export function Panel() {
       if (left > 0) return setNow({ at: "running", left });
       run.current = null;
       const { gl } = canvas.state!();
-      const { info, domElement, backend } = gl as unknown as { info: { render: { drawCalls: number; triangles: number } }; domElement: HTMLCanvasElement; backend: { isWebGPUBackend?: boolean } };
-      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: backend.isWebGPUBackend ? "WebGPU" : "WebGL 2", calls: info.render.drawCalls, triangles: info.render.triangles, trouble });
+      const { domElement, backend } = gl as unknown as { domElement: HTMLCanvasElement; backend: { isWebGPUBackend?: boolean } };
+      const report = playReport({ ...timed, place: placeNow(), size: [domElement.width, domElement.height], by: backend.isWebGPUBackend ? "WebGPU" : "WebGL 2", ...taken, trouble });
       setNow({ at: "done", report: headed(deviceNow(), report), copied: false });
     });
   }, []);
@@ -124,6 +147,7 @@ export function Panel() {
   if (now.at === "waiting") return null;
   return createPortal(
     <div className="bench" data-bench data-at={now.at}>
+      {now.at === "ready" && steps.before && <p>The load before this one was cut off. It had come to this: {steps.before}</p>}
       {now.at !== "done" && (
         <div className="bench-plans">
           <output>{rate ?? "–"} a second</output>
