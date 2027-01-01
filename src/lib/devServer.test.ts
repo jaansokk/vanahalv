@@ -1,8 +1,9 @@
-// Checks that the dev server, which serves the whole repository, refuses the backend's private files.
-// Only paths are checked, so the files need not exist.
+// Checks that the dev server, which serves the whole repository, refuses the backend's private files,
+// and that the game is at the same path there and in a build. Only paths are checked, so the files need
+// not exist.
 import { fileURLToPath } from "node:url";
 import { isFileLoadingAllowed, type ResolvedConfig, resolveConfig } from "vite";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -36,4 +37,19 @@ describe("the dev server", () => {
       expect(isFileLoadingAllowed(config, root + path)).toBe(true);
     },
   );
+});
+
+describe("the game's path", () => {
+  const baseOf = async (command: "serve" | "build") => (await resolveConfig({ root, configFile: `${root}vite.config.ts` }, command)).base;
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it.each(["serve", "build"] as const)("is /p/ without a setting (%s)", async (command) => {
+    vi.stubEnv("VANAHALV_BASE", undefined);
+    expect(await baseOf(command)).toBe("/p/");
+  });
+
+  it.each(["serve", "build"] as const)("is what VANAHALV_BASE says (%s)", async (command) => {
+    vi.stubEnv("VANAHALV_BASE", "/elsewhere/");
+    expect(await baseOf(command)).toBe("/elsewhere/");
+  });
 });
