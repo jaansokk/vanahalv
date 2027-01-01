@@ -94,6 +94,9 @@ const goesTo = (ctx: LevelContext, who: Guest, to: { x: number }): boolean => {
 /** Those of them who are told to wait by the bench, and how they go on from there. */
 const waiting = (ctx: LevelContext): Guest[] => GUESTS.filter((who) => goesTo(ctx, who, BY_THE_BENCH[who]));
 const goOn = (ctx: LevelContext) => Object.fromEntries(waiting(ctx).map((who) => [who, waitsAt(beforeIt(SITS_ON[who]))]));
+/** Those of them who are told to go to their places, `beside` them by so much. */
+const goingIn = (ctx: LevelContext, beside: number): Guest[] =>
+  GUESTS.filter((who) => goesTo(ctx, who, beforeIt(SITS_ON[who])) && Math.abs(ctx.world.companions![who]!.place!.z - beforeIt(SITS_ON[who]).z - beside) < 1e-3);
 /**
  * Whether she stands behind the bench, on its floor, before one of them: whoever is further in goes on. The
  * second waits for as long as the first has to, or the one would stand in the other's way out, and in hers.
@@ -105,6 +108,14 @@ const keepsOut = (ctx: LevelContext, who: Guest): boolean => {
   const theirs = ctx.companion(who);
   return at.x > LEAVES_ROOM[who] && !(theirs && isBehindIt(theirs) && theirs.x < at.x);
 };
+
+/** Between the table and what stands along the front wall, and round its end to the bench: where his kin go in to their places. */
+const PAST_THE_TABLE = { x: [by(-1.2, 0).x, by(4.7, 0).x], z: [by(0, -1.2).z, by(0, 0.55).z] } as const;
+/** He is by the step, on the gallery or just inside the door. */
+const isAtTheDoor = (ctx: LevelContext, who: Guest): boolean => near(ctx, who, STEP, 1.6) || near(ctx, who, POOR_DOOR, 1.2);
+/** One of them is on his way in at the door, or right beside her. */
+const comesPastHer = (ctx: LevelContext): boolean =>
+  ctx.solved("guests-in") && !ctx.solved("confided") && GUESTS.some((who) => !ctx.world.companions?.[who]?.stays && (isAtTheDoor(ctx, who) || near(ctx, who, ctx.at!, 1)));
 
 /** The ground from inside the door out to him, so wide that the nearest way off it for her is in at the door. */
 const BEFORE_THE_HOUSE = { x: [POOR_DOOR.x - 3, STEP.x + 3], z: [POOR_DOOR.z - 0.75, STEP.z + 3] } as const;
@@ -151,6 +162,19 @@ const moments: MomentDef[] = [
   {
     id: "out-of-their-way",
     beats: [{ seconds: 0.5, waits: 3.5, elli: { face: { x: STEP.x - 2, z: STEP.z + 0.6, y: 1.2 }, leaves: { x: [HIS_WAY_IN.x[0], STEP.x + 1.2], z: [HIS_WAY_IN.z[0], -0.6] } } }],
+  },
+  {
+    // The two stand by the window. She goes out at the door, and down the step to the yard.
+    id: "out-to-the-two",
+    beats: [
+      { seconds: 0.1, waits: 3, elli: { face: { ...THE_HOST, y: 1.4 }, leaves: { x: IN_THE_HOUSE.x, z: [IN_THE_HOUSE.z[0], POOR_DOOR.z + 0.2] } } },
+      { seconds: 0.1, waits: 4, elli: { leaves: { x: IN_THE_HOUSE.x, z: [IN_THE_HOUSE.z[0], THE_WAY_IN.z[1]] } } },
+    ],
+  },
+  {
+    // She backs off from the table to the front wall, so that they get by.
+    id: "back-to-the-front-wall",
+    beats: [{ seconds: 0.3, waits: 3, elli: { face: { ...by(0.4, TABLE.z), y: FLOOR + 1 }, leaves: PAST_THE_TABLE } }],
   },
   {
     // They wait by the end of the bench. She comes out from behind it, and into the corner, past their way in.
@@ -240,13 +264,24 @@ const asksThemIn = (stage: "they-come" | "they-come-under-it", where: Whereabout
   checkpoint,
 });
 const HE_SITS = { companions: { rich: seated(SEATS.guest) }, facts: { "he-sits": true } } as const;
-/** One of them can't get in or out at the door for her, who stands in the way. */
+/** One of his kin can't get in at the door for her, who stands in the way. */
 const waitsForHer = (ctx: LevelContext): boolean =>
-  ctx.solved("guests-in") && !ctx.solved("confided") && (bothIn(ctx) ? near(ctx, "poor", THE_HOST, 2) : near(ctx, "kinsman", BY_THE_STEP.kinsman, 0.6) || near(ctx, "kinswoman", BY_THE_STEP.kinswoman, 0.6));
+  ctx.solved("guests-in") && !ctx.solved("confided") && !bothIn(ctx) && (near(ctx, "kinsman", BY_THE_STEP.kinsman, 0.6) || near(ctx, "kinswoman", BY_THE_STEP.kinswoman, 0.6));
+/** One of them comes in just now, or can't get on for her. */
+const meetsHer = (ctx: LevelContext): boolean => ctx.solved("guests-in") && !ctx.solved("confided") && GUESTS.some((who) => isAtTheDoor(ctx, who));
+/** Both of them are in and past the door, and the host is out there with his brother: they talk once she is out in the yard, and then he comes in. In the room she is in his way right by the door only. */
+const waitsOutside = (ctx: LevelContext): boolean =>
+  ctx.solved("guests-in") && !ctx.solved("confided") && bothIn(ctx) && !meetsHer(ctx) && near(ctx, "poor", THE_HOST, 2) && (ctx.at!.location === YARD || ctx.at!.x < POOR_DOOR.x + 0.8);
 const arrivals: ArrivalDef[] = [
   { id: "she-laid-it-up-for-them", area: OUT_THERE, active: (ctx) => ctx.at?.location === YARD && ctx.solved("enough") && !ctx.solved("guests-in") && !isLow(ctx), act: () => asksThemIn("they-come-under-it", "rail", "by-the-stump") },
   // She sees after a moment that they wait for her, and steps aside.
   { id: "she-lets-them-by", area: THE_WAY_IN, after: 1.5, again: true, active: waitsForHer, act: () => ({ stage: "out-of-their-way" }) },
+  // So she does where they meet at the door, she on her way out and they in. On her own way in before them she is through by then.
+  { id: "she-goes-back-in-for-them", area: THE_WAY_IN, after: 4, again: true, active: meetsHer, act: () => ({ stage: "out-of-their-way" }) },
+  // From the door to the yard she needs less than that on foot. If she stays there for longer she is in the host's way, and goes on out to the two.
+  { id: "she-goes-out-to-them", area: THE_WAY_IN, after: 5, again: true, active: waitsOutside, act: () => ({ stage: "out-to-the-two" }) },
+  // In the middle between the table and the shelf there is no room to get by her on either side. She makes some as they come in, unless she only runs through.
+  { id: "she-lets-them-past-the-table", area: PAST_THE_TABLE, after: 2.5, active: comesPastHer, act: () => ({ stage: "back-to-the-front-wall" }) },
   {
     id: "the-first-goes-in",
     area: { x: [-16.2, 8], z: [-14, 9] },
@@ -283,6 +318,15 @@ const arrivals: ArrivalDef[] = [
     active: (ctx) => !ctx.solved("confided") && waiting(ctx).some((who) => keepsOut(ctx, who) && near(ctx, who, BY_THE_BENCH[who], 0.3)) && waiting(ctx).every((who) => isOffHerWay(ctx, who)),
     act: (ctx) => ({ stage: "out-from-behind-the-bench", companions: goOn(ctx) }),
   },
+  // One who got stuck between her and the furniture has given up, though there is a way round her. If they don't sit after the time it takes to walk in, they are sent on to a finger's breadth beside their places, and later to the places themselves: each time they try again.
+  ...([["they-try-again", 14, 0, 0.01], ["they-try-once-more", 8, 0.01, 0]] as const).map(([id, after, from, to]): ArrivalDef => ({
+    id,
+    area: { x: [-16.2, 8], z: [-14, 9] },
+    after,
+    again: true,
+    active: (ctx) => !ctx.solved("confided") && goingIn(ctx, from).length > 0,
+    act: (ctx) => ({ companions: Object.fromEntries(goingIn(ctx, from).map((who) => [who, waitsAt({ ...beforeIt(SITS_ON[who]), z: beforeIt(SITS_ON[who]).z + to })])) }),
+  })),
   // Or she has come out by herself.
   {
     id: "they-go-in-behind-it",
