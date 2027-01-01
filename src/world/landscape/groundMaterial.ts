@@ -3,9 +3,10 @@ import { LAND_KINDS, type LandKind } from "../../lib/level/landscape/contract";
 import { Lit } from "../gpu/lit";
 import { bumped, ease, fn, hash2, noise2, tsl, type N } from "../gpu/tsl";
 import { photoMaps } from "../surface";
+import { readNoise, readPebbles } from "./patterns";
 
 const {
-  Fn, If, Loop, abs, attribute, cameraViewMatrix, dot, exp, float, floor, length, max, min, mix, normalGeometry, normalize, positionGeometry, positionView, pow, property,
+  Fn, If, abs, attribute, cameraViewMatrix, dot, exp, float, floor, length, max, min, mix, normalGeometry, normalize, positionGeometry, positionView, pow, property,
   select, sin, step, texture, vec2, vec3, vec4,
 } = tsl;
 
@@ -35,24 +36,10 @@ const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
   snow: ["#d2dae2", "#9aabbd"],
 };
 
-/** Pebbles: how high each stands, and a number of its own. */
-const lPebbles = fn("lPebbles", "vec2", { p: "vec2" }, (p) => {
-  const i: N = floor(p).toVar();
-  const best: N = vec2(0).toVar();
-  Loop({ start: -1, end: 1, condition: "<=" }, { start: -1, end: 1, condition: "<=" }, ({ i: a, j: b }: N) => {
-    const c: N = i.add(vec2(float(a), float(b))).toVar();
-    const own: N = hash2(c.add(7.3)).toVar();
-    const to: N = p.sub(c).sub(0.5).sub(vec2(hash2(c), hash2(c.add(19.7))).sub(0.5).mul(0.8)).toVar();
-    to.x.mulAssign(own.mul(0.6).add(0.7));
-    const high: N = float(1).sub(dot(to, to).div(own.mul(own).mul(0.24).add(0.05))).toVar();
-    If(high.greaterThan(best.x), () => best.assign(vec2(high, own)));
-  });
-  return best;
-});
 /** Needles dropped on the ground: thin streaks lying two ways. */
 const lNeedles = fn("lNeedles", "float", { p: "vec2" }, (p) => {
-  const a = noise2(vec2(p.x.mul(0.92).add(p.y.mul(0.39)).mul(52), p.y.mul(0.92).sub(p.x.mul(0.39)).mul(9)));
-  const b = noise2(vec2(p.x.mul(0.31).sub(p.y.mul(0.95)).mul(47).add(11), p.y.mul(0.31).add(p.x.mul(0.95)).mul(8)));
+  const a = readNoise(vec2(p.x.mul(0.92).add(p.y.mul(0.39)).mul(52), p.y.mul(0.92).sub(p.x.mul(0.39)).mul(9)));
+  const b = readNoise(vec2(p.x.mul(0.31).sub(p.y.mul(0.95)).mul(47).add(11), p.y.mul(0.31).add(p.x.mul(0.95)).mul(8)));
   return ease(0.6, 0.82, max(a, b));
 });
 
@@ -84,7 +71,7 @@ export function groundMaterial(peat = false, snow = false): MeshStandardMaterial
   const lLow: N = peaty.y;
 
   m.colorNode = Fn(() => {
-    const noise = (scale: number, by = 0): N => noise2(lp.mul(scale).add(by));
+    const noise = (scale: number, by = 0): N => readNoise(lp.mul(scale).add(by));
     const lWide: N = noise(0.19, 3.1).toVar();
     lMid.assign(noise(0.83, -5.7).mul(0.6).add(noise(2.1, 1.9).mul(0.4)));
     lFine.assign(noise(6.3).mul(0.6).add(noise(14.7, 9.1).mul(0.4)));
@@ -112,7 +99,7 @@ export function groundMaterial(peat = false, snow = false): MeshStandardMaterial
     const wheels = ease(-0.06, 0.14, side.sub(left.mul(mix(0.35, 1, grown))).add(ragged.mul(0.34))).mul(ease(0.2, -0.16, side.sub(rutAt).sub(0.24).add(ragged.mul(0.55))));
     const feet = ease(0.22, -0.12, abs(way.x).sub(way.y.mul(0.6)).add(ragged.mul(0.3)));
     // The two are no twins: one is worn deeper here and the other there.
-    lRut.assign(mix(feet, wheels.mul(noise2(lp.mul(0.27).add(select(way.x.lessThan(0), float(5), float(37)))).mul(0.5).add(0.62)), way.z));
+    lRut.assign(mix(feet, wheels.mul(readNoise(lp.mul(0.27).add(select(way.x.lessThan(0), float(5), float(37)))).mul(0.5).add(0.62)), way.z));
     lA.x.addAssign(strip.mul(lA.z).mul(1.7));
     lA.z.mulAssign(strip.mul(0.85).oneMinus());
     const all: N = dot(lA, vec4(1)).add(dot(lB, vec3(1))).add(lC).add(lP).add(lW).add(1e-5).toVar();
@@ -143,8 +130,8 @@ export function groundMaterial(peat = false, snow = false): MeshStandardMaterial
     lGrit.assign(0);
     If(kindsA.z.greaterThan(0.01), () => {
       // Fine gravel in the ruts and by them, with a larger stone here and there.
-      const fineGravel: N = lPebbles(strewn.mul(27)).toVar();
-      const small: N = lPebbles(strewn.yx.mul(11).add(2)).toVar();
+      const fineGravel: N = readPebbles(strewn.mul(27)).toVar();
+      const small: N = readPebbles(strewn.yx.mul(11).add(2)).toVar();
       const stony: N = ease(0.46, 0.7, noise(0.55, 40).mul(0.75).add(lFine.mul(0.25))).toVar();
       const gravelly: N = ease(0.72, 0.9, fineGravel.y.add(stony.mul(0.42))).mul(ease(0.05, 0.4, fineGravel.x)).mul(lNear).toVar();
       const stoneBy: N = step(float(0.94).sub(stony.mul(0.08)), small.y).mul(ease(0.05, 0.3, small.x)).mul(mix(0.6, 1, lNear)).toVar();
@@ -163,9 +150,9 @@ export function groundMaterial(peat = false, snow = false): MeshStandardMaterial
     land.addAssign(lA.w.mul(kind(3)).mul(grained(0.3)).mul(lFine.mul(0.25).add(0.85)));
     // Only a stream's bed has pebbles and cobbles.
     If(lB.x.greaterThan(0.002), () => {
-      lPeb.assign(lPebbles(strewn.mul(8)));
+      lPeb.assign(readPebbles(strewn.mul(8)));
       lPeb.x.mulAssign(ease(0.22, 0.5, lMid.mul(0.7).add(lFine.mul(0.3))));
-      lBig.assign(lPebbles(strewn.yx.mul(3.1).add(4)));
+      lBig.assign(readPebbles(strewn.yx.mul(3.1).add(4)));
       lCob.assign(step(0.62, lBig.y).mul(step(0.08, lBig.x)));
       const stones = max(lPeb.x.mul(0.6), lCob.mul(lBig.x.add(0.5)));
       const gravel = kind(4).mul(lFine.mul(0.3).add(0.62));
@@ -199,12 +186,13 @@ export function groundMaterial(peat = false, snow = false): MeshStandardMaterial
     lLies.assign(0);
     if (snow)
       If(lW.greaterThan(0.004), () => {
+        // Its slopes are so slight that the noise is worked out for them: read from a picture it has steps, which its shading would show.
         // Its side is exact along one road, and runs through nothing where the nearer of two changes: how far out it is says which.
         const out: N = max(abs(way.x).sub(way.y), snowy.y.sub(0.25)).toVar();
         const two = ease(0.2, -0.04, abs(side.sub(rutAt)).sub(0.13).add(ragged.mul(0.16)));
         const trod = ease(0.16, -0.2, out.add(ragged.mul(0.4)));
         const packed: N = trod.mul(max(mix(ease(0.22, -0.08, out.add(way.y.mul(0.3)).add(ragged.mul(0.25))), two, way.z), 0.34)).toVar();
-        const swell: N = noise(0.47, 60).toVar();
+        const swell: N = noise2(lp.mul(0.47).add(60)).toVar();
         const drift: N = noise2(vec2(lp.x.mul(0.86).add(lp.y.mul(0.5)), lp.y.mul(0.86).sub(lp.x.mul(0.5)).mul(1.9)).mul(1.25).add(14)).toVar();
         lLies.assign(swell.mul(0.13).add(drift.mul(0.045)).mul(packed.mul(0.8).oneMinus()).add(lFine.mul(0.012).mul(lNear)).sub(packed.mul(0.05)));
         // Pushed up a little along its edge.

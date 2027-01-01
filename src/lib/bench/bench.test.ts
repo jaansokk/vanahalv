@@ -22,9 +22,11 @@ const device: Device = { agent: "A phone", screen: "734 × 329 at 3", scheme: "h
 describe("what ?bench asks for", () => {
   it("is nothing without it, where Elli stands with it alone, and the checkpoints it names", () => {
     expect(readBenchOptions("?level=x")).toBeNull();
-    expect(readBenchOptions("?level=x&bench")).toEqual({ places: [], solved: [], joined: false });
-    expect(readBenchOptions("?bench=one,%20two,")).toEqual({ places: ["one", "two"], solved: [], joined: false });
-    expect(readBenchOptions("?bench=one&solved=a,b&joined")).toEqual({ places: ["one"], solved: ["a", "b"], joined: true });
+    expect(readBenchOptions("?level=x&bench")).toEqual({ places: [], solved: [], joined: false, sharp: null });
+    expect(readBenchOptions("?bench=one,%20two,")).toEqual({ places: ["one", "two"], solved: [], joined: false, sharp: null });
+    expect(readBenchOptions("?bench=one&solved=a,b&joined")).toEqual({ places: ["one"], solved: ["a", "b"], joined: true, sharp: null });
+    expect(readBenchOptions("?bench&sharp=1.5")?.sharp).toBe(1.5);
+    for (const no of ["", "x", "0", "-1", "40"]) expect(readBenchOptions(`?bench&sharp=${no}`)?.sharp).toBeNull();
   });
 
   it("goes on to the next place after a reload, for the same address only", () => {

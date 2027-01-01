@@ -15,6 +15,7 @@
 | `?level=ID&bench=CHECKPOINT` | At one of the level's checkpoints, with the rest of the level as it starts. The same each time, so it suits comparing two builds or two phones. |
 | `&solved=ID,ID` | With these solved as well. |
 | `&joined` | With everyone who goes with Elli in the level already beside her. |
+| `&sharp=1.5` | The same, with the picture drawn at that many points to each of the page's own, and not at the game's 2. To compare. |
 | `?walk&bench` | The regular game, which is the search walk. Add `&fixtures&mode=scene` for an invented scene without the service. |
 
 A name the level doesn't have shows the ones it has. A player's save is read and never changed. What is played with `?bench` in the address isn't kept.

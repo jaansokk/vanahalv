@@ -46,8 +46,8 @@ describe("the materials of a level, built for WebGPU", () => {
 
   it.each([[false, false], [true, false], [false, true], [true, true]])("land, with peat %s and with snow %s", (peat, snow) => {
     const { fragment } = sound(groundMaterial(peat, snow), { kindsA: 4, kindsB: 4, way: 4, ...(peat ? { peat: 2 } : {}), ...(snow ? { snow: 2 } : {}) });
-    // Pebbles are the dearest of it: two sizes on a road, and two in a stream's bed.
-    expect(calls(fragment, "lPebbles")).toBe(4);
+    // Its pebbles and noise are read from pictures made once. Only the swells of snow are worked out at each point.
+    expect(calls(fragment, "noise2")).toBe(snow ? 2 : 0);
   });
 
   it("the land's water", () => {
