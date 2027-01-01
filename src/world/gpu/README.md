@@ -26,9 +26,10 @@ These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater,
 - Work a pattern that never changes out once, and read it from a picture, as [the ground's](../landscape/patterns.ts) pebbles and noise are. Worked out at every point, the ground's were a quarter of what a clearing cost to draw. The noise of wood and stone is [a block of numbers](../../lib/noise.ts) for the same reason: worked out, it was a third of what a room cost. Give a picture of shapes some height beyond their edges, or the edges come out ragged.
 - Time a change against a fixed piece of work drawn beside it. The chip slows itself as soon as it has less to do, so a shader made cheaper can take as many ms as before: reading the noise from a block first looked like no gain at all.
 - Don't draw what has faded away. At no strength it costs as much as when it shows, and hides nothing behind it. What fades goes to a layer that only the lights' shadows look at ([faders.ts](../faders.ts)).
-- Have no shader first made during play: every picture waits for it, on an iPhone 16 for up to 1.8 s. Safari holds the pictures back even for one it is asked to make aside (`createRenderPipelineAsync`). [standIns.ts](standIns.ts) has those made that the level's things wear as it opens, hidden or out of sight too. Two cases it has to be told of:
-  - a thing that will wear another material, as a see-through one while it fades: `willWear`.
-  - a thing that isn't in the world yet: `coming` of [Opening.tsx](../Opening.tsx).
+- Have no shader first made during play: every picture waits for it, on an iPhone 16 for up to 1.8 s. Safari holds the pictures back even for one it is asked to make aside (`createRenderPipelineAsync`). [standIns.ts](standIns.ts) has those made that the level's things wear as it opens, hidden or out of sight too. Three cases it has to be told of:
+  - a thing that will wear another material, as a see-through one while it fades or Elli's glow while she carries it: `willWear`.
+  - an object of the level that is away or hidden as it opens: `LevelToCome` in [LevelWorld.tsx](../LevelWorld.tsx) has those.
+  - anything else that isn't in the world yet, such as a burst of smoke: `coming` of [Opening.tsx](../Opening.tsx).
 - Look for what was missed with [the measuring mode](../bench/README.md), which names each shader first made during play. A computer keeps the shaders it has made before, so only the first run of a new build shows the wait, and the name shows each time.
 - Don't turn a material from solid to see-through during play. Three puts its shader together anew for that, and play stands still. Give the mesh a second material.
 - Use `ease` and not `smoothstep` where the first edge may be the greater: WGSL has no falling `smoothstep`.

@@ -128,7 +128,7 @@ import { glides } from "./world/glides";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelToCome, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { Bite } from "./world/Bite";
 import { HandedThings } from "./world/HandedThings";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
@@ -1680,6 +1680,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Physics gravity={[0, -9.81, 0]}>
             <LevelShapes module={module} location={location} world={objectsWorld} />
             <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
+            {!open && <LevelToCome module={module} world={objectsWorld} />}
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
             <LevelSweeps module={module} sweeps={sweeps} />

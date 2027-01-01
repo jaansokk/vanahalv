@@ -1,4 +1,4 @@
-import { Bone, BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshStandardMaterial, Points, PointsMaterial, Scene, Skeleton, SkinnedMesh, type Object3D } from "three";
+import { Bone, BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshStandardMaterial, Points, PointsMaterial, Scene, Skeleton, SkinnedMesh, type Material, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { sampleBurst } from "../Burst";
 import { faderOf } from "../faders";
@@ -45,6 +45,29 @@ describe("what stands in for a level's things while it opens", () => {
     willWear(figure, (m) => Object.assign(m.clone(), { transparent: true }));
     const see = (standIns(scene(wall, figure)) as Mesh[]).map((s) => s.material as MeshStandardMaterial).map((m) => [m.transparent, m.depthWrite]);
     expect(see).toEqual([[false, true], [true, false], [false, true], [true, true]]);
+  });
+
+  it("asks once for what a kind will wear, however many things are of it, and for each of several", () => {
+    const wood = new MeshStandardMaterial();
+    let times = 0;
+    const ghost = (m: Material) => (times++, Object.assign(m.clone(), { transparent: true }));
+    const glow = new MeshStandardMaterial();
+    const [a, b] = [new Group().add(box(wood), box(wood)), new Group().add(box(wood))];
+    willWear(a, ghost);
+    willWear(b, ghost, () => glow);
+    const worn = (standIns(scene(a, b)) as Mesh[]).map((s) => s.material);
+    expect(times).toBe(1);
+    expect(worn).toHaveLength(3);
+    expect(worn).toEqual(expect.arrayContaining([wood, glow]));
+  });
+
+  it("is drawn in a copy of a material that is switched off for now", () => {
+    const glow = Object.assign(new MeshStandardMaterial({ color: "#aabbcc" }), { visible: false });
+    const stands = standIns(scene(box(glow), Object.assign(box(glow), { receiveShadow: true }))) as Mesh[];
+    expect(stands.map((s) => (s.material as MeshStandardMaterial).visible)).toEqual([true, true]);
+    expect(stands[0]!.material).toBe(stands[1]!.material);
+    expect((stands[0]!.material as MeshStandardMaterial).color.getHex()).toBe(0xaabbcc);
+    expect(glow.visible).toBe(false);
   });
 
   it("shares the bones, and the places of what is drawn many times", () => {
