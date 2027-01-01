@@ -9,6 +9,12 @@ import {
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { hash3 } from "../lib/random";
 
+/**
+ * The same shape with each corner that several triangles share sent to the chip once, and not once for each of
+ * them. What is drawn by the thousand should come so: a blade of grass has five corners, and was sent as nine.
+ */
+export const shared = (g: BufferGeometry): BufferGeometry => (g.index ? g : mergeVertices(g, 1e-5));
+
 /** Push each vertex in or out by a stable amount, so primitives read as organic. */
 export function lumpy<T extends BufferGeometry>(g: T, amount: number, scale = 1.7): T {
   const pos = g.attributes.position!;

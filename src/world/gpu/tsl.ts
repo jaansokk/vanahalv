@@ -1,7 +1,10 @@
 // What the game's shaders share, in TSL, three.js's own shader language, which becomes WGSL for WebGPU and GLSL
-// for WebGL 2. Everything here gives the same numbers as the GLSL it was written from.
+// for WebGL 2. Everything here gives the same numbers as the GLSL it was written from, but for the noise through
+// space far from its origin (../../lib/noise.ts).
 
+import { Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping } from "three";
 import * as TSL from "three/tsl";
+import { CELLS, noiseBlock } from "../../lib/noise";
 
 /**
  * A node of a shader. The types three has for these follow every operation, and differ for each. What a node
@@ -13,7 +16,7 @@ export type N = any;
 /** Everything in three's shader language, untyped for the same reason. */
 export const tsl = TSL as unknown as Record<string, N>;
 
-const { Fn, abs, cross, dFdx, dFdy, dot, exp, faceDirection, floor, float, fract, length, max, min, mix, positionView, select, sign, vec2, vec3 } = tsl;
+const { Fn, abs, cross, dFdx, dFdy, dot, exp, faceDirection, floor, float, fract, length, max, min, mix, positionView, select, sign, texture3D, vec2, vec3 } = tsl;
 
 /** A function of the shader's own, with its types given, so that it is written once however often it is called. */
 export function fn(name: string, type: string, inputs: Record<string, string>, body: (...args: N[]) => N): (...args: N[]) => N {
@@ -32,20 +35,27 @@ export const ease = (a: N, b: N, x: N): N => {
   return t.mul(t).mul(float(3).sub(t.mul(2)));
 };
 
-const sHash = fn("sHash", "float", { at: "vec3" }, (at) => {
-  const p: N = fract(at.mul(0.3183099).add(0.1)).mul(17).toVar();
-  return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
-});
+let numbers: Data3DTexture | null = null;
+/** The numbers the noise through space is made of, made when the first shader asks for them and shared by all. */
+function block(): Data3DTexture {
+  if (numbers) return numbers;
+  numbers = new Data3DTexture(Uint16Array.from(noiseBlock(), DataUtils.toHalfFloat), CELLS, CELLS, CELLS);
+  numbers.format = RedFormat;
+  numbers.type = HalfFloatType;
+  numbers.wrapS = numbers.wrapT = numbers.wrapR = RepeatWrapping;
+  numbers.minFilter = numbers.magFilter = LinearFilter;
+  numbers.needsUpdate = true;
+  return numbers;
+}
 
-/** Smooth noise through space, from 0 to 1. */
+/**
+ * Smooth noise through space, from 0 to 1. The chip mixes the eight numbers round a point itself as it reads
+ * them, and the soft step between them is made by where it is told to read.
+ */
 export const sNoise = fn("sNoise", "float", { x: "vec3" }, (x) => {
   const i: N = floor(x).toVar();
-  const t: N = fract(x).toVar();
-  const f: N = t.mul(t).mul(float(3).sub(t.mul(2))).toVar();
-  const at = (a: number, b: number, c: number) => sHash(i.add(vec3(a, b, c)));
-  const low = mix(mix(at(0, 0, 0), at(1, 0, 0), f.x), mix(at(0, 1, 0), at(1, 1, 0), f.x), f.y);
-  const high = mix(mix(at(0, 0, 1), at(1, 0, 1), f.x), mix(at(0, 1, 1), at(1, 1, 1), f.x), f.y);
-  return mix(low, high, f.z);
+  const t: N = x.sub(i).toVar();
+  return texture3D(block(), i.add(t.mul(t).mul(float(3).sub(t.mul(2)))).add(0.5).div(CELLS)).level(0).r;
 });
 
 /** Five sizes of it laid over one another. */

@@ -5,7 +5,7 @@ import { FITS, type Fringe, type PlantInLeaf } from "../../lib/level/landscape/p
 import { ridged, rolls } from "../../lib/made/growing";
 import { mulberry32 } from "../../lib/random";
 import { leafCrown, leafTexture, needleTexture, spruceBranches } from "../foliage";
-import { birchTrunk, rock, spruceFoliage, spruceTrunk } from "../geometry";
+import { birchTrunk, rock, shared, spruceFoliage, spruceTrunk } from "../geometry";
 import { Lit } from "../gpu/lit";
 import { tsl, type N } from "../gpu/tsl";
 import { surfaceMaterial, surfaces } from "../surface";
@@ -493,7 +493,7 @@ export function nursery(): Nursery {
   const stone = boulder(4);
   const stoneFar = boulder(2);
   const trunk = log();
-  const part = (geometry: BufferGeometry, material: Material, shadow = true, toned = true): Part => ({ geometry, material, shadow, toned });
+  const part = (geometry: BufferGeometry, material: Material, shadow = true, toned = true): Part => ({ geometry: shared(geometry), material, shadow, toned });
   const birchFar = [part(new CylinderGeometry(0.08, 0.13, 5.2, 5, 1, true).translate(0, 2.6, 0), mats.birchBark, false, false), part(leafy(43, [0, 5, 0], [1.6, 1.9, 1.6], 44, 1.5), alder, false)];
   const near: Record<PlantInLeaf, readonly Part[]> = {
     spruce: [part(spruceTrunk(), mats.bark, true, false), part(spruceFoliage(0.42), mats.core), part(spruceBranches(), mats.needles)],
@@ -564,7 +564,7 @@ export function fringeParts({ sprigs, needles }: Nursery["pictures"]) {
   const darkLeaves = shown({ map: sprigs, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide });
   const darkNeedles = shown({ map: needles, color: "#2a2b22", alphaTest: 0.42, side: DoubleSide });
   const shapes: Record<Fringe["id"], Dark> = {
-    "tall-grass": { geometry: blades(109, 26, 0.75, 0.016, 0.34, 0.4, 0.3), material: plain },
+    "tall-grass": { geometry: shared(blades(109, 26, 0.75, 0.016, 0.34, 0.4, 0.3)), material: plain },
     spruce: { geometry: farSpruce(), material: darkNeedles },
     bush: { geometry: leafy(107, [0, 0.42, 0], [0.85, 0.45, 0.85], 60, 0.5), material: darkLeaves },
     stone: { geometry: fitted(rock(2), [1.2, 0.5, 0.9]), material: plain },

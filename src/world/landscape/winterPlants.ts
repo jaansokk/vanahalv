@@ -5,6 +5,7 @@ import { rolls } from "../../lib/made/growing";
 import { SURFACES } from "../../lib/made/surfaces";
 import { mulberry32 } from "../../lib/random";
 import { needleTexture } from "../foliage";
+import { shared } from "../geometry";
 import { surfaceMaterial, surfaces } from "../surface";
 import { blades, boulder, card, grassMaterial, leafMaterial, merged, painted, pineClouds, pineTrunk, soft, STEM, MASS, type Part } from "./plants";
 
@@ -380,7 +381,7 @@ export function winterNursery(): WinterNursery {
       const parts = made.get(key) ?? winterShapes[id](far).map((geometry, i): Part => {
         const { material, shadow, toned } = surfacesOf[id][i]!;
         kept.push(geometry);
-        return { geometry, material: material(), shadow: shadow && !far, toned };
+        return { geometry: shared(geometry), material: material(), shadow: shadow && !far, toned };
       });
       made.set(key, parts);
       return parts;
