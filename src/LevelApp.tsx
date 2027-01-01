@@ -35,7 +35,7 @@ import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, takes, type Sweep
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { setOff, wayOff } from "./lib/level/leaving";
 import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { waterOf } from "./lib/level/melting";
+import { waterOf, whoMelts } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
 import { asideFor, awayIn, carriedIn, darkIn, doesIn, glidingIn, heldIn, holdingIn, leavesIn, ontoIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
@@ -132,9 +132,10 @@ import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, Leve
 import { Bite } from "./world/Bite";
 import { HandedThings } from "./world/HandedThings";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
-import { Meltwater, type Melts } from "./world/Meltwater";
+import { Meltwater, sampleMeltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LevelTracks } from "./world/LevelTracks";
+import { sampleIce } from "./world/ice";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
@@ -175,7 +176,7 @@ const store = BENCH ? BENCH.storage(localStore()) : localStore();
 const fresh = params.has("fresh");
 /** Whether the player asks for reduced motion, read as each failure shows. */
 /** What may come into a level's world that isn't in it as it opens, one of each kind. */
-const comes = () => [sampleBurst()];
+const comes = (module: LevelModule) => [sampleBurst(), ...(whoMelts(module).size > 0 ? [...sampleIce(), ...sampleMeltwater()] : [])];
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 /** How long the note that progress isn't being kept stays. */
 const NOTE_MS = 6000;
@@ -1699,6 +1700,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
               seat={closeView}
               hidden={closeUp}
               glow
+              melts={whoMelts(module).has("elli")}
               basket={basket && basketState !== undefined ? <ObjectBody def={basket} state={basketState} carried /> : undefined}
             />
             {BENCH && <BENCH.Steps />}
@@ -1744,7 +1746,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Effects plays={!still} />
           <WorldClock redraw={still} />
           {answer === "yes" && <FrameSamples location={sampledAt} onSample={onSample} />}
-          <Opening onOpen={onOpen} coming={comes} />
+          <Opening onOpen={onOpen} coming={() => comes(module)} />
         </Suspense>
         {showStats && <Stats />}
         {BENCH && <BENCH.Probe />}

@@ -3,178 +3,232 @@
 // again as ice, which shows what is behind it and lets the low sun through. Then the whole of it
 // sinks, spreads at its foot and is gone, and its water is drawn by ./Meltwater.tsx. It works on any
 // figure as it stands, whatever its meshes, and puts nothing back until it is done with.
+//
+// All ice is one material, and each surface that ends at the line is one too, however many figures wear
+// them: what differs from figure to figure is kept with its meshes. So the shaders of all of it are made
+// while the level opens (`sampleIce`), and none as somebody begins to turn.
 
-import { Color, type Material, MeshDepthMaterial, MeshPhysicalMaterial, type Object3D, RGBADepthPacking, SkinnedMesh, Vector3, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
+import { Color, type Material, type MeshStandardMaterial, type Object3D, SkinnedMesh, Vector3, type Mesh } from "three";
 import { live } from "../lib/atmosphere";
 import { runOf, type Water } from "../lib/level/melting";
 import { glowMaterial } from "./glow";
+import { Lit, type Fallen } from "./gpu/lit";
+import { ease, fn, ownOf, sNoise, tsl, type N } from "./gpu/tsl";
 
-/** What the shaders of one figure read. */
-interface Uniforms {
+const {
+  Fn, If, abs, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, diffuseColor, dot, exp, exp2, float, floor, fract, length, log2, materialColor, max, min, mix,
+  modelNormalMatrix, modelWorldMatrix, modelWorldMatrixInverse, normalLocal, normalViewGeometry, normalWorld, normalize, positionLocal, positionViewDirection, positionWorld, pow, property,
+  refract, roughness, screenCoordinate, screenSize, sin, specularColor, specularColorBlended, specularF90, sqrt, textureBicubicLevel, varyingProperty, vec2, vec3, vec4, vertexColor,
+  viewportOpaqueMipTexture,
+} = tsl;
+
+/** How far one figure has turned, which its meshes and their ice are drawn by. */
+interface Turned {
   /** Where it stands, in world space, and how tall it is as it stands or kneels. */
-  uIceFoot: { value: Vector3 };
-  uIceTall: { value: number };
+  foot: Vector3;
+  tall: number;
   /** How high the ice has climbed it, in metres. */
-  uIceLine: { value: number };
+  line: number;
   /** How far it has sunk, and how much of it is still seen. */
-  uIceSunk: { value: number };
-  uIceThere: { value: number };
+  sunk: number;
+  there: number;
   /** What shines through it: the sky's colour and the sun's. */
-  uIceSky: { value: Color };
-  uIceSun: { value: Color };
+  sky: Color;
+  sun: Color;
+}
+const whole = (): Turned => ({ foot: new Vector3(), tall: 1, line: -1, sunk: 0, there: 1, sky: new Color(), sun: new Color() });
+const turned = new WeakMap<Object3D, Turned>();
+const WHOLE = whole();
+const its = (what: keyof Turned): N => ownOf(WHOLE[what], (thing) => turned.get(thing)?.[what]);
+const u = { foot: its("foot"), tall: its("tall"), line: its("line"), sunk: its("sunk"), there: its("there"), sky: its("sky"), sun: its("sun") };
+
+/** Where a point is from the figure's foot, before it melts: what the ice's pattern and its line go by. */
+const iceAt: N = varyingProperty("vec3", "iceAt");
+
+/**
+ * A body that melts, its points placed after its bones have them: what is high comes down on what is low, its
+ * limbs draw in to it, and it ends as a low round swell of water, which spreads a little and runs in folds.
+ */
+const melts = (was: N): N =>
+  (Fn(() => {
+    if (was) positionLocal.assign(was);
+    const to: N = positionLocal.toVar();
+    const p: N = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.sub(u.foot).toVar();
+    iceAt.assign(p);
+    If(u.sunk.greaterThan(0), () => {
+      const k: N = p.y.div(u.tall).clamp(0, 1).toVar();
+      const down: N = mix(u.sunk.mul(u.sunk), u.sunk, k).toVar();
+      const tall: N = mix(1, 0.012, down).toVar();
+      const low: N = float(1).sub(k.mul(down.oneMinus())).toVar();
+      const out: N = max(length(p.xz), 0.001).toVar();
+      const most: N = mix(1.4, low.mul(0.1).add(0.4), ease(0, 0.7, u.sunk)).toVar();
+      const drawn: N = out.div(pow(pow(out.div(most), 4).add(1), 0.25)).toVar();
+      const folds = sin(p.x.mul(23).add(p.z.mul(17))).mul(sin(p.z.mul(29).sub(p.x.mul(11)).add(p.y.mul(9))));
+      const way: N = atan(p.z, p.x).toVar();
+      const uneven = sin(way.mul(3).add(u.foot.x.mul(5))).add(sin(way.mul(5).add(u.foot.z.mul(7))).mul(0.6));
+      const wide: N = drawn.div(out).mul(u.sunk.mul(0.25).mul(low).add(1)).mul(u.sunk.mul(0.16).mul(uneven).mul(low).add(1)).toVar();
+      // As it comes down it rounds: highest in the middle, thin at its edge.
+      const dome = mix(1, sqrt(max(0, float(1).sub(pow(min(1, drawn.div(most)), 2).mul(0.96)))), ease(0.35, 0.85, u.sunk));
+      const flat: N = vec3(p.x.mul(wide), max(p.y.mul(tall).mul(dome).sub(u.sunk.mul(0.03).mul(folds).mul(tall)), 0.004), p.z.mul(wide)).toVar();
+      to.assign(modelWorldMatrixInverse.mul(vec4(flat.add(u.foot), 1)).xyz);
+      // Its normal turns in the world, and goes back into the figure's own space, out of which three takes it again.
+      const n: N = normalize(normalize(modelNormalMatrix.mul(normalLocal)).mul(vec3(tall, wide, tall))).toVar();
+      const side = (i: number): N => dot(modelWorldMatrix.element(i).xyz, n);
+      normalLocal.assign(vec3(side(0), side(1), side(2)));
+    });
+    return to;
+  }) as N)();
+
+/** How far above the line where the ice ends a point is, in metres: it climbs in tongues, never level. */
+const over = (): N => iceAt.y.sub(u.line).sub(sNoise(iceAt.mul(7)).sub(0.5).mul(0.13)).sub(sNoise(iceAt.mul(26)).sub(0.5).mul(0.05));
+
+const speck = fn("iceSpeck", "float", { at: "vec3" }, (at) => {
+  const p: N = fract(at.mul(0.3183099).add(0.1)).mul(17).toVar();
+  return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
+});
+/** Ice lets most of the light by: its shadow is thin, and goes as it sinks. */
+const shades = (): N => over().greaterThanEqual(0).or(speck(floor(screenCoordinate.xyx)).lessThanEqual(u.there.mul(0.34)));
+
+const aboves = new WeakMap<Material, Material>();
+/** `material` as its own surface above the line, paler with rime just over it. Every figure in `material` has the same. */
+export function ownAbove(material: Material): Material {
+  const has = aboves.get(material);
+  if (has) return has;
+  if (!(material as MeshStandardMaterial).isMeshStandardMaterial && !(material instanceof Lit)) return material;
+  const m: N = new Lit().copy(material as unknown as Lit);
+  const colour: N = m.colorNode ?? materialColor;
+  // Three would lay a mesh's own colours over the rime.
+  const painted = m.vertexColors === true;
+  m.vertexColors = false;
+  m.positionNode = melts(m.positionNode);
+  m.maskShadowNode = shades();
+  m.colorNode = Fn(() => {
+    const c: N = vec4(colour).toVar();
+    if (painted) c.mulAssign(vertexColor());
+    const up: N = over().toVar();
+    up.lessThan(0).discard();
+    const rime = ease(0, 0.11, up).oneMinus();
+    return vec4(mix(c.rgb, vec3(0.62, 0.72, 0.76), rime.mul(sNoise(iceAt.mul(60)).mul(0.6).add(0.35))), c.a);
+  })();
+  aboves.set(material, m);
+  material.addEventListener("dispose", () => {
+    m.dispose();
+    aboves.delete(material);
+  });
+  return m;
 }
 
-const VERTEX_HEAD = /* glsl */ `
-uniform vec3 uIceFoot;
-uniform float uIceTall;
-uniform float uIceSunk;
-varying vec3 vIceAt;
-// A body that melts: what is high comes down on what is low, its limbs draw in to it, and it ends as a
-// low round swell of water, which spreads a little and runs in folds.
-vec3 iceMelt( vec3 p, out vec2 by ) {
-  float k = clamp( p.y / uIceTall, 0.0, 1.0 );
-  float down = mix( uIceSunk * uIceSunk, uIceSunk, k );
-  float tall = mix( 1.0, 0.012, down );
-  float low = 1.0 - k * ( 1.0 - down );
-  float out0 = max( length( p.xz ), 0.001 );
-  float most = mix( 1.4, 0.4 + 0.1 * low, smoothstep( 0.0, 0.7, uIceSunk ) );
-  float drawn = out0 / pow( 1.0 + pow( out0 / most, 4.0 ), 0.25 );
-  float wide = ( drawn / out0 ) * ( 1.0 + 0.25 * uIceSunk * low );
-  float folds = sin( p.x * 23.0 + p.z * 17.0 ) * sin( p.z * 29.0 - p.x * 11.0 + p.y * 9.0 );
-  float way = atan( p.z, p.x );
-  wide *= 1.0 + 0.16 * uIceSunk * ( sin( way * 3.0 + uIceFoot.x * 5.0 ) + 0.6 * sin( way * 5.0 + uIceFoot.z * 7.0 ) ) * low;
-  by = vec2( wide, tall );
-  // As it comes down it rounds: highest in the middle, thin at its edge.
-  float dome = mix( 1.0, sqrt( max( 0.0, 1.0 - 0.96 * pow( min( 1.0, drawn / most ), 2.0 ) ) ), smoothstep( 0.35, 0.85, uIceSunk ) );
-  return vec3( p.x * wide, max( p.y * tall * dome - 0.03 * uIceSunk * folds * tall, 0.004 ), p.z * wide );
-}
-`;
+/** How much slower light goes in it than in air, how thick it is taken to be, in metres, and the colour that is left of white light after `far` of it. */
+const CLEAR = { slows: 1.16, thick: 0.22, colour: new Color("#8fc3cc"), far: 0.55 } as const;
 
-const VERTEX = /* glsl */ `
-#include <skinning_vertex>
-{
-  vec3 iceAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz - uIceFoot;
-  vIceAt = iceAt;
-  if ( uIceSunk > 0.0 ) {
-    vec2 iceBy;
-    iceAt = iceMelt( iceAt, iceBy );
-    transformed = ( inverse( modelMatrix ) * vec4( iceAt + uIceFoot, 1.0 ) ).xyz;
-    #ifdef ICE_NORMAL
-      vec3 iceN = inverseTransformDirection( vNormal, viewMatrix ) * vec3( iceBy.y, iceBy.x, iceBy.y );
-      vNormal = normalize( ( viewMatrix * vec4( normalize( iceN ), 0.0 ) ).xyz );
-    #endif
+class Ice extends Lit {
+  static override get type(): string {
+    return "Ice";
+  }
+  /** What shines off it straight: less than off other things, as it is nearly as light as air. */
+  override setupSpecular(): void {
+    const off = vec3(((CLEAR.slows - 1) / (CLEAR.slows + 1)) ** 2);
+    (specularColor as N).assign(off);
+    (specularColorBlended as N).assign(off);
+    (specularF90 as N).assign(1);
   }
 }
-`;
 
-const FRAGMENT_HEAD = /* glsl */ `
-uniform float uIceTall;
-uniform float uIceLine;
-uniform float uIceThere;
-uniform vec3 uIceSky;
-uniform vec3 uIceSun;
-varying vec3 vIceAt;
-float iceHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
-float iceNoise( vec3 x ) {
-  vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( mix( iceHash( i ), iceHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( iceHash( i + vec3( 0, 1, 0 ) ), iceHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-    mix( mix( iceHash( i + vec3( 0, 0, 1 ) ), iceHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( iceHash( i + vec3( 0, 1, 1 ) ), iceHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
-}
-// How far above the line where the ice ends a point is, in metres: it climbs in tongues, never level.
-float iceOver() { return vIceAt.y - uIceLine - 0.13 * ( iceNoise( vIceAt * 7.0 ) - 0.5 ) - 0.05 * ( iceNoise( vIceAt * 26.0 ) - 0.5 ); }
-`;
+/**
+ * What is seen through it: the picture as it was before anything see-through was drawn, bent by its surface and
+ * dimmed by its thickness. As three.js 0.172 had it, which drew all that is solid a second time for it. Now the
+ * picture is copied as it stands (`viewportOpaqueMipTexture`).
+ */
+const through = Fn(() => {
+  const [n, v]: N[] = [normalize(normalWorld).toVar(), normalize(cameraPosition.sub(positionWorld)).toVar()];
+  const long = (i: number): N => length(modelWorldMatrix.element(i).xyz);
+  const ray: N = normalize(refract(v.negate(), n, 1 / CLEAR.slows)).mul(vec3(long(0), long(1), long(2)).mul(CLEAR.thick)).toVar();
+  const leaves: N = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(positionWorld.add(ray), 1))).toVar();
+  const at: N = leaves.xy.div(leaves.w).mul(0.5).add(0.5).toVar();
+  const blurred = log2(screenSize.x).mul(roughness.mul(Math.min(1, CLEAR.slows * 2 - 2)));
+  const behind: N = textureBicubicLevel(viewportOpaqueMipTexture(vec2(at.x, at.y.oneMinus())), blurred);
+  const { r, g, b } = CLEAR.colour;
+  const left = exp(vec3(Math.log(r), Math.log(g), Math.log(b)).mul(length(ray).div(CLEAR.far)));
+  // What shines off it instead, the more the more edge-on it is seen.
+  const turns: N = roughness.mul(vec4(-1, -0.0275, -0.572, 0.022)).add(vec4(1, 0.0425, 1.04, -0.04)).toVar();
+  const edge: N = min(turns.x.mul(turns.x), exp2(dot(n, v).clamp(0, 1).mul(-9.28))).mul(turns.x).add(turns.y).toVar();
+  const shines = specularColor.mul(edge.mul(-1.04).add(turns.z)).add(edge.mul(1.04).add(turns.w));
+  return behind.rgb.mul(diffuseColor.rgb).mul(left).mul(shines.oneMinus());
+}) as N;
 
-/** Above the line: the figure's own surface, paler with rime just over it. */
-const OWN = /* glsl */ `
-#include <color_fragment>
-float iceUp = iceOver();
-if ( iceUp < 0.0 ) discard;
-float rime = 1.0 - smoothstep( 0.0, 0.11, iceUp );
-diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.72, 0.76 ), rime * ( 0.35 + 0.6 * iceNoise( vIceAt * 60.0 ) ) );
-`;
-
-/** Below it: ice, clouded and veined within, and the brighter the more edge-on it is seen and the nearer the sun is behind it. */
-const ICE_COLOUR = /* glsl */ `
-#include <color_fragment>
-float iceUp = iceOver();
-if ( iceUp > 0.0 ) discard;
-float cloud = iceNoise( vIceAt * 5.0 ) * 0.6 + iceNoise( vIceAt * 13.0 ) * 0.4;
-float vein = 1.0 - smoothstep( 0.0, 0.05, abs( iceNoise( vIceAt * vec3( 6.0, 3.5, 6.0 ) + 3.7 ) - 0.5 ) );
-`;
-
-const ICE_LIGHT = /* glsl */ `
-#include <emissivemap_fragment>
-{
-  vec3 iceView = normalize( vViewPosition );
-  vec3 iceFace = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );
-  float edge = pow( 1.0 - clamp( abs( dot( iceFace, iceView ) ), 0.0, 1.0 ), 2.2 );
-  float behind = 0.0;
-  float glint = 0.0;
-  #if NUM_DIR_LIGHTS > 0
-    vec3 iceSun = directionalLights[ 0 ].direction;
-    behind = pow( clamp( 0.5 - 0.5 * dot( iceView, iceSun ), 0.0, 1.0 ), 2.0 );
-    vec3 iceRough = normalize( iceFace + 0.55 * ( vec3( iceNoise( vIceAt * 34.0 ), iceNoise( vIceAt * 34.0 + 9.0 ), iceNoise( vIceAt * 34.0 + 21.0 ) ) - 0.5 ) );
-    glint = pow( clamp( dot( iceRough, normalize( iceSun + iceView ) ), 0.0, 1.0 ), 140.0 );
-  #endif
-  float rime = 1.0 - smoothstep( 0.0, 0.07, -iceUp );
-  totalEmissiveRadiance += uIceSky * ( 0.015 + 0.62 * edge + 0.05 * cloud * cloud + 0.05 * vein + 0.55 * rime );
-  totalEmissiveRadiance += uIceSun * min( behind * ( 0.015 + 0.42 * edge + 0.04 * vein ) + 0.55 * glint, 0.8 );
-  totalEmissiveRadiance *= uIceThere;
-}
-`;
-
-/** The low sun on it glints, and never burns a hole in the picture. */
-const ICE_SUN = /* glsl */ `
-#include <lights_fragment_end>
-reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.55 ) );
-reflectedLight.directDiffuse = min( reflectedLight.directDiffuse * 0.5, vec3( 0.4 ) );
-`;
-
-const DEPTH = /* glsl */ `
-#include <clipping_planes_fragment>
-// Ice lets most of the light by: its shadow is thin, and goes as it sinks.
-if ( iceOver() < 0.0 && iceHash( floor( gl_FragCoord.xyx * 1.0 ) ) > 0.34 * uIceThere ) discard;
-`;
-
-/** `material` taught to melt, keeping what it was already taught. */
-function teach(material: Material, uniforms: Uniforms, key: string, normal: boolean, fragment: (text: string) => string): void {
-  const before = material.onBeforeCompile;
-  const was = material.customProgramCacheKey();
-  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
-    before.call(material, shader, renderer);
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${normal ? "#define ICE_NORMAL" : ""}\n${VERTEX_HEAD}`).replace("#include <skinning_vertex>", VERTEX);
-    shader.fragmentShader = fragment(shader.fragmentShader.replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}`));
-  };
-  material.customProgramCacheKey = () => `${was}|${key}`;
-}
-
-/** Its own surface above the line. */
-function ownAbove(material: Material, uniforms: Uniforms): Material {
-  const m = material.clone();
-  // A clone has the settings but not what the original was taught.
-  m.onBeforeCompile = material.onBeforeCompile;
-  m.customProgramCacheKey = material.customProgramCacheKey;
-  teach(m, uniforms, "ice-own", true, (text) => text.replace("#include <color_fragment>", OWN));
-  return m;
-}
-
-/** The ice below it. */
-function iceBelow(uniforms: Uniforms): MeshPhysicalMaterial {
-  const m = new MeshPhysicalMaterial({ color: "#eef7f8", roughness: 0.08, metalness: 0, transmission: 1, ior: 1.16, thickness: 0.22, attenuationColor: new Color("#8fc3cc"), attenuationDistance: 0.55 });
-  teach(m, uniforms, "ice", true, (text) => text.replace("#include <color_fragment>", ICE_COLOUR).replace("#include <emissivemap_fragment>", ICE_LIGHT).replace("#include <lights_fragment_end>", ICE_SUN));
-  return m;
-}
-
-function shadowOf(uniforms: Uniforms): MeshDepthMaterial {
-  const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  teach(m, uniforms, "ice-shadow", false, (text) => text.replace("#include <clipping_planes_fragment>", DEPTH));
+let ice: Ice | null = null;
+/** The ice below the line: clouded and veined within, and the brighter the more edge-on it is seen and the nearer the sun is behind it. */
+export function iceBelow(): Material {
+  if (ice) return ice;
+  const m = (ice = new Ice({ color: "#eef7f8", roughness: 0.08, metalness: 0 }));
+  m.name = "ice";
+  const kept = (name: string): N => property("float", name);
+  const [up, cloud, vein] = [kept("iceUp"), kept("iceCloud"), kept("iceVein")];
+  m.positionNode = melts(null);
+  m.colorNode = Fn(() => {
+    up.assign(over());
+    up.greaterThan(0).discard();
+    cloud.assign(sNoise(iceAt.mul(5)).mul(0.6).add(sNoise(iceAt.mul(13)).mul(0.4)));
+    vein.assign(ease(0, 0.05, abs(sNoise(iceAt.mul(vec3(6, 3.5, 6)).add(3.7)).sub(0.5))).oneMinus());
+    return vec4(materialColor.rgb, 1);
+  })();
+  // It is drawn after all that is solid, and what is seen through it takes the place of the light on it.
+  m.backdropNode = through();
+  m.after.push(({ reflectedLight, sun }: Fallen) => {
+    const [view, face]: N[] = [positionViewDirection, normalize(normalViewGeometry).toVar()];
+    const edge: N = pow(abs(dot(face, view)).clamp(0, 1).oneMinus(), 2.2).toVar();
+    const rime = ease(0, 0.07, up.negate()).oneMinus();
+    const shines: N = u.sky.mul(edge.mul(0.62).add(0.015).add(cloud.mul(cloud).mul(0.05)).add(vein.mul(0.05)).add(rime.mul(0.55))).toVar();
+    if (sun) {
+      const behind = pow(float(0.5).sub(dot(view, sun.way).mul(0.5)).clamp(0, 1), 2);
+      const rough = normalize(face.add(vec3(sNoise(iceAt.mul(34)), sNoise(iceAt.mul(34).add(9)), sNoise(iceAt.mul(34).add(21))).sub(0.5).mul(0.55)));
+      const glint = pow(dot(rough, normalize(sun.way.add(view))).clamp(0, 1), 140);
+      shines.addAssign(u.sun.mul(min(behind.mul(edge.mul(0.42).add(0.015).add(vein.mul(0.04))).add(glint.mul(0.55)), 0.8)));
+    }
+    // The low sun on it glints, and never burns a hole in the picture.
+    reflectedLight.directSpecular.assign(min(reflectedLight.directSpecular, vec3(0.55)).add(shines.mul(u.there)));
+  });
   return m;
 }
 
 const at = new Vector3();
 /** What ice adds of its own to the sky it shows: a cold blue, by any light. */
 const COLD = new Color("#7fa6b8");
+/** Before all else that is see-through, which isn't seen through it. */
+const FIRST = -1000;
+
+/** The meshes of a figure that turn: all but the glow. */
+function meshesOf(root: Object3D): Mesh[] {
+  const meshes: Mesh[] = [];
+  root.traverse((o) => void ((o as Mesh).isMesh && (o as Mesh).material !== glowMaterial && meshes.push(o as Mesh)));
+  return meshes;
+}
+
+const above = (mesh: Mesh): Material | Material[] => (Array.isArray(mesh.material) ? mesh.material.map(ownAbove) : ownAbove(mesh.material));
+
+/** `mesh` drawn again in `material`, in the same pose. */
+function again(mesh: Mesh, material: Material | Material[]): Mesh {
+  const twin = mesh instanceof SkinnedMesh ? new SkinnedMesh(mesh.geometry, material) : (mesh.clone(false) as Mesh);
+  twin.material = material;
+  if (mesh instanceof SkinnedMesh && twin instanceof SkinnedMesh) {
+    twin.bindMode = mesh.bindMode;
+    twin.bind(mesh.skeleton, mesh.bindMatrix);
+    twin.boundingSphere = mesh.boundingSphere;
+  }
+  twin.position.copy(mesh.position);
+  twin.quaternion.copy(mesh.quaternion);
+  twin.scale.copy(mesh.scale);
+  twin.frustumCulled = mesh.frustumCulled;
+  return twin;
+}
+
+/** The ice of `mesh`, to hang beside it. */
+function iceOf(mesh: Mesh): Mesh {
+  const twin = again(mesh, iceBelow());
+  twin.castShadow = false;
+  twin.renderOrder = FIRST;
+  return twin;
+}
 
 /** How high the top of a figure's head is over `foot` as its joints are now. */
 function tallNow(meshes: readonly Mesh[], foot: Vector3, height: number): number {
@@ -193,17 +247,8 @@ function tallNow(meshes: readonly Mesh[], foot: Vector3, height: number): number
 
 /** One figure turning to water. Made as it begins to, and put away once it stands as itself again. */
 export class Icy {
-  private readonly uniforms: Uniforms = {
-    uIceFoot: { value: new Vector3() },
-    uIceTall: { value: 1 },
-    uIceLine: { value: -1 },
-    uIceSunk: { value: 0 },
-    uIceThere: { value: 1 },
-    uIceSky: { value: new Color() },
-    uIceSun: { value: new Color() },
-  };
-  private readonly own: { mesh: Mesh; was: Material | Material[]; now: Material[]; ice: Mesh; shadow: MeshDepthMaterial; shaded: MeshDepthMaterial | undefined }[] = [];
-  private readonly ice: MeshPhysicalMaterial;
+  private readonly now = whole();
+  private readonly own: { mesh: Mesh; was: Material | Material[]; layers: number; ice: Mesh }[] = [];
 
   /** `root` is the figure, `height` metres tall, standing at `foot`. */
   constructor(
@@ -211,68 +256,66 @@ export class Icy {
     foot: { x: number; y: number; z: number },
     height: number,
   ) {
-    this.uniforms.uIceFoot.value.set(foot.x, foot.y, foot.z);
-    this.ice = iceBelow(this.uniforms);
-    const meshes: Mesh[] = [];
+    this.now.foot.set(foot.x, foot.y, foot.z);
     root.updateWorldMatrix(true, true);
-    root.traverse((o) => void ((o as Mesh).isMesh && o.visible && (o as Mesh).material !== glowMaterial && meshes.push(o as Mesh)));
-    this.uniforms.uIceTall.value = tallNow(meshes, this.uniforms.uIceFoot.value, height);
+    const meshes = meshesOf(root).filter((m) => m.visible);
+    this.now.tall = tallNow(meshes, this.now.foot, height);
     for (const mesh of meshes) {
-      const was = mesh.material;
-      const now = (Array.isArray(was) ? was : [was]).map((m) => ownAbove(m, this.uniforms));
-      const ice = mesh instanceof SkinnedMesh ? new SkinnedMesh(mesh.geometry, this.ice) : (mesh.clone(false) as Mesh);
-      ice.material = this.ice;
-      if (mesh instanceof SkinnedMesh && ice instanceof SkinnedMesh) {
-        ice.bindMode = mesh.bindMode;
-        ice.bind(mesh.skeleton, mesh.bindMatrix);
-        ice.boundingSphere = mesh.boundingSphere;
-      }
-      ice.position.copy(mesh.position);
-      ice.quaternion.copy(mesh.quaternion);
-      ice.scale.copy(mesh.scale);
-      ice.castShadow = false;
-      ice.renderOrder = mesh.renderOrder;
-      ice.frustumCulled = mesh.frustumCulled;
+      const ice = iceOf(mesh);
       mesh.parent?.add(ice);
-      const shadow = shadowOf(this.uniforms);
-      const shaded = mesh.customDepthMaterial as MeshDepthMaterial | undefined;
-      mesh.customDepthMaterial = shadow;
-      mesh.material = Array.isArray(was) ? now : now[0]!;
-      this.own.push({ mesh, was, now, ice, shadow, shaded });
+      for (const m of [mesh, ice]) turned.set(m, this.now);
+      this.own.push({ mesh, was: mesh.material, layers: mesh.layers.mask, ice });
+      mesh.material = above(mesh);
     }
   }
 
   /** Draws it as far gone as `water` says. */
   show(water: Water): void {
-    const u = this.uniforms;
+    const { now } = this;
     const { sunk } = runOf(water.melt);
-    u.uIceLine.value = -0.12 + (u.uIceTall.value + 0.3) * water.clear;
-    u.uIceSunk.value = sunk;
+    now.line = -0.12 + (now.tall + 0.3) * water.clear;
+    now.sunk = sunk;
     // What is left of it at the last is only its puddle, which runs away.
-    u.uIceThere.value = 1 - Math.min(1, Math.max(0, (sunk - 0.86) / 0.14));
-    u.uIceSky.value.copy(live.skyHorizon).lerp(live.hemiSky, 0.5).lerp(COLD, 0.55);
-    u.uIceSun.value.copy(live.keyColor);
+    now.there = 1 - Math.min(1, Math.max(0, (sunk - 0.86) / 0.14));
+    now.sky.copy(live.skyHorizon).lerp(live.hemiSky, 0.5).lerp(COLD, 0.55);
+    now.sun.copy(live.keyColor);
     const left = sunk < 0.999;
-    for (const { mesh, ice, now } of this.own) {
-      ice.visible = left;
+    for (const { mesh, ice } of this.own) {
+      // No tongue of it reaches the feet before. For as long as it is in the picture all of that is copied for it.
+      ice.visible = left && now.line > -0.09;
       mesh.castShadow = left;
-      if (water.clear >= 1) for (const m of now) m.visible = false;
+      // All of it is ice, and nothing of its own surface is left to draw.
+      if (water.clear >= 1) mesh.layers.disableAll();
       ice.matrixAutoUpdate = mesh.matrixAutoUpdate;
     }
   }
 
   dispose(): void {
-    for (const { mesh, was, now, ice, shadow, shaded } of this.own) {
+    for (const { mesh, was, layers, ice } of this.own) {
       mesh.material = was;
       mesh.castShadow = true;
-      mesh.customDepthMaterial = shaded as never;
+      mesh.layers.mask = layers;
+      turned.delete(mesh);
       ice.removeFromParent();
-      for (const m of now) m.dispose();
-      shadow.dispose();
     }
-    this.ice.dispose();
   }
 }
+
+/** What draws each figure that may turn in the level that is open. */
+const mayTurn = new Set<() => Object3D | null>();
+
+/** Tells of a figure that may turn to water in this level, so that what it wears then is ready. The function it returns takes that back. */
+export function mayMelt(figure: () => Object3D | null): () => void {
+  mayTurn.add(figure);
+  return () => void mayTurn.delete(figure);
+}
+
+/** All that is drawn of those who may turn, as it is when they do, to have its shaders made before (./gpu/standIns.ts). */
+export const sampleIce = (): Mesh[] =>
+  [...mayTurn].flatMap((figure) => {
+    const root = figure();
+    return root ? meshesOf(root).flatMap((mesh) => [Object.assign(again(mesh, above(mesh)), { castShadow: true, receiveShadow: mesh.receiveShadow }), iceOf(mesh)]) : [];
+  });
 
 /** Keeps a figure turned as far as its water says: made, shown and put away as it comes and goes. */
 export class Icing {
