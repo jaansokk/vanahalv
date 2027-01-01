@@ -38,13 +38,19 @@ it("keeps highlights to a little over white once every light has fallen, and han
 it("keeps sun and sky out of a room before its own light is added, and looks only at the sources of the room it lights", () => {
   const all = shader(new Lit({}));
   expect(all).toContain(`array< vec4<f32>, ${PLACES} >`);
-  inOrder(main(new Lit({})), `i < ${ROOMS};`, "irradiance = ( irradiance * ", "irradiance = ( irradiance + nodeUniform", ` = ${ROOMS};`, `* ${SOURCES} );`, `i < ${SOURCES};`, `, ${LAMPLIGHT.knee}, ${LAMPLIGHT.most} )`, "clamp( dot( normalWorld,", "indirectDiffuse = ( indirectDiffuse + ( irradiance");
+  inOrder(main(new Lit({})), "irradiance = ( irradiance * ", "irradiance = ( irradiance + nodeUniform", ` = ${ROOMS};`, `* ${SOURCES} );`, `, ${LAMPLIGHT.knee}, ${LAMPLIGHT.most} )`, "clamp( dot( normalWorld,", "indirectDiffuse = ( indirectDiffuse + ( irradiance");
+});
+
+it("looks at every room and every source of one without a loop, which costs a browser's picture many times what is in it", () => {
+  const all = main(new Lit({}));
+  expect(all).not.toMatch(/\b(for|while|loop)\b/);
+  expect(all.split("softLight( ( (").length - 1).toBe(SOURCES);
 });
 
 it("hears of the rooms and their lamps with the whole picture, and not with each thing, which three may leave as it was", () => {
   const all = main(new MeshStandardMaterial());
-  expect(all).toMatch(/i >= render\.nodeUniform/);
-  expect(all).not.toMatch(/i >= object\./);
+  expect(all).toMatch(/render\.nodeUniform\d+ > 0 \)/);
+  expect(all).not.toMatch(/object\.nodeUniform\d+ > 0 \)/);
 });
 
 it("lays only as much fog on a thing as it is told to", () => {

@@ -21,6 +21,7 @@ These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater,
 
 - Add a new material to [building.test.ts](building.test.ts). It fails on anything three complains about.
 - Give what the colour, roughness and bumps share to a `property()` and assign it in the colour's `Fn`, which runs first. Otherwise it is worked out again for each.
+- Write no loops: write what is in one out as often as it is needed. The ones over the rooms and their lamps took half of what a clearing cost to draw on a Mac, and written out they cost next to nothing. The likely reason is that browsers guard every loop in a shader against running on for ever. [building.test.ts](building.test.ts) fails on one.
 - Work a pattern that never changes out once, and read it from a picture, as [the ground's](../landscape/patterns.ts) pebbles and noise are. Worked out at every point, the ground's were a quarter of what a clearing cost to draw. Give a picture of shapes some height beyond their edges, or the edges come out ragged.
 - Use `ease` and not `smoothstep` where the first edge may be the greater: WGSL has no falling `smoothstep`.
 - Put a condition on the normal inside a function made with `fn`. In the open it makes three report a recursion.

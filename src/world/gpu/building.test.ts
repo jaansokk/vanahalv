@@ -26,6 +26,8 @@ function sound(m: Material, extra?: Extra, many?: boolean) {
   const b = built(m, extra, many);
   expect(complaints).toEqual([]);
   expect(b.fragment).toContain("fn main(");
+  // A loop costs many times what is in it: see ./README.md.
+  expect(b.fragment).not.toMatch(/\b(for|while|loop)\s*[({]/);
   return b;
 }
 /** How often `name` is worked out in a shader's main part. */

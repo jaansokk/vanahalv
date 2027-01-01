@@ -8,7 +8,7 @@ import { HIGHLIGHT, LAMPLIGHT } from "../highlights";
 import { ROOMS, SOURCES, uniforms } from "../roomShaders";
 import { soundLight, soundNormal, softLight, tsl, type N } from "./tsl";
 
-const { If, Loop, BRDF_GGX, BRDF_Lambert, Break, Fn, all, diffuseContribution, dot, float, getDistanceAttenuation, int, length, max, mix, normalView, normalWorld, positionWorld, renderGroup, roughness, select, specularColorBlended, specularF90, uniform, uniformArray, vec4 } = tsl;
+const { If, BRDF_GGX, BRDF_Lambert, all, diffuseContribution, dot, float, getDistanceAttenuation, int, length, max, mix, normalView, normalWorld, positionWorld, renderGroup, roughness, select, specularColorBlended, specularF90, uniform, uniformArray, vec4 } = tsl;
 
 /** Shared by all that is drawn in a picture. Three doesn't send a thing of a plain material its own values again until the material changes, so such a thing would never hear of a room or a lamp. */
 const shared = (values: unknown[], type: string): N => (uniformArray(values, type) as N).setGroup(renderGroup);
@@ -21,19 +21,19 @@ const rooms = {
   count: uniform(0, "int").setGroup(renderGroup).onRenderUpdate(() => uniforms.uRoomCount.value) as N,
 };
 
-/** The room a point is in, or -1. As `roomAt` in ../../lib/level/roomLight.ts. */
-const roomIndex = Fn(() => {
+/**
+ * The room a point is in, or -1. As `roomAt` in ../../lib/level/roomLight.ts: the first of those it is in. The rooms
+ * are written out one after the other, as the sources are below. In loops they took half of what a
+ * whole picture costs, likely as browsers guard every loop against running on for ever.
+ */
+const roomIndex = (): N => {
   const room: N = int(-1).toVar();
-  Loop(ROOMS, ({ i }: N) => {
-    If(i.greaterThanEqual(rooms.count), () => void Break());
-    const p: N = positionWorld;
-    If((all(p.greaterThanEqual(rooms.min.element(i))) as N).and(all(p.lessThan(rooms.max.element(i)))), () => {
-      room.assign(i);
-      Break();
-    });
-  });
+  for (let i = ROOMS - 1; i >= 0; i--) {
+    const inside = (all(positionWorld.greaterThanEqual(rooms.min.element(i))) as N).and(all(positionWorld.lessThan(rooms.max.element(i)))).and(rooms.count.greaterThan(i));
+    room.assign(select(inside, int(i), room));
+  }
   return room;
-}) as N;
+};
 
 /** What has lit a surface, for what follows the lights. */
 export interface Fallen {
@@ -63,7 +63,7 @@ class Light extends LightingModel {
   /** After the sun's and the sky's light, which are summed by then. */
   override indirect(builder: N): void {
     const { irradiance, reflectedLight } = builder.context;
-    const room: N = roomIndex().toVar();
+    const room: N = roomIndex();
     // Sun and sky are kept out of a room down to a low floor, and its existing light joins the sky's.
     If(room.greaterThanEqual(0), () => {
       reflectedLight.directDiffuse.mulAssign(uniforms.uRoomFloor.value);
@@ -74,7 +74,7 @@ class Light extends LightingModel {
     const lambert: N = (BRDF_Lambert({ diffuseColor: diffuseContribution }) as N).toVar();
     // Only this room's own sources, or those outside every room.
     const first: N = select(room.lessThan(0), int(ROOMS), room).mul(SOURCES).toVar();
-    Loop(SOURCES, ({ i }: N) => {
+    for (let i = 0; i < SOURCES; i++) {
       const c: N = rooms.colour.element(first.add(i)).toVar();
       If(c.w.greaterThan(0), () => {
         const way: N = rooms.at.element(first.add(i)).sub(positionWorld).toVar();
@@ -84,7 +84,7 @@ class Light extends LightingModel {
         const facing = softLight(c.rgb.mul(falls).mul(lambert), float(LAMPLIGHT.knee), float(LAMPLIGHT.most));
         reflectedLight.directDiffuse.addAssign(facing.mul(dot(normalWorld, way.div(max(d, 1e-4))).clamp(0, 1)));
       });
-    });
+    }
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(lambert));
     reflectedLight.directSpecular.assign(softLight(reflectedLight.directSpecular, float(HIGHLIGHT.knee), float(HIGHLIGHT.most)));
     for (const change of this.after) change({ reflectedLight, sun: this.sun });
