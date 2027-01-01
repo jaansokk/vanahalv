@@ -8,7 +8,7 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 | [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. |
 | [finish.ts](finish.ts) | Smooth edges, bloom, colours, vignette and grain, and putting the finished picture on the screen. |
 | [lit.ts](lit.ts) | The one lit material, with the rooms' light and the limit on highlights. Models' own materials become it too. |
-| [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps. |
+| [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps, and values that each thing has its own of. |
 | [standIns.ts](standIns.ts) | Has every shader of a level made while it opens. |
 | [building.ts](building.ts) | Builds a material's shader without a graphics chip, for tests. |
 
@@ -38,3 +38,5 @@ These still have GLSL, which WebGPU can't draw: rain, tracks in snow, meltwater,
 - A point is always one pixel wide in WebGPU, so draw dust as small sheets that face the camera ([Burst.tsx](../Burst.tsx)).
 - Don't name anything by a word WGSL keeps for itself, such as `from`.
 - Give a value that many things share, and that changes from picture to picture, `setGroup(renderGroup)`. Three leaves a thing with a plain material as it was until the material itself changes, so it never hears of a new value of its own.
+- Draw what is alike in one material, and give what each has its own of with `ownOf` ([tsl.ts](tsl.ts)), as how far each of five people has turned to ice. A new material has its shader put together anew in play, even where the chip has the very same one already.
+- What shows the picture behind it, bent or blurred (`viewportOpaqueMipTexture`), has the whole picture copied, with all its smaller sizes, and the scene's own pass cut in two: a copy and 11 passes more for a picture 1704 wide, however small the thing is. Draw it before all else that is see-through (`renderOrder`), or that is in the copy too, and only while some of it is seen ([ice.ts](../ice.ts)).

@@ -1,14 +1,22 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, BufferGeometry, Color, MeshStandardMaterial, Vector2, Vector3, Vector4 } from "three";
+import { BufferAttribute, BufferGeometry, Color, Vector2, Vector3, Vector4 } from "three";
 import type { Id, LevelModule, ShapeDef } from "../lib/level/contract";
 import { LAND_KINDS } from "../lib/level/landscape/contract";
 import { landOf, type Land } from "../lib/level/landscape/land";
 import { drawsIn, outOf } from "../lib/level/landscape/mesh";
+import { hash2 } from "../lib/level/landscape/patterns";
 import { MIRRORS, edgePoint, iceOf, type Ice } from "../lib/traversal/ice";
+import { Lit } from "./gpu/lit";
+import { ease, hash2 as hash2At, tsl, type N } from "./gpu/tsl";
 import { groundMaterial } from "./landscape/groundMaterial";
+import { readNoise } from "./landscape/patterns";
 import { sourceShares, sourceSpots } from "./sourceGlow";
 import { skyGivenBack } from "./water";
+
+const {
+  Fn, If, abs, attribute, cameraPosition, dot, exp, float, floor, fwidth, length, max, mix, normalize, positionGeometry, pow, property, select, sin, step, uniform, vec2, vec3, vec4,
+} = tsl;
 
 // Level ice, as a frozen puddle: one flat sheet with the ragged edge the rules have it end at
 // (../lib/traversal/ice.ts), dark and half clear, with a pale rim, bubbles, a few cracks and snow blown over
@@ -132,147 +140,116 @@ function halfWidth(module: LevelModule, id: Id): number {
   return Math.min(LOOKS.widest[1], Math.max(LOOKS.widest[0], wide));
 }
 
-const COMMON = /* glsl */ `
-varying vec3 vIce;
-varying float vRim;
-uniform vec3 uIceSky;
-uniform vec4 uIceSheet;
-#ifdef ICE_LEAF
-  uniform vec2 uIceLeaf;
-#endif
-#if ICE_MIRRORS > 0
-  uniform vec3 uMirrorAt[ ICE_MIRRORS ];
-  uniform vec4 uMirror[ ICE_MIRRORS ];
-#endif
-float iHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-float iNoise( vec2 p ) {
-  vec2 i = floor( p );
-  vec2 u = fract( p );
-  u = u * u * ( 3.0 - 2.0 * u );
-  return mix( mix( iHash( i ), iHash( i + vec2( 1.0, 0.0 ) ), u.x ), mix( iHash( i + vec2( 0.0, 1.0 ) ), iHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
+/** How many cracks a sheet has. */
+const CRACKS = 4;
+/** Where the cracks of `ice` run: which way each goes, a unit direction on the ground, and how far off its middle it lies. */
+export function cracksOf({ half, seed }: Pick<Ice, "half" | "seed">): { x: number; z: number; off: number }[] {
+  return Array.from({ length: CRACKS }, (_, k) => {
+    const turn = seed * 1.7 + k * 1.13 + 0.5 * hash2(k, seed);
+    return { x: Math.cos(turn), z: Math.sin(turn), off: (hash2(k + 5, seed) - 0.5) * Math.min(half.x, half.z) * 1.5 };
+  });
 }
-`;
 
-const COLOUR = /* glsl */ `
-#include <color_fragment>
-vec2 iP = vIce.xz;
-vec3 iEye = normalize( cameraPosition - vIce );
-// What lies in the ice and under it is seen through it, a little further along.
-vec2 iInto = - iEye.xz / max( iEye.y, 0.25 );
-vec2 iDeep = iP + iInto * 0.05;
-float iBroken = iNoise( iP * 3.1 + 4.0 ) * 0.6 + iNoise( iP * 9.0 ) * 0.4;
-float iCloud = iNoise( iDeep * 1.35 + 9.0 ) * 0.65 + iNoise( iDeep * 4.3 + 2.0 ) * 0.35;
-vec3 ice = mix( vec3( 0.018, 0.028, 0.041 ), vec3( 0.075, 0.105, 0.135 ), smoothstep( 0.25, 0.8, iCloud ) );
-// Paler where it is thin, along its edge.
-float iThin = smoothstep( 0.34, 0.02, vRim + 0.24 * ( iBroken - 0.5 ) );
-ice = mix( ice, vec3( 0.2, 0.25, 0.3 ), 0.8 * iThin );
-// Bubbles held in it, in there where it is thin.
-{
-  vec2 b = iDeep * 11.0;
-  vec2 cell = floor( b );
-  vec2 off = b - cell - 0.5 - 0.5 * ( vec2( iHash( cell + 3.1 ), iHash( cell + 17.9 ) ) - 0.5 );
-  float size = 0.1 + 0.24 * iHash( cell + 41.0 );
-  float here = step( 0.62, iHash( cell + 71.0 ) ) * smoothstep( 0.46, 0.2, vRim ) * smoothstep( 0.02, 0.07, vRim );
-  float r = length( off );
-  ice += here * vec3( 0.15, 0.18, 0.2 ) * smoothstep( size, size * 0.6, r ) * ( 0.45 + 0.55 * smoothstep( size * 0.35, size * 0.85, r ) );
-}
-// A few cracks right across it, each broken off here and there.
-float iCracked = 0.0;
-for ( int k = 0; k < 4; k ++ ) {
-  float n = float( k );
-  float turn = uIceSheet.w * 1.7 + n * 1.13 + 0.5 * iHash( vec2( n, uIceSheet.w ) );
-  vec2 way = vec2( cos( turn ), sin( turn ) );
-  vec2 from = iP - uIceSheet.xy - way.yx * vec2( - 1.0, 1.0 ) * ( iHash( vec2( n + 5.0, uIceSheet.w ) ) - 0.5 ) * uIceSheet.z * 1.5;
-  float runs = dot( from, way );
-  float off = dot( from, vec2( - way.y, way.x ) ) + 0.34 * ( iNoise( vec2( runs * 1.1, n * 7.0 ) ) - 0.5 ) + 0.07 * ( iNoise( vec2( runs * 6.0, n * 3.0 ) ) - 0.5 );
-  float there = smoothstep( 0.36, 0.52, iNoise( vec2( runs * 0.8 + 20.0, n * 11.0 ) ) );
-  float half_ = 0.008 + 0.35 * fwidth( off );
-  iCracked = max( iCracked, there * smoothstep( half_ * 1.6, half_ * 0.5, abs( off ) ) * ( 0.012 / max( half_, 0.012 ) ) );
-  // The face of the break, going down into it.
-  iCracked = max( iCracked, 0.2 * there * smoothstep( 0.05, 0.0, abs( off - 0.02 ) ) );
-}
-ice = mix( ice, vec3( 0.42, 0.48, 0.54 ), 0.8 * iCracked );
-// Snow blown over it in low tongues, all one way, and lying in along its edge.
-vec2 iWind = vec2( iP.x * 0.94 + iP.y * 0.34, iP.y * 0.94 - iP.x * 0.34 );
-float iBlown = iNoise( iWind * vec2( 0.62, 2.3 ) + uIceSheet.w * 3.0 ) * 0.72 + iNoise( iWind * vec2( 2.2, 7.0 ) ) * 0.28;
-float iSnow = max( smoothstep( 0.56, 0.8, iBlown ) * 0.8, smoothstep( 0.1, 0.0, vRim + 0.1 * ( iBroken - 0.5 ) ) );
-vec3 iBare = ice;
-ice = mix( ice, vec3( 0.6, 0.68, 0.76 ), iSnow );
-#ifdef ICE_LEAF
-{
-  // A leaf frozen in: a pointed oval with its stalk, a little larger than life. No snow stays over it.
-  vec2 l = iP + iInto * 0.03 - uIceLeaf;
-  l = vec2( l.x * 0.83 + l.y * 0.56, l.y * 0.83 - l.x * 0.56 ) / 0.18;
-  float wide = 0.62 * ( 1.0 - l.x * l.x ) * ( 1.0 - 0.28 * l.x ) + 0.05 * sin( l.x * 19.0 );
-  float leaf = smoothstep( 0.1, -0.06, abs( l.y ) - wide ) * step( abs( l.x ), 1.0 );
-  float stalk = smoothstep( 0.09, 0.03, abs( l.y + 0.12 * ( l.x + 1.0 ) ) ) * step( - 1.6, l.x ) * step( l.x, 0.8 );
-  iSnow *= smoothstep( 0.9, 1.9, length( l ) );
-  ice = mix( iBare, vec3( 0.6, 0.68, 0.76 ), iSnow );
-  vec3 brown = mix( vec3( 0.23, 0.11, 0.035 ), vec3( 0.32, 0.17, 0.06 ), iNoise( l * 3.0 ) );
-  ice = mix( ice, brown, 0.92 * leaf );
-  ice = mix( ice, vec3( 0.1, 0.05, 0.02 ), 0.85 * stalk );
-}
-#endif
-diffuseColor.rgb = ice;
-`;
-
-const GIVES_BACK = /* glsl */ `
-#include <emissivemap_fragment>
-{
-  float glance = pow( 1.0 - clamp( iEye.y, 0.0, 1.0 ), 3.0 );
-  float bare = 1.0 - iSnow;
-  totalEmissiveRadiance += uIceSky * bare * ( 0.05 + 0.5 * glance );
-#if ICE_MIRRORS > 0
-  vec2 q = vIce.xz - cameraPosition.xz;
-  float up = cameraPosition.y - vIce.y;
-  // The ice is never quite even, so a streak wavers and is broken across.
-  float wavers = 0.07 * ( iNoise( iP * vec2( 5.0, 5.0 ) + 31.0 ) - 0.5 ) + 0.03 * ( iNoise( iP * 17.0 ) - 0.5 );
-  for ( int k = 0; k < ICE_MIRRORS; k ++ ) {
-    if ( uMirror[ k ].w <= 0.0 ) continue;
-    vec2 toIt = uMirrorAt[ k ].xz - cameraPosition.xz;
-    float far = length( toIt );
-    vec2 along = toIt / far;
-    float a = dot( q, along );
-    if ( a <= 0.1 || a >= far - 0.05 ) continue;
-    float side = q.x * along.y - q.y * along.x + wavers;
-    // As a lit thing's mirror image does, it narrows towards whoever looks.
-    float half_ = uMirror[ k ].w * a / far + 0.03;
-    // How far the ice would have to tip here to give it back into the eye: none where a mirror would show it.
-    float tips = 0.5 * ( up / a - max( uMirrorAt[ k ].y - vIce.y, 0.05 ) / ( far - a ) );
-    float long_ = exp( - tips * tips / ( tips > 0.0 ? 0.034 : 0.012 ) );
-    float t = side / half_;
-    float streak = exp( - t * t ) + 0.22 * exp( - t * t * 0.12 );
-    float bands = 0.72 + 0.56 * iNoise( vec2( a * 7.0, float( k ) * 5.0 + side * 2.0 ) );
-    totalEmissiveRadiance += uMirror[ k ].rgb * streak * long_ * bands * bare * ( 0.62 + 0.38 * glance ) * ( 1.0 - 0.5 * iThin );
-  }
-#endif
-}
-`;
-
-/** One sheet's own material: all sheets share its program, but for how many sources each gives back and whether a leaf lies in it. */
-function iceMaterial(ice: Ice, mirrors: number, leaf: { x: number; z: number } | undefined) {
-  const m = new MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+/** One sheet's own material: all sheets share its shader, but for how many sources each gives back and whether a leaf lies in it. */
+export function iceMaterial(ice: Ice, mirrors: number, leaf?: { x: number; z: number }) {
+  const m = new Lit({ roughness: 0.55, metalness: 0 });
   m.name = "ice";
-  m.defines = { ...m.defines, ICE_MIRRORS: mirrors, ...(leaf ? { ICE_LEAF: "" } : {}) };
   const uniforms = {
-    uIceSky: skyGivenBack,
-    uIceSheet: { value: new Vector4(ice.at.x, ice.at.z, Math.min(ice.half.x, ice.half.z), ice.seed) },
-    uIceLeaf: { value: new Vector2(leaf?.x, leaf?.z) },
-    uMirrorAt: { value: Array.from({ length: mirrors }, () => new Vector3()) },
-    uMirror: { value: Array.from({ length: mirrors }, () => new Vector4()) },
+    uMirrorAt: Array.from({ length: mirrors }, () => uniform(new Vector3()) as N),
+    uMirror: Array.from({ length: mirrors }, () => uniform(new Vector4()) as N),
   };
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float rim;\nvarying vec3 vIce;\nvarying float vRim;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvIce = transformed;\nvRim = rim;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON}`)
-      .replace("#include <color_fragment>", COLOUR)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix( roughness, 1.0, iSnow );")
-      .replace("#include <emissivemap_fragment>", GIVES_BACK);
-  };
-  m.customProgramCacheKey = () => "level-ice-1";
+  const middle: N = uniform(new Vector2(ice.at.x, ice.at.z));
+  const blownBy: N = uniform(ice.seed * 3);
+  const cracks: N[] = cracksOf(ice).map(({ x, z, off }) => uniform(new Vector3(x, z, off)));
+  const at: N = positionGeometry.xz;
+  // How far in from its edge a point lies.
+  const rim: N = attribute("rim", "float");
+  // Worked out with the colour, which comes first, and read by the roughness and by what it gives back.
+  const kept = (type: string, name: string): N => property(type, name);
+  const [eye, thin, snow] = [kept("vec3", "iceEye"), kept("float", "iceThin"), kept("float", "iceSnow")];
+
+  m.colorNode = Fn(() => {
+    eye.assign(normalize(cameraPosition.sub(positionGeometry)));
+    // What lies in the ice and under it is seen through it, a little further along.
+    const into: N = eye.xz.negate().div(max(eye.y, 0.25)).toVar();
+    const deep: N = at.add(into.mul(0.05)).toVar();
+    const broken: N = readNoise(at.mul(3.1).add(4)).mul(0.6).add(readNoise(at.mul(9)).mul(0.4)).toVar();
+    const cloud = readNoise(deep.mul(1.35).add(9)).mul(0.65).add(readNoise(deep.mul(4.3).add(2)).mul(0.35));
+    const c: N = mix(vec3(0.018, 0.028, 0.041), vec3(0.075, 0.105, 0.135), ease(0.25, 0.8, cloud)).toVar();
+    // Paler where it is thin, along its edge.
+    thin.assign(ease(0.34, 0.02, rim.add(broken.sub(0.5).mul(0.24))));
+    c.assign(mix(c, vec3(0.2, 0.25, 0.3), thin.mul(0.8)));
+    // Bubbles held in it, in there where it is thin.
+    const b: N = deep.mul(11).toVar();
+    const cell: N = floor(b).toVar();
+    const off: N = b.sub(cell).sub(0.5).sub(vec2(hash2At(cell.add(3.1)), hash2At(cell.add(17.9))).sub(0.5).mul(0.5)).toVar();
+    const size: N = hash2At(cell.add(41)).mul(0.24).add(0.1).toVar();
+    const here = step(0.62, hash2At(cell.add(71))).mul(ease(0.46, 0.2, rim)).mul(ease(0.02, 0.07, rim));
+    const r: N = length(off).toVar();
+    c.addAssign(vec3(0.15, 0.18, 0.2).mul(here).mul(ease(size, size.mul(0.6), r)).mul(ease(size.mul(0.35), size.mul(0.85), r).mul(0.55).add(0.45)));
+    // A few cracks right across it, each broken off here and there.
+    const cracked: N = float(0).toVar();
+    const q: N = at.sub(middle).toVar();
+    cracks.forEach((way, n) => {
+      const runs: N = dot(q, way.xy).toVar();
+      const beside: N = dot(q, vec2(way.y.negate(), way.x)).sub(way.z).add(readNoise(vec2(runs.mul(1.1), n * 7)).sub(0.5).mul(0.34)).add(readNoise(vec2(runs.mul(6), n * 3)).sub(0.5).mul(0.07)).toVar();
+      const there: N = ease(0.36, 0.52, readNoise(vec2(runs.mul(0.8).add(20), n * 11))).toVar();
+      const half: N = fwidth(beside).mul(0.35).add(0.008).toVar();
+      cracked.assign(max(cracked, there.mul(ease(half.mul(1.6), half.mul(0.5), abs(beside))).mul(float(0.012).div(max(half, 0.012)))));
+      // The face of the break, going down into it.
+      cracked.assign(max(cracked, there.mul(0.2).mul(ease(0.05, 0, abs(beside.sub(0.02))))));
+    });
+    c.assign(mix(c, vec3(0.42, 0.48, 0.54), cracked.mul(0.8)));
+    // Snow blown over it in low tongues, all one way, and lying in along its edge.
+    const wind: N = vec2(at.x.mul(0.94).add(at.y.mul(0.34)), at.y.mul(0.94).sub(at.x.mul(0.34))).toVar();
+    const blown = readNoise(wind.mul(vec2(0.62, 2.3)).add(blownBy)).mul(0.72).add(readNoise(wind.mul(vec2(2.2, 7))).mul(0.28));
+    snow.assign(max(ease(0.56, 0.8, blown).mul(0.8), ease(0.1, 0, rim.add(broken.sub(0.5).mul(0.1)))));
+    const white = vec3(0.6, 0.68, 0.76);
+    if (!leaf) return vec4(mix(c, white, snow), 1);
+    // A leaf frozen in: a pointed oval with its stalk, a little larger than life. No snow stays over it.
+    const to: N = at.add(into.mul(0.03)).sub(uniform(new Vector2(leaf.x, leaf.z))).toVar();
+    const l: N = vec2(to.x.mul(0.83).add(to.y.mul(0.56)), to.y.mul(0.83).sub(to.x.mul(0.56))).div(0.18).toVar();
+    const wide = l.x.mul(l.x).oneMinus().mul(l.x.mul(-0.28).add(1)).mul(0.62).add(sin(l.x.mul(19)).mul(0.05));
+    const blade = ease(0.1, -0.06, abs(l.y).sub(wide)).mul(step(abs(l.x), 1));
+    const stalk = ease(0.09, 0.03, abs(l.y.add(l.x.add(1).mul(0.12)))).mul(step(-1.6, l.x)).mul(step(l.x, 0.8));
+    snow.mulAssign(ease(0.9, 1.9, length(l)));
+    const brown = mix(vec3(0.23, 0.11, 0.035), vec3(0.32, 0.17, 0.06), readNoise(l.mul(3)));
+    return vec4(mix(mix(mix(c, white, snow), brown, blade.mul(0.92)), vec3(0.1, 0.05, 0.02), stalk.mul(0.85)), 1);
+  })();
+  m.roughnessNode = mix(0.55, 1, snow);
+  m.emissiveNode = Fn(() => {
+    const glance: N = pow(eye.y.clamp(0, 1).oneMinus(), 3).toVar();
+    const bare: N = snow.oneMinus().toVar();
+    const light: N = (skyGivenBack as N).mul(bare).mul(glance.mul(0.5).add(0.05)).toVar();
+    if (mirrors === 0) return light;
+    const from: N = at.sub(cameraPosition.xz).toVar();
+    const up: N = cameraPosition.y.sub(positionGeometry.y).toVar();
+    // The ice is never quite even, so a streak wavers and is broken across.
+    const wavers: N = readNoise(at.mul(5).add(31)).sub(0.5).mul(0.07).add(readNoise(at.mul(17)).sub(0.5).mul(0.03)).toVar();
+    const dims: N = bare.mul(glance.mul(0.38).add(0.62)).mul(thin.mul(-0.5).add(1)).toVar();
+    uniforms.uMirror.forEach((mirror, k) => {
+      If(mirror.w.greaterThan(0), () => {
+        const source: N = uniforms.uMirrorAt[k]!;
+        const toIt: N = source.xz.sub(cameraPosition.xz).toVar();
+        const far: N = length(toIt).toVar();
+        const along: N = toIt.div(far).toVar();
+        const a: N = dot(from, along).toVar();
+        If(a.greaterThan(0.1).and(a.lessThan(far.sub(0.05))), () => {
+          const side: N = from.x.mul(along.y).sub(from.y.mul(along.x)).add(wavers).toVar();
+          // As a lit thing's mirror image does, it narrows towards whoever looks.
+          const half = mirror.w.mul(a).div(far).add(0.03);
+          // How far the ice would have to tip here to give it back into the eye: none where a mirror would show it.
+          const tips: N = up.div(a).sub(max(source.y.sub(positionGeometry.y), 0.05).div(far.sub(a))).mul(0.5).toVar();
+          const long = exp(tips.mul(tips).negate().div(select(tips.greaterThan(0), float(0.034), float(0.012))));
+          const t: N = side.div(half).toVar();
+          const streak = exp(t.mul(t).negate()).add(exp(t.mul(t).mul(-0.12)).mul(0.22));
+          const bands = readNoise(vec2(a.mul(7), side.mul(2).add(k * 5))).mul(0.56).add(0.72);
+          light.addAssign(mirror.rgb.mul(streak).mul(long).mul(bands).mul(dims));
+        });
+      });
+    });
+    return light;
+  })();
   return { m, uniforms };
 }
 
@@ -309,8 +286,8 @@ function Sheet({ module, shape }: { module: LevelModule; shape: ShapeDef }) {
       const share = at ? (sourceShares.get(source.id) ?? 0) : 0;
       const by = Math.min(1.5, (Math.max(0, source.strength) * share) / LOOKS.full);
       colour.set(source.colour).multiplyScalar(by);
-      if (at) own.uniforms.uMirrorAt.value[i]!.set(...at);
-      own.uniforms.uMirror.value[i]!.set(colour.r, colour.g, colour.b, by > 0.002 ? wide : 0);
+      if (at) own.uniforms.uMirrorAt[i]!.value.set(...at);
+      own.uniforms.uMirror[i]!.value.set(colour.r, colour.g, colour.b, by > 0.002 ? wide : 0);
     });
   });
   return (

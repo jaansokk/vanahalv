@@ -2,7 +2,7 @@
 // for WebGL 2. Everything here gives the same numbers as the GLSL it was written from, but for the noise through
 // space far from its origin (../../lib/noise.ts).
 
-import { Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping } from "three";
+import { Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping, type Object3D } from "three";
 import * as TSL from "three/tsl";
 import { CELLS, noiseBlock } from "../../lib/noise";
 
@@ -16,7 +16,7 @@ export type N = any;
 /** Everything in three's shader language, untyped for the same reason. */
 export const tsl = TSL as unknown as Record<string, N>;
 
-const { Fn, abs, cross, dFdx, dFdy, dot, exp, faceDirection, floor, float, fract, length, max, min, mix, positionView, select, sign, texture3D, vec2, vec3 } = tsl;
+const { Fn, abs, cross, dFdx, dFdy, dot, exp, faceDirection, floor, float, fract, length, max, min, mix, positionView, select, sign, texture3D, uniform, vec2, vec3 } = tsl;
 
 /** A function of the shader's own, with its types given, so that it is written once however often it is called. */
 export function fn(name: string, type: string, inputs: Record<string, string>, body: (...args: N[]) => N): (...args: N[]) => N {
@@ -125,3 +125,9 @@ export const softLight = fn("softLight", "vec3", { light: "vec3", knee: "float",
   const less = knee.add(room.mul(float(1).sub(exp(knee.sub(l).div(room))))).div(max(l, 1e-6));
   return sound.mul(select(l.lessThanEqual(knee), float(1), less));
 });
+
+/**
+ * A value that each thing in a material has its own of, as how far gone it is: `of` says what a thing's is now,
+ * and one it has nothing for has `none`. So one material serves them all, and its shader is put together once.
+ */
+export const ownOf = <T>(none: T, of: (thing: Object3D) => T | undefined): N => (uniform(none) as N).onObjectUpdate(({ object }: N) => of(object) ?? none);
