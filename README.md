@@ -10,9 +10,9 @@ Use a desktop browser and Node.js 24, 22.12+, or 20.19+.
 npm install && npm run dev
 ```
 
-Open [the game](http://localhost:5173/) and pick a path at the camp. It needs no service.
+Open [the game](http://localhost:5173/p/) and pick a path at the camp. It needs no service.
 
-The search walk is the playable search we began with. Open its [local demo](http://localhost:5173/?fixtures&time=daytime) to play three invented scenes. To walk through Seto tales, run the [search service](backend/README.md) with your own corpus and open the game with `?walk`. We plan to release a reviewed dataset.
+The search walk is the playable search we began with. Open its [local demo](http://localhost:5173/p/?fixtures&time=daytime) to play three invented scenes. To walk through Seto tales, run the [search service](backend/README.md) with your own corpus and open the game with `?walk`. We plan to release a reviewed dataset.
 
 ## How it plays
 
