@@ -1,5 +1,6 @@
 // The telling, in the words the level shows. The original is exactly as the archive's text spells it,
-// without its page marks. The readings were drafted by a model, and a person has only begun to review them.
+// without its page marks. The readings were drafted by a model, and a person has reviewed them in both
+// languages. One that is changed or cut into other phrases is unreviewed again.
 // The first two are read in a book, and each of the rest is shown as it is acted out.
 
 import type { Enactment, PassageDef } from "@vanahalv/level";
@@ -7,8 +8,10 @@ import type { Enactment, PassageDef } from "@vanahalv/level";
 const REF = "ERA II 173, 126,127/9 (2), 1938";
 const CREDIT = "Told by Marija Sootalu, written down by Anna Tammeorg. Estonian Folklore Archives, Estonian Literary Museum";
 
+const REVIEW = { status: "reviewed", by: "Jaan Sokk", on: "2026-12-31" } as const;
+
 const page = (id: string, original: string, en: readonly string[], et: readonly string[], after?: Enactment, longer?: number): PassageDef => {
-  const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: { status: "unreviewed" as const } });
+  const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: REVIEW });
   return { id, original, readings: { en: reading(en), et: reading(et) }, ref: REF, credit: CREDIT, permission: "text", ...(after ? { after } : {}), ...(longer ? { longer } : {}) };
 };
 

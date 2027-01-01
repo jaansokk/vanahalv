@@ -117,9 +117,9 @@ const moments: MomentDef[] = [
     // Through after her, he turns and lets it down again.
     id: "lets-it-down",
     beats: [
-      // She makes room for him, and where it comes down.
-      { seconds: 0.2, waits: 3, away: BY_THEIR_HANDS, walk: { poor: LOWERS.lane }, elli: { face: { ...FORK, y: 1.6 }, leaves: { x: [LOWERS.lane.x - 0.5, FENCE + 0.2], z: [LOWERS.lane.z - 0.5, RAIL.fork] } } },
-      { seconds: 0.4, face: { poor: itFrom(LOWERS.lane) } },
+      // She makes room for him, and where it comes down: back from him as he comes, so onto the lane also from under it.
+      { seconds: 0.2, waits: 3, away: BY_THEIR_HANDS, walk: { poor: LOWERS.lane }, elli: { face: { x: FENCE + 1.5, z: 0, y: 1.3 }, leaves: { x: [LOWERS.lane.x - 0.5, FENCE + 0.2], z: [LOWERS.lane.z - 0.5, RAIL.fork] } } },
+      { seconds: 0.4, face: { poor: itFrom(LOWERS.lane) }, elli: { face: { ...FORK, y: 1.6 } } },
       { seconds: LOWERING.seconds, does: { poor: "lower-rail" }, face: { poor: itFrom(LOWERS.lane) }, objects: { rail: { state: "lowered" } }, elli: { face: { ...FORK, y: 1 } } },
       { seconds: 0.4, objects: { rail: { state: "low-marked" } } },
     ],
@@ -154,6 +154,8 @@ export const COMES_ALONG = { x: FENCE + 3.1, z: -0.7 } as const;
 /** He is on his way out after her, and the rail still up behind them. */
 const goesOut = (ctx: LevelContext) => f(ctx).crossing === true && !f(ctx).crossed;
 const crossed: Outcome = { objects: { rail: { state: "low-marked" } }, companions: { poor: FOLLOWS }, facts: { crossed: true }, checkpoint: "beyond-the-rail" };
+/** She stands where he is to let it down from, and he stops under it, short of her. */
+const isInHisPlace = ({ at }: LevelContext): boolean => at !== null && Math.hypot(at.x - LOWERS.lane.x, at.z - LOWERS.lane.z) < 0.6;
 /** She has called them in, and he isn't through with it yet. */
 const guestsCome = (ctx: LevelContext) => ctx.solved("guests-in") && f(ctx)["he-is-in"] !== true;
 /** From the last bowl until the two have talked it is the guests', who come in under it (./feast.ts). */
@@ -172,10 +174,11 @@ const arrivals: ArrivalDef[] = [
   },
   // Out: she goes first, and he comes after her, turns and lets it down behind them.
   { id: "she-is-through", area: LANE_SIDE, active: (ctx) => ctx.solved("rail-up") && !f(ctx).crossed, act: () => ({ companions: { poor: waitsAt(LOWERS.lane, { does: "stand", yaw: LOWERS.lane.yaw }) }, facts: { crossing: true } }) },
+  // Wherever she is on that side, close by the fence and under the rail too. Where she is in his place he needn't be out from under it himself: she steps off it, and he comes.
   {
     id: "he-lets-it-down",
-    area: { x: [FENCE - NEAR_BY, FENCE - 0.7], z: BEYOND.z },
-    active: (ctx) => goesOut(ctx) && near(ctx, "poor", LOWERS.lane, 0.9) && (ctx.companion("poor")?.x ?? 0) < FENCE - 0.2,
+    area: { x: [FENCE - NEAR_BY, FENCE + 0.2], z: BEYOND.z },
+    active: (ctx) => goesOut(ctx) && (isInHisPlace(ctx) ? near(ctx, "poor", LOWERS.lane, 1.2) : near(ctx, "poor", LOWERS.lane, 0.9) && (ctx.companion("poor")?.x ?? 0) < FENCE - 0.2),
     act: () => ({ stage: "lets-it-down", objects: { rail: { state: "low-marked" } }, ...crossed }),
   },
   // With her further off he does it all the same, and she isn't held for it.

@@ -18,7 +18,7 @@ const KNOWN: Readonly<Record<Id, Readonly<Record<string, { most: number; why: st
     "he-lets-it-down or he-lets-it-down-alone": { most: 0.96, why: "He holds the rail up for her, and lets it down once she has come through under it." },
     "back-to-the-lane": { most: 0.1, why: "He stands in the yard until she comes down from the porch, where nothing else is to be done." },
     "he-cant-stoop": { most: 0.82, why: "It only shows that he can't get under the rail. She can prop it up for him without having seen it." },
-    "she-lets-them-by or the-confidence": { most: 0.1, why: "She is indoors with the guests as they eat, and the brothers talk out in the yard. It begins once she is out." },
+    "she-goes-out-to-them or the-confidence": { most: 0.1, why: "She is indoors with the guests as they eat, and the brothers talk out in the yard. It begins once she is out." },
     "out-through-the-rail": { most: 0.02, why: "She stands under the rail, which can't come down on her." },
     "he-steps-up": { most: 0.52, why: "At the near end of the field she only passes, and behind the two by the fire she would be hidden." },
     "he-tries-the-latch": { most: 0.95, why: "He stands before his door, and it is to be seen from near: it begins as she comes up to the steps." },

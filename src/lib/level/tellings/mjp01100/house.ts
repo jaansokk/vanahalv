@@ -43,6 +43,8 @@ const AT_THE_OPEN_KEYHOLE = by(OUT.x + 0.84, OPEN_LOCK - 0.55);
 /** Where the boy tears at the wall, and where Elli does, beside him: the house has its two bites there. */
 const HOLES = { boy: by(OUT.x + 0.15, 0.54, 0.97), elli: by(OUT.x + 0.15, -0.08, 0.67) } as const;
 const BOY_EATS = by(OUT.x + 0.5, 0.5);
+/** Where Elli may keep him from it as she stands there. */
+const IN_HIS_PLACE: Area = { x: [BOY_EATS.x - 0.8, BOY_EATS.x + 0.8], z: [BOY_EATS.z - 0.8, BOY_EATS.z + 0.8] };
 
 const house = placeBuilding("bread_house", { id: "house", at: HOUSE, yaw: 90, outside: PLACE, rooms: { room: { id: "room", name: "room", view: "iso" }, chamber: { id: "gold-room", name: "gold-room", view: "iso" } } });
 
@@ -119,6 +121,16 @@ export const houseScene: Scene = {
       act: () => ({ companions: { boy: EATS }, objects: { "boys-hole": { state: "torn" } } }),
     },
     {
+      // With her in his place he stops beside her, where he would only bite the air. She sees it after a moment, and makes room
+      // for him: not before he has had the time to go round her, as he does where he can.
+      id: "she-makes-room-at-the-wall",
+      area: IN_HIS_PLACE,
+      after: 2.5,
+      again: true,
+      active: (ctx) => ctx.solved("over-the-lake") && !ctx.solved("walls-torn") && ctx.world.companions?.boy?.doing === "waiting" && boyIsHere(ctx, 1.3) && !boyIsHere(ctx, 0.25),
+      act: () => ({ stage: "room-at-the-wall" }),
+    },
+    {
       // Nobody opens to one child alone: she comes once both of them eat, whoever was first.
       id: "both-eat-the-house",
       area: { x: [by(OUT.x, 0).x, SEAM.farBank], z: ACROSS },
@@ -140,6 +152,11 @@ export const houseScene: Scene = {
     },
   ],
   moments: [
+    {
+      // She goes clear of the door at once, mostly to her own bite, and he comes up to his.
+      id: "room-at-the-wall",
+      beats: [{ seconds: 0.4, waits: 3, walk: { boy: BOY_EATS }, elli: { face: HOLES.boy, leaves: BEFORE_THE_DOOR } }],
+    },
     {
       // She asks why they tear at her walls, and has them in to eat. She puts a finger to the keyhole in the open
       // door, for a finger once they have eaten, and goes off to her berries.
