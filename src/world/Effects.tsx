@@ -38,7 +38,8 @@ export function Effects({ preset, plays }: { preset?: Preset; plays?: boolean })
     if (!plays) return;
     pacing.current = true;
     const stop = play({
-      draw: () => finish.draw(),
+      write: () => finish.write(),
+      hand: () => finish.hand(),
       drawn: () => drawn(gl),
       show: () => finish.show(),
       work: (seconds) => {

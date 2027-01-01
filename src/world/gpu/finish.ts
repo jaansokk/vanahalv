@@ -147,6 +147,9 @@ const graded = Fn(([colour, spread]: N) => {
   return vec4(sRGBTransferOETF(c.clamp(0, 1)), 1);
 }) as N;
 
+/** With `?bench&late` a picture is written out only as it is handed over, to measure what writing it ahead saves. */
+const late = (): boolean => __BENCH__ && new URLSearchParams(window.location.search).has("late");
+
 /** Draws a scene and finishes the picture of it, out of sight, and puts what is finished on the canvas. */
 export class Finish {
   private readonly seen: N;
@@ -154,8 +157,13 @@ export class Finish {
   private readonly pipeline: RenderPipeline;
   private readonly out = target("finished picture");
   private readonly showing: RenderPipeline;
+  /** What is written and not handed over yet. */
+  private readonly held: unknown[] = [];
+  private resized = false;
+  private readonly ahead: boolean;
 
   constructor(private readonly renderer: WebGPURenderer, scene: Scene, camera: Camera) {
+    this.ahead = Boolean((renderer.backend as N).device) && !late();
     this.seen = pass(scene, camera, { samples: 4 });
     const colour: N = this.seen.getTextureNode("output");
     this.spread = new Spread(colour);
@@ -169,6 +177,7 @@ export class Finish {
   draw(): void {
     const { renderer } = this;
     renderer.getDrawingBufferSize(size);
+    this.resized = this.out.width !== size.width || this.out.height !== size.height;
     this.out.setSize(size.width, size.height);
     // The scene is drawn once in each of the renderer's frames, which only its own loop moves on.
     (renderer as N)._nodes.nodeFrame.update();
@@ -177,14 +186,42 @@ export class Finish {
     renderer.setRenderTarget(null);
   }
 
-  /** Puts the last picture drawn on the canvas. */
+  /**
+   * Writes out a picture of the scene as it stands and keeps it back, so that the chip isn't held up by it: in a
+   * level it takes some ms. WebGL has no way to keep it back, so there it is drawn when it is handed over.
+   */
+  write(): void {
+    if (!this.ahead) return;
+    const { queue } = (this.renderer.backend as N).device;
+    this.held.length = 0;
+    // Three hands over each pass as it is written. This takes its place in the meantime.
+    queue.submit = (commands: Iterable<unknown>) => void this.held.push(...commands);
+    try {
+      this.draw();
+    } finally {
+      // The browser's own is there again once this one is gone.
+      delete queue.submit;
+    }
+  }
+
+  /** Hands the chip what was written. */
+  hand(): void {
+    if (!this.ahead) return this.draw();
+    (this.renderer.backend as N).device.queue.submit(this.held);
+    this.held.length = 0;
+  }
+
+  /** Puts the last finished picture on the canvas. */
   show(): void {
+    // One written since for another size has taken its place, as when a phone is turned.
+    if (this.resized) return void (this.resized = false);
     this.showing.render();
   }
 
   /** Draws and shows it at once, where nothing waits for the chip to finish. */
   now(): void {
     this.draw();
+    this.resized = false;
     this.show();
   }
 

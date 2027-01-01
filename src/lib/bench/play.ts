@@ -44,7 +44,7 @@ export function playReport({ place, from, pictures, flickers, size, by, calls, t
   const perSecond = rates(pictures.map((p) => p.at), from);
   const gaps = pictures.slice(1).map((p, i) => p.at - pictures[i]!.at);
   const late = pictures.slice(-Math.ceil(pictures.length / 3));
-  const of = (key: "work" | "waits" | "rest" | "physics" | "steps") => late.map((p) => p[key]);
+  const of = (key: "work" | "writes" | "waits" | "rest" | "physics" | "steps") => late.map((p) => p[key]);
   return [
     `Play at ${place}, by ${by}. Finished pictures a second, every ${EACH_MS / 1000} s:`,
     `  ${perSecond.map((v) => String(Math.round(v)).padStart(3)).join(" ")}`,
@@ -53,7 +53,8 @@ export function playReport({ place, from, pictures, flickers, size, by, calls, t
     ...(trouble.length > 0 ? [`  TROUBLE: ${trouble.join("; ")}`] : []),
     `In the last third, for each picture:`,
     `  The game's work while the chip draws: ${ms(middle(of("work")))} ms, 19 times in 20 within ${ms(worst(of("work")))}. The physics is ${ms(middle(of("physics")))} of it, in ${middle(of("steps"))} steps.`,
-    `  The chip draws on after that for ${ms(middle(of("rest")))} ms. Where this is near 0, the game's work is what takes the longest.`,
+    `  Writing the next picture out, meanwhile too: ${ms(middle(of("writes")))} ms, 19 times in 20 within ${ms(worst(of("writes")))}.`,
+    `  The chip draws on after that for ${ms(middle(of("rest")))} ms. Where this is near 0, those two are what takes the longest.`,
     `  The chip waits while the picture is handed over and shown: ${ms(middle(of("waits")))} ms, 19 times in 20 within ${ms(worst(of("waits")))}.`,
     `  ${size[0]} × ${size[1]}, ${calls} draw calls, ${Math.round(triangles / 1000)} thousand triangles.`,
   ];
