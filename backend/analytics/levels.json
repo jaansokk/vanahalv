@@ -747,6 +747,7 @@
     "out-to-4": "wood",
     "out-to-5": "wood",
     "she-looks-at-him": "room",
+    "she-makes-room-at-the-wall": "clearing",
     "the-boy-eats-the-house": "clearing",
     "the-boy-sees-the-house": "clearing",
     "you-show-us": "room"
@@ -767,6 +768,7 @@
     "nothing-to-put-it-in",
     "over-from-far",
     "over-from-wood",
+    "room-at-the-wall",
     "she-asks-them-in",
     "she-bends-over-him",
     "she-comes-anyway",
