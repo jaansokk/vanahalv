@@ -2,6 +2,8 @@
 
 // @ts-expect-error Three has no types for its own parts.
 import Pipelines from "three/src/renderers/common/Pipelines.js";
+// @ts-expect-error The same.
+import BindingUtils from "three/src/renderers/webgpu/utils/WebGPUBindingUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Helpers, sideBySide, type Recipe } from "./sideBySide";
@@ -144,6 +146,10 @@ describe("a world that opens", () => {
     expect([making.all(), made]).toEqual([true, ["fire", "lake"]]);
     making.end();
     expect(gone).toHaveBeenCalledTimes(4);
+  });
+
+  it("is told by three what a shader reads", () => {
+    expect((BindingUtils as { prototype: object }).prototype).toHaveProperty("_createLayoutEntries");
   });
 
   it("leaves in place what has been put before it since, as the measuring mode is", () => {
