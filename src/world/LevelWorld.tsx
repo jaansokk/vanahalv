@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { memo, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
@@ -418,10 +418,12 @@ const StillShapes = memo(function StillShapes({ module, location }: { module: Le
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   const placed = useRef(false);
-  // Hung from her hand, it is no longer where React put it, so it is taken from there.
-  useEffect(() => {
-    const g = ref.current;
-    return () => void g?.removeFromParent();
+  // It is drawn before its first frame, so it is laid in her hands as it is mounted. Hung from her hand, it is no
+  // longer where React put it, so it is taken from there.
+  useLayoutEffect(() => {
+    const g = ref.current!;
+    placed.current = carry(g, false);
+    return () => void g.removeFromParent();
   }, []);
   useFrame(() => {
     if (ref.current) placed.current = carry(ref.current, placed.current);

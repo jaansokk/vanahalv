@@ -3,8 +3,10 @@
 
 import { act, createRoot, extend, type RootState } from "@react-three/fiber";
 import { StrictMode, type ReactNode } from "react";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import { describe, expect, it, vi } from "vitest";
+import type { LevelModule, WorldState } from "../lib/level/contract";
+import { playerState } from "./input";
 
 vi.mock("./input", async () => {
   const { Vector3 } = await import("three");
@@ -15,6 +17,7 @@ vi.mock("./input", async () => {
 vi.hoisted(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { location: { search: "" }, navigator: { userAgent: "" } } }));
 
 const { Appearing } = await import("./Appearing");
+const { LevelObjects } = await import("./LevelWorld");
 
 extend({ BoxGeometry, Group, Mesh, MeshStandardMaterial });
 
@@ -33,6 +36,11 @@ const meshes = (o: Object3D) => {
   o.traverse((m) => void ((m as Mesh).isMesh && !m.userData.glow && all.push(m as Mesh)));
   return all;
 };
+const at = (o: Object3D) => o.getWorldPosition(new Vector3()).toArray();
+const box = { location: "yard", at: { x: 4, z: 0 }, boxes: [{ at: [0, 0, 0], size: [0.3, 0.2, 0.3] }] };
+const level = (more: object) => ({ id: "yard", locations: [{ id: "yard" }], ...more }) as unknown as LevelModule;
+const has = (id: string, place: unknown, state = "whole") => ({ objects: { [id]: { place, state, yaw: 0 } } }) as unknown as WorldState;
+const yard = (x: number) => ({ location: "yard", x, z: 0 });
 
 describe("what comes into the world in play", () => {
   it("is nothing yet as it appears, before its first frame, and is its own again once it is there", async () => {
@@ -50,5 +58,25 @@ describe("what comes into the world in play", () => {
     expect((thing.material as MeshStandardMaterial).opacity).toBe(0);
     for (let i = 1; i <= 30; i++) await frame(i / 20);
     expect(thing.material).toBe(own);
+  });
+
+  it("is in Elli's hands as she takes it, before its first frame, and is laid down where it is put", async () => {
+    const module = level({ objects: [{ ...box, id: "basket", name: "basket", carry: true }] });
+    const { put, scene, frame } = await world();
+    const show = (place: unknown) =>
+      put(
+        <LevelObjects module={module} world={has("basket", place)} />,
+      );
+    for (const x of [5, 7]) {
+      playerState.held = new Vector3(x, 0.8, 1);
+      await show("carried");
+      expect(meshes(scene()).map(at)).toEqual([[x, 0.8, 1]]);
+      playerState.held = new Vector3(x, 0.9, 1);
+      await frame(x);
+      expect(meshes(scene()).map(at)).toEqual([[x, 0.9, 1]]);
+      playerState.held = null;
+      await show(yard(4));
+      expect(meshes(scene()).map(at)).toEqual([[4, 0, 0]]);
+    }
   });
 });
