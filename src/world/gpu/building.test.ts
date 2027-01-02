@@ -53,7 +53,7 @@ describe("the materials of a level, built for WebGPU", () => {
   it.each(Object.keys(SURFACES) as SurfaceId[])("%s", (id) => {
     const { fragment } = sound(materialOf(id), { grain: 4 });
     // The large grain shapes the colour, the shine and the bumps, and is worked out once for all three. Accent patches have one of their own, and so do a birch's.
-    expect(calls(fragment, "sFbm")).toBe(SURFACES[id].accent || SURFACES[id].birch ? 2 : 1);
+    expect(calls(fragment, "sFbm") + calls(fragment, "sFbmOver")).toBe(SURFACES[id].accent || SURFACES[id].birch ? 2 : 1);
     // What the noise is made of is read, as working it out was a third of what a room cost to draw.
     expect(fragment).toContain("texture_3d<f32>");
     if (SURFACES[id].glow) sound(lightMaterial(id), { grain: 4 });
@@ -97,7 +97,10 @@ describe("the materials of a level, built for WebGPU", () => {
   it("plants", () => {
     const card = new DataTexture(new Uint8Array(4), 1, 1) as Texture as CanvasTexture;
     sound(grassMaterial("#888888", 0.1), { color: 3 }, true);
-    sound(leafMaterial(card), { color: 3 }, true);
+    const { fragment } = sound(leafMaterial(card), { color: 3 }, true);
+    // Leaves have no shine, and nothing is worked out for one.
+    expect(calls(fragment, "softLight")).toBe(calls(sound(grassMaterial("#888888", 0), { color: 3 }, true).fragment, "softLight") - 1);
+    expect(fragment).not.toContain("exp2(");
   });
 
   it("Elli's clothes and glow, the sky, the picture behind, mist and dust", () => {

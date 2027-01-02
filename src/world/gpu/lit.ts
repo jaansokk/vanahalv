@@ -18,20 +18,24 @@ const rooms = {
   existing: shared(uniforms.uRoomExisting.value, "vec3"),
   at: shared(uniforms.uRoomSourceAt.value, "vec3"),
   colour: shared(uniforms.uRoomSourceColour.value, "vec4"),
+  least: (uniform(uniforms.uRoomsLeast.value) as N).setGroup(renderGroup),
+  most: (uniform(uniforms.uRoomsMost.value) as N).setGroup(renderGroup),
   count: uniform(0, "int").setGroup(renderGroup).onRenderUpdate(() => uniforms.uRoomCount.value) as N,
 };
+
+const within = (least: N, most: N): N => (all(positionWorld.greaterThanEqual(least)) as N).and(all(positionWorld.lessThan(most)));
 
 /**
  * The room a point is in, or -1. As `roomAt` in ../../lib/level/roomLight.ts: the first of those it is in. The rooms
  * are written out one after the other, as the sources are below. In loops they took half of what a
- * whole picture costs, likely as browsers guard every loop against running on for ever.
+ * whole picture costs, likely as browsers guard every loop against running on for ever. Most of a picture is in
+ * none, which one look at the box round them all tells.
  */
 const roomIndex = (): N => {
   const room: N = int(-1).toVar();
-  for (let i = ROOMS - 1; i >= 0; i--) {
-    const inside = (all(positionWorld.greaterThanEqual(rooms.min.element(i))) as N).and(all(positionWorld.lessThan(rooms.max.element(i)))).and(rooms.count.greaterThan(i));
-    room.assign(select(inside, int(i), room));
-  }
+  If(within(rooms.least, rooms.most), () => {
+    for (let i = ROOMS - 1; i >= 0; i--) room.assign(select(within(rooms.min.element(i), rooms.max.element(i)).and(rooms.count.greaterThan(i)), int(i), room));
+  });
   return room;
 };
 
@@ -59,7 +63,7 @@ class Light extends LightingModel {
   /** What the coat mirrors, and how rough it is with how fast the surface turns here. */
   private mirrored: N = null;
   private sheer: N = null;
-  constructor(private readonly after: readonly ((fallen: Fallen) => void)[], private readonly coat: Coat | null) {
+  constructor(private readonly after: readonly ((fallen: Fallen) => void)[], private readonly coat: Coat | null, private readonly matt: boolean) {
     super();
   }
 
@@ -79,7 +83,7 @@ class Light extends LightingModel {
     }
     const irradiance: N = dot(normalView, lightDirection).clamp(0, 1).mul(lightColor).toVar();
     reflectedLight.directDiffuse.addAssign(irradiance.mul(BRDF_Lambert({ diffuseColor: diffuseContribution })));
-    reflectedLight.directSpecular.addAssign(irradiance.mul(BRDF_GGX({ lightDirection, f0: specularColorBlended, f90: specularF90, roughness })));
+    if (!this.matt) reflectedLight.directSpecular.addAssign(irradiance.mul(BRDF_GGX({ lightDirection, f0: specularColorBlended, f90: specularF90, roughness })));
     if (!this.coat) return;
     const coated = dot(normalViewGeometry, lightDirection).clamp(0, 1).mul(lightColor);
     this.mirrored.addAssign(coated.mul(BRDF_GGX({ lightDirection, ...COATED, roughness: this.sheer, normalView: normalViewGeometry })));
@@ -104,14 +108,17 @@ class Light extends LightingModel {
       If(c.w.greaterThan(0), () => {
         const way: N = rooms.at.element(first.add(i)).sub(positionWorld).toVar();
         const d: N = length(way).toVar();
-        const falls = getDistanceAttenuation({ lightDistance: d, cutoffDistance: c.w, decayExponent: float(2) });
-        // Kept to what a pale thing can bear close by, before its turn from the light, so that its folds still show.
-        const facing = softLight(c.rgb.mul(falls).mul(lambert), float(LAMPLIGHT.knee), float(LAMPLIGHT.most));
-        reflectedLight.directDiffuse.addAssign(facing.mul(dot(normalWorld, way.div(max(d, 1e-4))).clamp(0, 1)));
+        // Past its reach none of it is left.
+        If(d.lessThan(c.w), () => {
+          const falls = getDistanceAttenuation({ lightDistance: d, cutoffDistance: c.w, decayExponent: float(2) });
+          // Kept to what a pale thing can bear close by, before its turn from the light, so that its folds still show.
+          const facing = softLight(c.rgb.mul(falls).mul(lambert), float(LAMPLIGHT.knee), float(LAMPLIGHT.most));
+          reflectedLight.directDiffuse.addAssign(facing.mul(dot(normalWorld, way.div(max(d, 1e-4))).clamp(0, 1)));
+        });
       });
     }
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(lambert));
-    reflectedLight.directSpecular.assign(softLight(reflectedLight.directSpecular, float(HIGHLIGHT.knee), float(HIGHLIGHT.most)));
+    if (!this.matt) reflectedLight.directSpecular.assign(softLight(reflectedLight.directSpecular, float(HIGHLIGHT.knee), float(HIGHLIGHT.most)));
     for (const change of this.after) change({ reflectedLight, sun: this.sun });
   }
 
@@ -131,6 +138,8 @@ export class Lit extends MeshStandardNodeMaterial {
   static override get type(): string {
     return "Lit";
   }
+  /** Whether it has no shine at all. Then none is worked out either. */
+  matt = false;
   /** How much of its shine it keeps, from 0 to 1: all of it by default. */
   shineNode: N = null;
   /** How much of the fog lies on it, from 0 to 1: all of it by default. */
@@ -141,7 +150,7 @@ export class Lit extends MeshStandardNodeMaterial {
   coat: Coat | null = null;
 
   override setupLightingModel(): N {
-    return new Light(this.after, this.coat);
+    return new Light(this.after, this.coat, this.matt);
   }
   override setupSpecular(): void {
     super.setupSpecular();

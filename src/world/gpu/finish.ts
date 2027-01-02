@@ -5,6 +5,7 @@
 import type { Camera, Scene } from "three";
 import { HalfFloatType, NodeMaterial, NodeUpdateType, QuadMesh, RenderPipeline, RenderTarget, RendererUtils, Node, Vector2, type WebGPURenderer } from "three/webgpu";
 import { HIGHLIGHT } from "../highlights";
+import { nearFirst, seenFrom } from "./nearFirst";
 import { ease, fn, soundLight, tsl, type N } from "./tsl";
 
 const { Fn, agxToneMapping, dot, float, floor, fract, ivec2, length, luminance, max, min, mix, mod, pass, passTexture, sRGBTransferEOTF, sRGBTransferOETF, select, sin, step, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
@@ -183,7 +184,8 @@ export class Finish {
   private readonly out = target("finished picture");
   private readonly showing: RenderPipeline;
 
-  constructor(private readonly renderer: WebGPURenderer, scene: Scene, camera: Camera) {
+  constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: Camera) {
+    renderer.setOpaqueSort(nearFirst as Parameters<WebGPURenderer["setOpaqueSort"]>[0]);
     this.seen = pass(scene, camera, { samples: 4 });
     const colour: N = this.seen.getTextureNode("output");
     this.spread = new Spread(colour);
@@ -195,7 +197,8 @@ export class Finish {
 
   /** Hands the chip a picture of the scene as it stands, to be drawn out of sight. */
   draw(): void {
-    const { renderer } = this;
+    const { renderer, camera } = this;
+    seenFrom(camera);
     renderer.getDrawingBufferSize(size);
     this.out.setSize(size.width, size.height);
     // The scene is drawn once in each of the renderer's frames, which only its own loop moves on.

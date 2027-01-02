@@ -10,7 +10,7 @@ import { Lit } from "../gpu/lit";
 import { tsl, type N } from "../gpu/tsl";
 import { surfaceMaterial, surfaces } from "../surface";
 
-const { cameraViewMatrix, float, mix, normalViewGeometry, normalize, positionGeometry, positionLocal, referenceAttribute, sin, uniform, vec4 } = tsl;
+const { cameraViewMatrix, mix, normalViewGeometry, normalize, positionGeometry, positionLocal, referenceAttribute, sin, uniform, vec4 } = tsl;
 
 // The landscape's plants: the game's own spruce, birch, bush and rock (../foliage.ts,
 // ../geometry.ts), and a pine, an alder, tall grass, reeds and a fallen trunk made the same way. A
@@ -449,7 +449,7 @@ export function leafMaterial(map: CanvasTexture, color?: string): MeshStandardMa
   m.name = "leaves";
   m.normalNode = normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(0, LEAVES_UP, 0, 0)).xyz));
   // No shine: at a grazing angle to a low light, a whole card of leaves would flash white.
-  m.shineNode = float(0);
+  m.matt = true;
   return m as unknown as MeshStandardMaterial;
 }
 

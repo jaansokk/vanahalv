@@ -9,7 +9,7 @@ import type { TimeOfDay } from "../lib/timeOfDay";
 import { body } from "../lib/traversal/body";
 import { handsNow, LIGHTS_LATE } from "./inHands";
 import { elliNow, playerState } from "./input";
-import { ROOMS, shine, uniforms } from "./roomShaders";
+import { ROOMS, roomsAre, shine, uniforms } from "./roomShaders";
 import { sourceShares, sourceSpots } from "./sourceGlow";
 
 // A room's own light, drawn: every lit material (./gpu/lit.ts) keeps sun and sky out of the level's rooms, down to a low floor, and to add the light of
@@ -42,14 +42,10 @@ export function RoomLight({ module, state, day, settling }: { module: LevelModul
   const mirrored = useMemo(() => module.shapes?.some((s) => typeof s.ice === "object" && s.ice.mirrors) === true, [module]);
 
   useEffect(() => {
-    rooms.slice(0, ROOMS).forEach((r, i) => {
-      uniforms.uRoomMin.value[i]!.set(...r.min);
-      uniforms.uRoomMax.value[i]!.set(...r.max);
-    });
-    uniforms.uRoomCount.value = Math.min(ROOMS, rooms.length);
+    roomsAre(rooms);
     return () => {
       // Materials shared with other scenes then draw as if there were no rooms.
-      uniforms.uRoomCount.value = 0;
+      roomsAre([]);
       shine([]);
       for (const c of uniforms.uRoomExisting.value) c.set(0, 0, 0);
       sourceShares.clear();

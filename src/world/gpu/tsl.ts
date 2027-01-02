@@ -16,7 +16,7 @@ export type N = any;
 /** Everything in three's shader language, untyped for the same reason. */
 export const tsl = TSL as unknown as Record<string, N>;
 
-const { Fn, abs, cross, dFdx, dFdy, dot, exp, faceDirection, floor, float, fract, length, max, min, mix, positionView, select, sign, texture3D, uniform, vec2, vec3 } = tsl;
+const { Fn, If, abs, cross, dFdx, dFdy, dot, exp, faceDirection, floor, float, fract, length, max, min, mix, positionView, select, sign, texture3D, uniform, vec2, vec3 } = tsl;
 
 /** A function of the shader's own, with its types given, so that it is written once however often it is called. */
 export function fn(name: string, type: string, inputs: Record<string, string>, body: (...args: N[]) => N): (...args: N[]) => N {
@@ -66,6 +66,23 @@ export const sFbm = fn("sFbm", "float", { x: "vec3" }, (x) => {
     v.addAssign(sNoise(p).mul(a));
     p.assign(p.mul(2.03).add(vec3(13.1, 7.7, 3.3)));
   }
+  return v;
+});
+
+/** `sFbm` for what counts only where it is over `least`. Where the sizes still to come can't bring it there they are left out, and it stays under that. */
+export const sFbmOver = fn("sFbmOver", "float", { x: "vec3", least: "float" }, (x, least) => {
+  const p: N = x.toVar();
+  const v: N = sNoise(p).mul(0.5).toVar();
+  const next = (a: number) => {
+    p.assign(p.mul(2.03).add(vec3(13.1, 7.7, 3.3)));
+    v.addAssign(sNoise(p).mul(a));
+  };
+  If(v.add(0.46875).greaterThan(least), () => {
+    next(0.25);
+    If(v.add(0.21875).greaterThan(least), () => {
+      for (const a of [0.125, 0.0625, 0.03125]) next(a);
+    });
+  });
   return v;
 });
 
