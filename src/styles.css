@@ -1,3 +1,49 @@
+/* The game's two typefaces, as on the landing page (../assets/fonts/CREDITS.md). Words show at once in a face
+   that is there already, and change as their own comes. Where two parts of a typeface have a character, the one
+   further down gives it.
+
+   The Goudy sets the acute that Seto texts put after a letter (´) far from it, and draws straight quotation marks
+   as curly closing ones. So \22, \27 and \B4 are left out of it here, and come from the sans, next in --serif. */
+@font-face {
+  font-family: "Sorts Mill Goudy";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/sorts-mill-goudy-latin-ext.woff2") format("woff2");
+  unicode-range: U+100-130, U+132-137, U+139-149, U+14C-151, U+154-17F, U+192, U+218-21B, U+237, U+2C0, U+2C7-2C8, U+2DD, U+300-301, U+303-304, U+308, U+2020;
+}
+
+@font-face {
+  font-family: "Sorts Mill Goudy";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/sorts-mill-goudy-latin.woff2") format("woff2");
+  unicode-range: U+20-21, U+23-26, U+28-7E, U+A0-B3, U+B5-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2212;
+}
+
+@font-face {
+  font-family: "Ysabeau Office";
+  font-weight: 200 600;
+  font-display: swap;
+  src: url("../assets/fonts/ysabeau-office-latin-ext.woff2") format("woff2");
+  unicode-range: U+100-130, U+132-151, U+154-17F, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1B7, U+1CD-1DC, U+1E2-1EB, U+1EE-1EF, U+1FA-1FF, U+218-21B, U+232-233, U+237, U+251, U+259, U+261, U+292, U+2BC, U+2BE-2BF, U+2C7-2C8, U+2CA-2CC, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E0C-1E0F, U+1E20-1E21, U+1E24-1E25, U+1E2A-1E2B, U+1E30-1E31, U+1E36-1E3B, U+1E40-1E4B, U+1E5A-1E63, U+1E6C-1E6F, U+1E80-1E85, U+1E8E-1E8F, U+1E92-1E93, U+1E97, U+1E9E, U+1EF2-1EF9, U+2020, U+2113;
+}
+
+@font-face {
+  font-family: "Ysabeau Office";
+  font-weight: 200 600;
+  font-display: swap;
+  src: url("../assets/fonts/ysabeau-office-latin.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+1FA-1FB, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: "Ysabeau Office";
+  font-weight: 200 600;
+  font-display: swap;
+  src: url("../assets/fonts/ysabeau-office-arrows.woff2") format("woff2");
+  unicode-range: U+2190-2193;
+}
+
 /* How far what stands at the left and right edges keeps further in on a phone whose camera or rounded
    corners take some of the picture's sides (viewport-fit=cover in index.html). The same on both, so that
    what is in the middle stays there. Registered, so that src/ui/screen.ts can read it in pixels. */
@@ -10,14 +56,21 @@
 :root {
   --side: max(0px, max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) - 14px);
   --home: env(safe-area-inset-bottom, 0px);
-  --ink: #f2ece2;
-  --ink-dim: rgba(242, 236, 226, 0.62);
+  /* Words are neutral, so that the colour is all in the world: to read, to stand back, and pure white for what is highlighted. */
+  --ink: #ececec;
+  --ink-dim: #b3b3b3;
+  --highlight: #ffffff;
   --veil: rgba(12, 14, 20, 0.38);
   --veil-strong: rgba(12, 14, 20, 0.55);
-  --line: rgba(242, 236, 226, 0.16);
-  --ember: #ffb070;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --line: rgb(236 236 236 / 0.18);
+  /* The night the page lies in, and the dark words on a white button. */
+  --night: #050912;
+  /* Round words that lie straight on a scene. */
+  --word-shadow: 0 0 2px var(--night), 0 0 6px var(--night), 0 0 20px rgb(5 9 18 / 0.9);
+  /* Headings and the tellings' own words, always at 400, its one weight. What it has no letter for comes from the sans. */
+  --serif: "Sorts Mill Goudy", "Ysabeau Office", "Goudy Old Style", Georgia, serif;
+  /* Everything else: at 200 what is said large, from 23px up, at 300 the rest, and at 600 what has to stand out small. */
+  --sans: "Ysabeau Office", ui-sans-serif, system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -34,9 +87,29 @@ body,
   background: #0b0d12;
   color: var(--ink);
   font-family: var(--sans);
+  font-weight: 300;
+  /* No browser draws a bold or a slant that a typeface doesn't have. */
+  font-synthesis: none;
   /* On a phone held sideways an iPhone would make some of the letters larger by itself, and not others. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+}
+
+strong {
+  font-weight: 600;
+}
+
+button,
+select,
+textarea {
+  font: inherit;
 }
 
 /* A level's world, which is dark until all of it is in its place (./world/Opening.tsx). */
@@ -70,11 +143,32 @@ canvas {
   gap: 16px;
 }
 
+/* The logotype (./ui/Logo.tsx), level with the menu's button. */
 .title {
-  font-family: var(--serif);
-  font-size: 20px;
-  letter-spacing: 0.04em;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 9px;
+  line-height: 1;
+}
+
+.logo {
+  display: block;
+  width: auto;
+  height: 14px;
+  fill: currentColor;
+  filter: drop-shadow(0 0 6px rgb(5 9 18 / 0.9));
+}
+
+/* On a phone held sideways, clear of the words beside it. */
+@media (max-height: 480px) {
+  .title {
+    padding-top: 12px;
+  }
+
+  .logo {
+    height: 8.5px;
+  }
 }
 
 /* The top left: the title, and in a quest's scene the goal and the meter's reading under it. */
@@ -83,7 +177,7 @@ canvas {
 }
 
 .goal-corner {
-  margin-top: 4px;
+  margin-top: 10px;
   max-width: 420px;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
@@ -95,26 +189,22 @@ canvas {
 }
 
 .goal-label {
-  font: 12px/1.4 var(--sans);
+  font: 300 14px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
 .goal-star {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 .goal-reading {
-  font: 13px/1.4 var(--sans);
+  font: 300 15px/1.4 var(--sans);
   color: var(--ink);
 }
 
-.title span {
-  font-family: var(--sans);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.title .source {
+  font-size: 14px;
   color: var(--ink-dim);
-  margin-left: 8px;
 }
 
 .toggles {
@@ -135,8 +225,7 @@ canvas {
 }
 
 .segmented button {
-  font: 500 12px/1 var(--sans);
-  letter-spacing: 0.04em;
+  font: 300 14px/1 var(--sans);
   color: var(--ink-dim);
   background: transparent;
   border: 0;
@@ -146,14 +235,14 @@ canvas {
 }
 
 .segmented button[aria-pressed="true"] {
-  background: rgba(242, 236, 226, 0.14);
-  color: var(--ink);
+  background: rgb(236 236 236 / 0.14);
+  color: var(--highlight);
 }
 
 .segmented button:focus-visible,
 .picker select:focus-visible,
 .dream-choices button:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
@@ -168,15 +257,14 @@ canvas {
   border-radius: 999px;
   padding: 3px 4px 3px 13px;
   backdrop-filter: blur(8px);
-  font: 500 12px/1 var(--sans);
-  letter-spacing: 0.04em;
+  font: 300 14px/1 var(--sans);
   color: var(--ink-dim);
 }
 
 .picker select {
   font: inherit;
   color: var(--ink);
-  background: rgba(242, 236, 226, 0.14);
+  background: rgb(236 236 236 / 0.14);
   border: 0;
   border-radius: 999px;
   padding: 6px 10px;
@@ -197,13 +285,9 @@ canvas {
 
 .dream-line {
   margin: 0 0 22px;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: clamp(20px, 2.3vw, 26px);
-  line-height: 1.45;
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.7),
-    0 0 24px rgba(4, 7, 15, 0.9);
+  font: 200 clamp(23px, 2.45vw, 30px) / 1.35 var(--sans);
+  text-wrap: balance;
+  text-shadow: var(--word-shadow);
 }
 
 .dream-choices {
@@ -214,39 +298,25 @@ canvas {
 }
 
 .dream-choices button {
-  font: 16px/1.35 var(--serif);
+  font: 300 20px/1.35 var(--sans);
   color: var(--ink-dim);
   background: transparent;
   border: 0;
   padding: 6px 10px;
   cursor: pointer;
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.8),
-    0 0 18px rgba(4, 7, 15, 0.95);
+  text-shadow: var(--word-shadow);
   transition: color 0.25s;
 }
 
-.dream-choices button::before {
-  content: "·";
-  margin-right: 8px;
-  color: var(--ember);
-  opacity: 0;
-  transition: opacity 0.25s;
-}
-
+/* Only its colour changes, as in the menu: a dot marks what is chosen, and nothing else. */
 .dream-choices button:hover,
 .dream-choices button:focus-visible {
-  color: var(--ink);
-}
-
-.dream-choices button:hover::before,
-.dream-choices button:focus-visible::before {
-  opacity: 1;
+  color: var(--highlight);
 }
 
 .dream-note {
   margin: 0 0 6px;
-  font: 15px/1.4 var(--sans);
+  font: 300 17px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -258,7 +328,7 @@ canvas {
 /* The hints in place of the bar: a faint line on the scene itself, not a box. */
 .hints {
   margin: 0;
-  font: 13px/1.4 var(--sans);
+  font: 300 15px/1.4 var(--sans);
   color: var(--ink-dim);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   animation: hint-in 0.6s ease-out both;
@@ -275,7 +345,7 @@ canvas {
 }
 
 kbd {
-  font: 600 11px/1 var(--sans);
+  font: 600 12px/1 var(--sans);
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -300,7 +370,7 @@ kbd {
 }
 .debug {
   margin-bottom: 6px;
-  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--ink);
 }
 
@@ -316,16 +386,16 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 10px;
   backdrop-filter: blur(8px);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.45;
 }
 
 .scene-place {
-  font: 18px/1.3 var(--serif);
+  font: 400 20px/1.3 var(--serif);
 }
 
 .scene-cast {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-dim);
   margin-bottom: 8px;
 }
@@ -333,11 +403,9 @@ kbd {
 .scene-prompt,
 .scene-outcome {
   margin: 8px 0;
-  font-family: var(--serif);
 }
 
 .scene-outcome {
-  font-style: italic;
   color: var(--ink-dim);
 }
 
@@ -352,7 +420,7 @@ kbd {
 .scene-options button,
 .scene-exits button,
 .scene-excerpt-toggle {
-  font: 14px/1.3 var(--sans);
+  font: 300 16px/1.3 var(--sans);
   color: var(--ink);
   text-align: left;
   background: transparent;
@@ -363,7 +431,7 @@ kbd {
 }
 
 .scene-exits button {
-  border-color: var(--ember);
+  border-color: var(--highlight);
 }
 
 .scene-options button:hover,
@@ -375,7 +443,7 @@ kbd {
 .scene-excerpt-toggle {
   margin-top: 8px;
   width: 100%;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-dim);
   border-style: dashed;
 }
@@ -390,32 +458,35 @@ kbd {
   width: min(380px, calc(100% - 44px));
   overflow-y: auto;
   padding: 18px 20px;
-  background: rgba(242, 236, 226, 0.94);
-  color: #1d1a16;
+  background: rgb(236 236 236 / 0.94);
+  color: #16181d;
   border-radius: 10px;
-  font: 14px/1.5 var(--serif);
+  font: 300 16px/1.5 var(--sans);
   animation: slide-in 0.3s ease-out both;
 }
 
 .excerpt h2,
 .excerpt h3 {
   margin: 0 0 8px;
-  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.3;
 }
 
 .excerpt h3 {
   margin-top: 16px;
-  font-size: 14px;
+  font-size: 18px;
 }
 
-.excerpt-seto {
-  font-style: italic;
+.excerpt-seto,
+.excerpt-translation {
+  font: 400 17px/1.5 var(--serif);
 }
 
 .excerpt-note,
 .excerpt-ref {
-  font: 12px/1.4 var(--sans);
-  color: #5a5248;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #4f5359;
 }
 
 .excerpt-close {
@@ -437,15 +508,15 @@ kbd {
 .scene-affordances {
   margin: 8px 0 0;
   padding-left: 16px;
-  font-size: 13px;
-  color: var(--ember);
+  font-size: 15px;
+  color: var(--ink);
 }
 
 .stage-label {
   pointer-events: none;
   white-space: nowrap;
   text-align: center;
-  font: 12px/1.3 var(--sans);
+  font: 300 14px/1.3 var(--sans);
   color: var(--ink);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
@@ -454,12 +525,12 @@ kbd {
 .stage-label kbd {
   margin-left: 6px;
   background: var(--veil-strong);
-  border-color: var(--ember);
+  border-color: var(--highlight);
 }
 
 /* An exit's label wraps at EXIT_LABEL_WIDTH (src/lib/labels.ts), and the stage keeps it whole on screen. */
 .stage-exit {
-  color: var(--ember);
+  color: var(--highlight);
   white-space: normal;
   width: max-content;
   max-width: 200px;
@@ -506,7 +577,7 @@ kbd {
 
 .dialogue-prompt {
   margin: 0 0 10px;
-  font: italic 16px/1.4 var(--serif);
+  font: 300 18px/1.4 var(--sans);
 }
 
 .dialogue-choices,
@@ -527,7 +598,7 @@ kbd {
   align-items: baseline;
   gap: 9px;
   width: 100%;
-  font: 14px/1.4 var(--sans);
+  font: 300 16px/1.4 var(--sans);
   color: var(--ink);
   text-align: left;
   background: transparent;
@@ -539,22 +610,22 @@ kbd {
 
 .dialogue-choices button:hover {
   background: var(--veil);
-  border-color: var(--ember);
+  border-color: var(--highlight);
 }
 
 .dialogue-choices button:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
 .dialogue-choices kbd {
   flex: none;
-  border-color: var(--ember);
+  border-color: var(--highlight);
 }
 
 .dialogue-deeds {
   margin-top: 8px;
-  font: 13px/1.4 var(--sans);
+  font: 300 15px/1.4 var(--sans);
 }
 
 .dialogue-deeds li {
@@ -566,18 +637,13 @@ kbd {
 }
 
 .dialogue-how {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dialogue-bar {
     animation: none;
   }
-}
-
-.title .source {
-  font-size: 11px;
-  color: var(--ember);
 }
 
 /* What went wrong with the last call, in plain words, with a way on. It stands under the title,
@@ -601,7 +667,7 @@ kbd {
 
 .trouble-message {
   margin: 0;
-  font: 17px/1.4 var(--serif);
+  font: 300 19px/1.4 var(--sans);
 }
 
 .trouble-actions {
@@ -612,8 +678,7 @@ kbd {
 }
 
 .trouble button {
-  font: 500 13px/1 var(--sans);
-  letter-spacing: 0.03em;
+  font: 300 15px/1 var(--sans);
   color: var(--ink);
   background: var(--veil);
   border: 1px solid var(--line);
@@ -624,7 +689,8 @@ kbd {
 
 .trouble button:hover:not(:disabled),
 .trouble .trouble-again {
-  border-color: var(--ember);
+  color: var(--highlight);
+  border-color: var(--highlight);
 }
 
 .trouble button:disabled {
@@ -633,7 +699,7 @@ kbd {
 }
 
 .trouble button:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
@@ -672,10 +738,7 @@ kbd {
   margin: 0;
   max-width: 640px;
   text-align: center;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: clamp(18px, 2vw, 22px);
-  line-height: 1.45;
+  font: 300 clamp(20px, 2.1vw, 24px) / 1.45 var(--sans);
   color: var(--ink-dim);
   animation: breathe 2.4s ease-in-out infinite;
 }
@@ -728,13 +791,13 @@ kbd {
 }
 
 .sky-link {
-  stroke: rgba(242, 236, 226, 0.3);
+  stroke: rgb(236 236 236 / 0.3);
   stroke-width: 1.2;
   stroke-dasharray: 3 5;
 }
 
 .sky-link-walked {
-  stroke: var(--ember);
+  stroke: var(--highlight);
   stroke-width: 1.6;
   stroke-dasharray: none;
 }
@@ -746,11 +809,11 @@ kbd {
 
 .sky-walked .sky-core,
 .sky-here .sky-core {
-  fill: var(--ember);
+  fill: var(--highlight);
 }
 
 .sky-here .sky-glow {
-  fill: var(--ember);
+  fill: var(--highlight);
   opacity: 0.2;
 }
 
@@ -768,29 +831,29 @@ kbd {
 
 .sky-ahead .sky-core {
   fill: none;
-  stroke: rgba(242, 236, 226, 0.55);
+  stroke: rgb(236 236 236 / 0.55);
   stroke-width: 1.2;
 }
 
 .sky-goal .sky-core,
 .sky-reached .sky-core {
-  fill: #fff3e0;
+  fill: var(--highlight);
 }
 
 .sky-goal .sky-glow {
-  fill: #fff3e0;
+  fill: var(--highlight);
   opacity: 0.12;
 }
 
 .sky-reached .sky-glow {
-  fill: var(--ember);
+  fill: var(--highlight);
   opacity: 0.35;
   animation: light 1.2s ease-out both;
 }
 
 .sky-here-label,
 .sky-goal-label {
-  font: 12px var(--sans);
+  font: 300 14px var(--sans);
 }
 
 .sky-here-label {
@@ -814,20 +877,20 @@ kbd {
 
 .move-reading-line {
   margin: 0;
-  font: clamp(18px, 2vw, 22px) / 1.45 var(--serif);
+  font: 300 clamp(20px, 2.1vw, 24px) / 1.45 var(--sans);
   color: var(--ink);
   animation: hint-in 0.6s ease-out both;
 }
 
 .move-carries {
   margin: 6px 0 0;
-  font: 13px/1.4 var(--sans);
+  font: 300 15px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
-/* The trend, set apart: closer in the fire's colour, further and about the same quieter. */
+/* The trend, set apart: closer in white, further and about the same quieter. */
 .reading-closer {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 .reading-further,
@@ -896,18 +959,15 @@ kbd {
 }
 
 .ending-goal .ending-star {
-  color: var(--ember);
+  color: var(--highlight);
   text-shadow:
-    0 0 14px rgba(255, 176, 112, 0.9),
-    0 0 36px rgba(255, 176, 112, 0.5);
+    0 0 14px rgb(255 255 255 / 0.7),
+    0 0 36px rgb(255 255 255 / 0.4);
 }
 
 .ending-message {
   margin: 8px 0 14px;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: clamp(20px, 2.3vw, 26px);
-  line-height: 1.4;
+  font: 200 clamp(23px, 2.45vw, 30px) / 1.35 var(--sans);
 }
 
 .ending-out_of_jumps .ending-message,
@@ -923,7 +983,7 @@ kbd {
 }
 
 .ending-question {
-  font: 17px/1.45 var(--serif);
+  font: 300 19px/1.45 var(--sans);
 }
 
 .ending-ratings {
@@ -932,8 +992,7 @@ kbd {
 }
 
 .ending button {
-  font: 500 13px/1 var(--sans);
-  letter-spacing: 0.03em;
+  font: 300 15px/1 var(--sans);
   color: var(--ink-dim);
   background: var(--veil);
   border: 1px solid var(--line);
@@ -945,8 +1004,8 @@ kbd {
 
 .ending button:hover:not(:disabled),
 .ending button[aria-pressed="true"] {
-  color: var(--ink);
-  border-color: var(--ember);
+  color: var(--highlight);
+  border-color: var(--highlight);
 }
 
 .ending button:disabled {
@@ -956,14 +1015,14 @@ kbd {
 
 .ending button:focus-visible,
 .ending textarea:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
 .ending textarea {
   width: 100%;
   resize: vertical;
-  font: 14px/1.45 var(--sans);
+  font: 300 16px/1.45 var(--sans);
   color: var(--ink);
   text-shadow: none;
   background: var(--veil-strong);
@@ -979,7 +1038,7 @@ kbd {
 
 .ending-notice {
   margin: 0;
-  font: 12px/1.4 var(--sans);
+  font: 300 14px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -990,8 +1049,8 @@ kbd {
 
 .ending .ending-primary,
 .ending .ending-again {
-  color: var(--ink);
-  border-color: var(--ember);
+  color: var(--highlight);
+  border-color: var(--highlight);
 }
 
 .ending-walk {
@@ -1000,9 +1059,7 @@ kbd {
 
 .ending-walk h2 {
   margin: 0 0 8px;
-  font: 600 11px/1.3 var(--sans);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font: 300 15px/1.3 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -1022,11 +1079,11 @@ kbd {
 }
 
 .ending-place {
-  font: 15px/1.35 var(--serif);
+  font: 300 17px/1.35 var(--sans);
 }
 
 .ending-ref {
-  font: 12px/1.35 var(--sans);
+  font: 300 14px/1.35 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -1037,7 +1094,7 @@ kbd {
 
 .ending .ending-again {
   margin: 20px 0 4px;
-  font: 17px/1 var(--serif);
+  font: 300 19px/1 var(--sans);
   padding: 10px 20px;
 }
 
@@ -1050,8 +1107,7 @@ kbd {
 /* Developer mode, with ?dev: the button that opens the asset gallery, beside the other switches. */
 .dev-button {
   pointer-events: auto;
-  font: 500 12px/1 var(--sans);
-  letter-spacing: 0.04em;
+  font: 300 14px/1 var(--sans);
   color: var(--ink-dim);
   background: var(--veil);
   border: 1px dashed var(--line);
@@ -1062,13 +1118,13 @@ kbd {
 }
 
 .dev-button:hover {
-  color: var(--ink);
+  color: var(--highlight);
 }
 
 .dev-button:focus-visible,
 .gallery button:focus-visible,
 .gallery select:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
@@ -1083,7 +1139,7 @@ kbd {
   grid-template-rows: auto minmax(0, 1fr);
   background: #0f1117;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .gallery-top {
@@ -1097,8 +1153,7 @@ kbd {
 
 .gallery-top h1 {
   margin: 0;
-  font: 20px/1.2 var(--serif);
-  letter-spacing: 0.04em;
+  font: 400 24px/1.2 var(--serif);
 }
 
 .gallery-count {
@@ -1107,7 +1162,7 @@ kbd {
 }
 
 .gallery-close {
-  font: 500 12px/1 var(--sans);
+  font: 300 14px/1 var(--sans);
   color: var(--ink);
   background: var(--veil);
   border: 1px solid var(--line);
@@ -1128,9 +1183,7 @@ kbd {
 
 .gallery-list h2 {
   margin: 14px 8px 6px;
-  font: 600 11px/1.2 var(--sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 300 14px/1.2 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -1144,7 +1197,7 @@ kbd {
   display: block;
   width: 100%;
   text-align: left;
-  font: 13px/1.3 var(--sans);
+  font: 300 15px/1.3 var(--sans);
   color: var(--ink);
   background: transparent;
   border: 0;
@@ -1155,16 +1208,16 @@ kbd {
 
 .gallery-list button span {
   display: block;
-  font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--ink-dim);
 }
 
 .gallery-list button:hover {
-  background: rgba(242, 236, 226, 0.06);
+  background: rgb(236 236 236 / 0.06);
 }
 
 .gallery-list button[aria-current="true"] {
-  background: rgba(242, 236, 226, 0.14);
+  background: rgb(236 236 236 / 0.14);
 }
 
 .gallery-none {
@@ -1207,7 +1260,7 @@ kbd {
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--veil-strong);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-dim);
   pointer-events: none;
 }
@@ -1251,12 +1304,12 @@ kbd {
 
 .gallery-info h2 {
   margin: 0 0 4px;
-  font: 18px/1.3 var(--serif);
+  font: 400 20px/1.3 var(--serif);
 }
 
 .gallery-info h2 code {
   margin-left: 8px;
-  font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--ink-dim);
 }
 
@@ -1315,12 +1368,12 @@ kbd {
 }
 
 .gallery-clips button[aria-pressed="true"] {
-  border-color: var(--ember);
-  color: var(--ember);
+  border-color: var(--highlight);
+  color: var(--highlight);
 }
 
 .gallery-info .gallery-status {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 /* In the gallery's place while its code loads, or if it can't. */
@@ -1336,7 +1389,7 @@ kbd {
   margin: 0;
   max-width: 440px;
   text-align: center;
-  font: 15px/1.45 var(--sans);
+  font: 300 17px/1.45 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -1346,7 +1399,7 @@ kbd {
   min-width: 76px;
   height: 34px;
   padding: 0 12px;
-  font: 13px/1 var(--sans);
+  font: 300 15px/1 var(--sans);
   color: var(--ink);
   background: var(--veil);
   border: 1px solid var(--line);
@@ -1359,7 +1412,7 @@ kbd {
 }
 
 .fog-switch:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
@@ -1399,13 +1452,13 @@ kbd {
 }
 
 .menu-button:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
 /* The menu, over the game, which stands still under it: the frozen scene dimmed and slightly
-   blurred, and a short list in the game's own serif, like the dream's choices. Over the panels
-   and the gallery's place, under the veil of a move. */
+   blurred, and a short list, like the dream's choices. Over the panels and the gallery's place,
+   under the veil of a move. */
 .menu,
 .turn-phone,
 .lost-picture {
@@ -1447,24 +1500,23 @@ kbd {
 .lost-picture p {
   max-width: 300px;
   margin: 22px auto 0;
-  font: 26px/1.25 var(--serif);
+  font: 200 28px/1.25 var(--sans);
 }
 
 .turn-phone .turn-phone-locked,
 .lost-picture .lost-picture-note {
   max-width: 260px;
   margin-top: 12px;
-  font: 14px/1.45 var(--sans);
+  font: 300 17px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
+/* The title of the list, and of each card. */
 .menu h2 {
-  margin: 0 0 14px;
+  margin: 0 0 20px;
   text-align: center;
-  font: 600 11px/1.3 var(--sans);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
+  text-wrap: balance;
+  font: 400 30px/1.2 var(--serif);
 }
 
 /* The level's title, over the list. */
@@ -1472,8 +1524,13 @@ kbd {
   margin: 0 0 clamp(14px, 4vh, 34px);
   text-align: center;
   text-wrap: balance;
-  font: clamp(30px, 4.4vw, 46px) / 1.15 var(--serif);
-  letter-spacing: 0.02em;
+  font: 400 clamp(34px, 4.7vw, 54px) / 1.15 var(--serif);
+}
+
+.menu h1 + h2 {
+  margin-bottom: 14px;
+  font-size: 24px;
+  color: var(--ink-dim);
 }
 
 /* On a phone held sideways, so that the whole list still fits under it. */
@@ -1483,12 +1540,18 @@ kbd {
   }
 
   .menu h1 {
-    margin-bottom: 8px;
-    font-size: 26px;
+    margin-bottom: 2px;
+    font-size: 28px;
+  }
+
+  .menu h2 {
+    margin-bottom: 10px;
+    font-size: 24px;
   }
 
   .menu h1 + h2 {
     margin-bottom: 6px;
+    font-size: 18px;
   }
 }
 
@@ -1503,7 +1566,7 @@ kbd {
 }
 
 .menu-list button {
-  font: clamp(20px, 2.2vw, 24px) / 1.35 var(--serif);
+  font: 300 clamp(21px, 2.2vw, 25px) / 1.35 var(--sans);
   color: var(--ink-dim);
   background: transparent;
   border: 0;
@@ -1513,56 +1576,53 @@ kbd {
   transition: color 0.2s;
 }
 
+/* On a phone held sideways a long list stands in two columns, read and gone through down the one and then the other. */
+@media (max-height: 480px) {
+  .menu-list button {
+    font-size: 19px;
+  }
+
+  .menu-list ul:has(> li:nth-child(7)) {
+    display: block;
+    columns: 2;
+    column-gap: 28px;
+    text-align: center;
+  }
+
+  .menu-list li {
+    break-inside: avoid;
+  }
+}
+
 .menu-list button:hover,
 .menu-list button:focus-visible {
-  color: var(--ink);
+  color: var(--highlight);
 }
 
-/* An item or an option turns bold under the mouse or the keyboard. Its bold letters, out of sight,
-   already hold the room they need, so nothing moves. */
+/* A bullet stands before the option that is chosen, and nowhere else. */
 .menu-name {
-  display: inline-grid;
-  justify-items: center;
-}
-
-.menu-name > span {
   position: relative;
 }
 
-.menu-name::after {
-  content: attr(data-text);
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  font-weight: 700;
-}
-
-.menu button:hover > .menu-name,
-.menu button:focus-visible > .menu-name {
-  font-weight: 700;
-}
-
-/* A bullet stands before the option that is chosen. */
-.menu button[aria-pressed="true"] > .menu-name > span::before {
+.menu button[aria-pressed="true"] > .menu-name::before {
   content: "•";
   position: absolute;
   right: calc(100% + 10px);
-  font-weight: 400;
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 .menu button:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
 .menu-card {
-  width: min(460px, 100%);
+  width: min(540px, 100%);
 }
 
 .menu-keys {
   margin: 0 0 20px;
-  font: 16px/1.4 var(--serif);
+  font: 300 19px/1.4 var(--sans);
 }
 
 .menu-keys div {
@@ -1574,7 +1634,7 @@ kbd {
 
 .menu-keys dt {
   text-align: right;
-  font: 13px/1.6 var(--sans);
+  font: 300 16px/1.6 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -1590,13 +1650,26 @@ kbd {
 }
 
 .menu-level-keys[data-input="touch"] dt {
-  font: italic 15px/1.4 var(--serif);
+  font: 300 17px/1.5 var(--sans);
+}
+
+/* On a phone held sideways, where a level's six rows of keys would otherwise run past the screen's foot. */
+@media (max-height: 480px) {
+  .menu-keys {
+    margin-bottom: 12px;
+    font-size: 17px;
+  }
+
+  .menu-level-keys div {
+    padding: 3px 0;
+  }
 }
 
 .menu-note {
   margin: 0 0 18px;
   text-align: center;
-  font: 18px/1.45 var(--serif);
+  text-wrap: balance;
+  font: 300 20px/1.45 var(--sans);
 }
 
 .menu-actions {
@@ -1606,20 +1679,18 @@ kbd {
 }
 
 .menu-actions button {
-  font: 500 13px/1 var(--sans);
-  letter-spacing: 0.03em;
+  font: 300 17px/1 var(--sans);
   color: var(--ink-dim);
   background: var(--veil);
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 9px 16px;
+  padding: 11px 20px;
   cursor: pointer;
 }
 
-.menu-actions button:hover,
-.menu-actions .menu-primary {
-  color: var(--ink);
-  border-color: var(--ember);
+.menu-actions button:hover {
+  color: var(--highlight);
+  border-color: var(--highlight);
 }
 
 /* What a first-time player is asked (./ui/AskFirst.tsx), over the page as the menu is. */
@@ -1629,17 +1700,14 @@ kbd {
 }
 
 .ask-card {
-  width: min(560px, 100%);
-  font: 17px/1.45 var(--serif);
+  width: min(620px, 100%);
+  font: 300 19px/1.45 var(--sans);
 }
 
 .ask .ask-card h2 {
   margin: 0 0 10px;
-  font: clamp(26px, 3.4vw, 34px) / 1.2 var(--serif);
-  letter-spacing: 0.01em;
-  text-transform: none;
+  font-size: clamp(28px, 3.4vw, 36px);
   text-align: left;
-  color: var(--ink);
 }
 
 .ask-card h2:focus {
@@ -1652,7 +1720,7 @@ kbd {
 
 .ask-card .ask-language {
   margin-bottom: 18px;
-  font: 14px/1.5 var(--sans);
+  font: 300 16px/1.5 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -1661,10 +1729,6 @@ kbd {
   gap: 7px;
   margin: 0 0 16px;
   padding-left: 1.1em;
-}
-
-.ask-card strong {
-  font-weight: 600;
 }
 
 .ask-link {
@@ -1679,7 +1743,7 @@ kbd {
 }
 
 .ask-link:hover {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 .ask-notice {
@@ -1691,7 +1755,7 @@ kbd {
 }
 
 .ask-notice dt {
-  font: 600 13px/1.5 var(--sans);
+  font: 600 16px/1.5 var(--sans);
 }
 
 .ask-notice dd {
@@ -1720,7 +1784,7 @@ kbd {
 .lost-picture button {
   min-height: 48px;
   padding: 10px 14px;
-  font: 500 15px/1.25 var(--sans);
+  font: 300 18px/1.25 var(--sans);
   color: var(--ink);
   background: var(--veil);
   border: 1px solid var(--line);
@@ -1728,17 +1792,29 @@ kbd {
   cursor: pointer;
 }
 
+.ask-answers button:hover {
+  color: var(--highlight);
+  border-color: var(--highlight);
+}
+
+/* The strongest button wherever there is one. */
+.menu-actions .menu-primary,
 .ask-answers .ask-yes,
-.lost-picture button {
-  color: #14100a;
-  background: var(--ember);
-  border-color: var(--ember);
+.lost-picture button,
+.get-app .get-app-button {
+  color: var(--night);
+  background: var(--highlight);
+  border-color: var(--highlight);
   text-shadow: none;
 }
 
-.ask-answers button:hover,
-.lost-picture button:hover {
-  border-color: var(--ink);
+.menu-actions .menu-primary:hover,
+.ask-answers .ask-yes:hover,
+.lost-picture button:hover,
+.get-app .get-app-button:hover {
+  color: var(--night);
+  background: #dcdcdc;
+  border-color: #dcdcdc;
 }
 
 .lost-picture button {
@@ -1747,7 +1823,7 @@ kbd {
 }
 
 .lost-picture button:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
@@ -1759,13 +1835,13 @@ kbd {
 
   .ask-card {
     width: min(680px, 100%);
-    font-size: 15px;
-    line-height: 1.35;
+    font-size: 17px;
+    line-height: 1.32;
   }
 
   .ask .ask-card h2 {
     margin-bottom: 4px;
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .ask-card p,
@@ -1826,7 +1902,7 @@ kbd {
   max-width: min(520px, calc(100% - 32px));
   margin: 0;
   text-align: center;
-  font: italic 17px/1.4 var(--serif);
+  font: 300 19px/1.4 var(--sans);
 }
 
 /* A veil behind the line and the prompt keeps them readable on a pale, foggy day. */
@@ -1844,7 +1920,7 @@ kbd {
 }
 
 .level-line[data-failed="true"] {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 .level-prompt {
@@ -1853,7 +1929,7 @@ kbd {
   bottom: max(28px, var(--foot, 0px) + 14px);
   transform: translateX(-50%);
   margin: 0;
-  font: 14px/1.4 var(--sans);
+  font: 300 17px/1.4 var(--sans);
   animation: hint-in 0.25s ease-out both;
 }
 
@@ -1868,45 +1944,44 @@ kbd {
 }
 
 .level-prompt[data-moment="waits"] {
-  color: rgba(242, 236, 226, 0.5);
+  color: rgb(236 236 236 / 0.5);
 }
 
 .level-prompt[data-moment="waits"] kbd {
   color: inherit;
-  border-color: rgba(242, 236, 226, 0.2);
+  border-color: rgb(236 236 236 / 0.2);
 }
 
 .level-prompt[data-moment="now"] {
-  color: #ffe9cc;
-  box-shadow: 0 0 20px 3px rgba(255, 176, 92, 0.55);
+  color: var(--highlight);
+  box-shadow: 0 0 20px 3px rgb(255 255 255 / 0.4);
 }
 
 .level-prompt[data-moment="now"] kbd {
-  color: #ffe9cc;
-  border-color: var(--ember);
+  color: var(--highlight);
+  border-color: var(--highlight);
 }
 
-/* The ending stands high, clear of the consequence the level ends on. */
 .level-page {
   max-width: 640px;
   height: 100%;
   overflow-y: auto;
   margin: 0 auto;
   padding: 40px 24px;
-  font: 15px/1.5 var(--sans);
+  font: 300 17px/1.5 var(--sans);
 }
 
 .level-page h1 {
-  font: 24px/1.3 var(--serif);
+  font: 400 28px/1.3 var(--serif);
 }
 
 .level-page h2 {
   margin-top: 28px;
-  font: 17px/1.3 var(--serif);
+  font: 400 21px/1.3 var(--serif);
 }
 
 .level-page a {
-  color: var(--ember);
+  color: var(--highlight);
 }
 
 .level-page li + li {
@@ -1914,7 +1989,7 @@ kbd {
 }
 
 .level-origin {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-dim);
 }
 
@@ -1969,7 +2044,7 @@ kbd {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: rgba(240, 232, 214, 0.55);
+  background: rgb(236 236 236 / 0.55);
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
 }
 
@@ -1983,14 +2058,13 @@ kbd {
   border: 1px solid var(--line);
   background: var(--veil);
   color: var(--ink);
-  font: 500 13px/1 var(--sans);
-  letter-spacing: 0.03em;
+  font: 300 15px/1 var(--sans);
   backdrop-filter: blur(6px);
 }
 
 .touch-button:active {
   background: var(--veil-strong);
-  border-color: var(--ember);
+  border-color: var(--highlight);
 }
 
 .touch-jump {
@@ -2010,7 +2084,7 @@ kbd {
 
 .touch-interact[data-ready="true"] {
   opacity: 1;
-  border-color: var(--ember);
+  border-color: var(--highlight);
 }
 
 /* What the controls do in the moment, such as while Elli hangs, above the prompt. */
@@ -2023,7 +2097,7 @@ kbd {
   max-width: min(520px, calc(100% - 32px));
   margin: 0;
   padding: 4px 12px;
-  font: 13px/1.4 var(--sans);
+  font: 300 16px/1.4 var(--sans);
   color: var(--ink-dim);
   background: var(--veil);
   border-radius: 999px;
@@ -2048,7 +2122,7 @@ kbd {
     bottom: auto;
     top: 14px;
     max-width: calc(100% - 340px);
-    font-size: 15px;
+    font-size: 17px;
   }
 
   .level-line span {
@@ -2089,7 +2163,7 @@ kbd {
   max-width: min(460px, calc(100% - 32px));
   margin: 0;
   padding: 5px 14px;
-  font: 13px/1.4 var(--sans);
+  font: 300 15px/1.4 var(--sans);
   color: var(--ink);
   background: var(--veil-strong);
   border-radius: 999px;
@@ -2166,15 +2240,12 @@ kbd {
   display: inline-block;
   margin-left: 0.3em;
   padding: 1px 3px;
-  font: 600 9px/1.1 var(--sans);
-  font-style: normal;
-  letter-spacing: 0.06em;
+  font: 600 10px/1.1 var(--sans);
   vertical-align: 0.2em;
   color: var(--ink-dim);
   border: 1px solid var(--line);
   border-radius: 3px;
   text-shadow: none;
-  text-transform: none;
 }
 
 /* Read out by screen readers, not shown. */
@@ -2210,8 +2281,7 @@ kbd {
 .menu-choice h3 {
   margin: 0 0 8px;
   text-align: center;
-  font: 500 13px/1.3 var(--sans);
-  letter-spacing: 0.03em;
+  font: 300 17px/1.3 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -2231,7 +2301,7 @@ kbd {
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  font: clamp(20px, 2.2vw, 24px) / 1.35 var(--serif);
+  font: 300 clamp(21px, 2.2vw, 25px) / 1.35 var(--sans);
   color: var(--ink-dim);
   background: transparent;
   border: 0;
@@ -2241,14 +2311,23 @@ kbd {
   text-shadow: inherit;
 }
 
-.menu-languages button:hover,
-.menu-languages button:focus-visible,
 .menu-languages button[aria-pressed="true"] {
   color: var(--ink);
 }
 
+.menu-languages button:hover,
+.menu-languages button:focus-visible {
+  color: var(--highlight);
+}
+
+@media (max-height: 480px) {
+  .menu-languages button {
+    font-size: 19px;
+  }
+}
+
 .menu-language-note {
-  font: 12px/1.3 var(--sans);
+  font: 300 14px/1.3 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -2279,35 +2358,34 @@ kbd {
 }
 
 .passage-original {
-  font: 18px/1.45 var(--serif);
+  font: 400 20px/1.45 var(--serif);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   hyphens: manual;
-  text-transform: none;
   font-variant-ligatures: none;
   font-feature-settings: normal;
 }
 
 .passage-reading {
-  font: italic 15px/1.45 var(--serif);
-  color: var(--ink);
+  font: 400 17px/1.45 var(--serif);
+  color: rgb(236 236 236 / 0.8);
 }
 
 .passage-note,
 .passage-invented,
 .passage-unavailable {
-  font: 12px/1.4 var(--sans);
+  font: 300 14px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
 .passage-unavailable {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
 }
 
 .passage-meta {
   margin: 8px 0 0;
-  font: 12px/1.4 var(--sans);
+  font: 300 14px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -2371,7 +2449,7 @@ kbd {
 
 /* As the source spells it, with its spaces and line breaks. */
 .level-quote-original {
-  font: 23px/1.36 var(--serif);
+  font: 400 25px/1.34 var(--serif);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   hyphens: manual;
@@ -2380,13 +2458,13 @@ kbd {
 
 .level-quote .level-quote-reading {
   margin-top: 8px;
-  font: italic 17px/1.4 var(--serif);
-  color: rgba(242, 236, 226, 0.8);
+  font: 400 19px/1.38 var(--serif);
+  color: rgb(236 236 236 / 0.8);
 }
 
 .level-quote .level-quote-note {
   margin-top: 6px;
-  font: 12px/1.4 var(--sans);
+  font: 300 14px/1.4 var(--sans);
   color: var(--ink-dim);
 }
 
@@ -2435,14 +2513,14 @@ kbd {
   }
 
   .level-quote-original {
-    font-size: 16px;
-    line-height: 1.28;
+    font-size: 18px;
+    line-height: 1.26;
   }
 
   .level-quote .level-quote-reading {
     margin-top: 3px;
-    font-size: 13.5px;
-    line-height: 1.3;
+    font-size: 15.5px;
+    line-height: 1.28;
   }
 }
 
@@ -2461,12 +2539,12 @@ kbd {
   }
 
   .level-quote-original {
-    font-size: 17px;
+    font-size: 19px;
   }
 
   .level-quote .level-quote-reading {
     margin-top: 5px;
-    font-size: 14px;
+    font-size: 16px;
   }
 }
 
@@ -2502,8 +2580,8 @@ kbd {
   list-style: none;
   pointer-events: none;
   color: var(--ink);
-  font: 16px/1.3 var(--serif);
-  text-shadow: 0 0 10px rgba(9, 10, 13, 0.9), 0 1px 3px rgba(9, 10, 13, 0.8);
+  font: 300 18px/1.3 var(--sans);
+  text-shadow: var(--word-shadow);
   opacity: 0;
   transition:
     opacity 0.9s ease-out,
@@ -2536,29 +2614,29 @@ kbd {
 
 /* Act, once Elli has gone past a book unread (.touch-interact too, below). */
 .first-control[data-glows="true"] {
-  color: #ffe2b8;
+  color: var(--highlight);
 }
 
 .first-control[data-glows="true"] kbd {
-  color: #ffe9cc;
-  border-color: var(--ember);
+  color: var(--highlight);
+  border-color: var(--highlight);
   animation: act-glows 1.8s ease-in-out infinite;
 }
 
 @keyframes act-glows {
   from,
   to {
-    box-shadow: 0 0 4px 0 rgba(255, 176, 92, 0.35);
+    box-shadow: 0 0 4px 0 rgb(255 255 255 / 0.25);
   }
   50% {
-    box-shadow: 0 0 18px 5px rgba(255, 176, 92, 0.75);
+    box-shadow: 0 0 18px 5px rgb(255 255 255 / 0.55);
   }
 }
 
 /* The pointer, in place of a key. */
 .key-pointer {
   fill: var(--veil-strong);
-  stroke: rgba(242, 236, 226, 0.75);
+  stroke: rgb(236 236 236 / 0.75);
   stroke-width: 1.3;
   stroke-linejoin: round;
 }
@@ -2584,8 +2662,7 @@ kbd {
 }
 
 .keys small {
-  font: 12px/22px var(--sans);
-  color: var(--ink-dim);
+  font: 300 15px/22px var(--sans);
 }
 
 .keys kbd,
@@ -2596,7 +2673,7 @@ kbd {
   height: 22px;
   padding: 0 6px;
   background: var(--veil-strong);
-  border-color: rgba(242, 236, 226, 0.34);
+  border-color: rgb(236 236 236 / 0.34);
 }
 
 .keys .key-wide {
@@ -2626,7 +2703,7 @@ kbd {
   inset: 0 var(--side);
   transform: none;
   display: block;
-  font-size: 15px;
+  font-size: 17px;
 }
 
 .first-controls[data-input="touch"] .first-control {
@@ -2676,7 +2753,7 @@ kbd {
 
 .touch-interact[data-glows="true"] {
   opacity: 1;
-  border-color: var(--ember);
+  border-color: var(--highlight);
   animation: act-glows 1.8s ease-in-out infinite;
 }
 
@@ -2689,7 +2766,7 @@ kbd {
 
   .first-control[data-glows="true"] kbd,
   .touch-interact[data-glows="true"] {
-    box-shadow: 0 0 14px 3px rgba(255, 176, 92, 0.6);
+    box-shadow: 0 0 14px 3px rgb(255 255 255 / 0.45);
   }
 }
 
@@ -2737,6 +2814,7 @@ kbd {
   overflow-wrap: anywhere;
   hyphens: manual;
   font-family: var(--serif);
+  font-weight: 400;
   font-variant-ligatures: none;
   text-shadow:
     0 0 0.7em rgba(9, 10, 13, 0.6),
@@ -2945,8 +3023,8 @@ kbd {
   align-items: center;
   justify-content: center;
   padding: 0.75rem 1rem;
-  font: 0.9rem/1.3 system-ui, sans-serif;
-  color: #f2efe8;
+  font: 300 1rem/1.3 var(--sans);
+  color: var(--ink);
   background: rgb(20 22 24 / 0.72);
 }
 .figures-bar button {
@@ -2955,19 +3033,19 @@ kbd {
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid rgb(242 239 232 / 0.4);
+  border: 1px solid rgb(236 236 236 / 0.4);
   border-radius: 999px;
   cursor: pointer;
 }
 .figures-bar button[aria-pressed="true"] {
-  color: #17191b;
-  background: #f2efe8;
+  color: var(--night);
+  background: var(--highlight);
 }
 /* What is written under a copy of her in a film strip. */
 .figures-label {
   padding: 0.1rem 0.4rem;
-  font: 0.75rem/1.2 system-ui, sans-serif;
-  color: #f2efe8;
+  font: 300 0.875rem/1.2 var(--sans);
+  color: var(--ink);
   white-space: nowrap;
   background: rgb(20 22 24 / 0.6);
   border-radius: 0.3rem;
@@ -3053,7 +3131,7 @@ kbd {
   margin: 0;
   text-align: center;
   text-wrap: balance;
-  font: 12px/1.4 var(--sans);
+  font: 300 14px/1.4 var(--sans);
   color: var(--ink-dim);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   animation: book-in 1.8s ease-out both;
@@ -3065,11 +3143,11 @@ kbd {
 }
 
 .dream-stars text {
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .dream-choices .camp-sleep {
-  font-size: 19px;
+  font-size: 22px;
   color: var(--ink);
 }
 
@@ -3086,10 +3164,6 @@ kbd {
   padding: 6px 2px;
 }
 
-.camp-again button::before {
-  content: none;
-}
-
 /* The name of the tale she falls asleep into, on the dark until its level has opened. */
 .dream-title {
   position: fixed;
@@ -3100,7 +3174,7 @@ kbd {
   margin: 0;
   padding: 24px;
   text-align: center;
-  font: clamp(24px, 3vw, 34px) / 1.3 var(--serif);
+  font: 400 clamp(30px, 3.6vw, 44px) / 1.3 var(--serif);
   color: var(--ink-dim);
   pointer-events: none;
   transition: opacity 0.8s ease-out;
@@ -3158,12 +3232,21 @@ kbd {
 
   .camp .dream-line {
     margin-bottom: 8px;
+    font-size: 20px;
+    font-weight: 300;
+  }
+
+  .dream-choices button {
     font-size: 18px;
+  }
+
+  .dream-choices .camp-sleep {
+    font-size: 20px;
   }
 
   .camp-credit {
     bottom: max(6px, var(--home));
-    font-size: 11px;
+    font-size: 12.5px;
   }
 }
 
@@ -3176,7 +3259,7 @@ kbd {
   display: grid;
   padding: max(20px, env(safe-area-inset-top, 0px)) calc(24px + var(--side)) max(20px, var(--home));
   background: radial-gradient(120% 80% at 50% 0%, #131b2e, #050912 70%);
-  font: 16px/1.45 var(--sans);
+  font: 300 18px/1.45 var(--sans);
 }
 
 .get-app p {
@@ -3208,7 +3291,7 @@ kbd {
 
 .get-app-head h1 {
   margin: 0;
-  font: 32px/1.2 var(--serif);
+  font: 400 36px/1.2 var(--serif);
 }
 
 .get-app-way {
@@ -3249,17 +3332,15 @@ kbd {
 
 .get-app-way small {
   display: block;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-dim);
 }
 
 .get-app-button {
   min-height: 52px;
   padding: 10px 34px;
-  font: 20px/1.3 var(--serif);
-  color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--ink);
+  font: 300 21px/1.3 var(--sans);
+  border: 1px solid;
   border-radius: 12px;
   cursor: pointer;
 }
@@ -3274,7 +3355,7 @@ kbd {
 .get-app-notes {
   display: grid;
   gap: 10px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-dim);
 }
 
@@ -3301,7 +3382,7 @@ kbd {
   top: max(10px, env(safe-area-inset-top, 0px));
   right: calc(14px + var(--side));
   padding: 12px;
-  font: 15px/1.3 var(--sans);
+  font: 300 17px/1.3 var(--sans);
   color: var(--ink-dim);
   background: none;
   border: 0;
@@ -3309,7 +3390,7 @@ kbd {
 }
 
 .get-app button:focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
 
@@ -3334,7 +3415,7 @@ kbd {
   }
 
   .get-app-head h1 {
-    font-size: 27px;
+    font-size: 30px;
   }
 
   .get-app-way {

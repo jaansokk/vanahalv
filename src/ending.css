@@ -29,7 +29,7 @@
 .pill-first:hover {
   border-color: transparent;
   background: var(--highlight);
-  color: #050912;
+  color: var(--night);
 }
 
 .pill-first:hover {
@@ -365,8 +365,8 @@
   cursor: default;
 }
 
-/* The form for a note, over what it was opened from, and in the menu. */
-/* At the camp it lies in the hud, which lets the mouse through. */
+/* The form for a note, over what it was opened from, and in the menu. At the camp it lies in the hud,
+   which lets the mouse through. */
 .note {
   pointer-events: auto;
 }

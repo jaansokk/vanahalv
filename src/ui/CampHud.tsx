@@ -10,6 +10,7 @@ import { quoteView } from "../lib/level/passages";
 import { CampPage } from "./CampPage";
 import { DreamStars } from "./DreamStars";
 import { MenuButton } from "./Hud";
+import { Logo } from "./Logo";
 import { TaleEnding } from "./TaleEnding";
 import { Ui, Words } from "./Words";
 
@@ -81,7 +82,9 @@ export function CampHud({ camp, language, quotes, screen, paused, unsaved, reach
   return (
     <div className="hud" lang={MODES[language].tag}>
       <header className="hud-top">
-        <div className="title">Vanahalv</div>
+        <div className="title">
+          <Logo />
+        </div>
         <div className="toggles">
           <MenuButton onMenu={onMenu} language={language} />
         </div>

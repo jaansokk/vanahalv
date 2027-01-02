@@ -4,8 +4,8 @@ import { MODES, OFFERED, type ModeId } from "../lib/language/modes";
 import { QUOTES, type QuotesId } from "../lib/language/quotes";
 import { isTyping } from "../lib/controls";
 import { KEY_WORDS, controlsGuide, type GuideLine } from "../lib/dev";
-import { uiPlain, type Words as WordRuns } from "../lib/language/text";
-import { menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
+import type { Words as WordRuns } from "../lib/language/text";
+import { focusAcross, menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
 import type { NoteAbout } from "../lib/notes/notes";
 import { useNotes } from "../notes";
 import { NoteForm } from "./NoteForm";
@@ -83,15 +83,6 @@ function label(item: MenuItem, leave: Leave | null, fullscreen: boolean | null):
   return `menu.${item}`;
 }
 
-/** What an item or an option is called. It turns bold under the mouse or the keyboard, and `text` holds the room for that, so that nothing moves. */
-function Name({ text, children }: { text: string; children: ReactNode }) {
-  return (
-    <span className="menu-name" data-text={text}>
-      <span>{children}</span>
-    </span>
-  );
-}
-
 interface ChoiceProps<T extends string> {
   /** The setting's name, or null where it is the card's only one and goes by the card's title. */
   title: string | null;
@@ -129,7 +120,7 @@ function Choice<T extends string>({ title, mode, options, chosen, first = false,
 }
 
 /**
- * The menu, over the game, which stands still under it: a short list in the game's own serif, the
+ * The menu, over the game, which stands still under it: a short list in plain words, the
  * card of every key, the language settings, a level's passages, the form for a note, and the question
  * before dreaming again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
@@ -172,7 +163,8 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
     // Where a note is written, every key but Tab moves in its words.
     if (e.key !== "Tab" && isTyping(e.target)) return;
     const buttons = [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled), textarea") ?? [])];
-    const next = moveFocus(e.key, buttons.indexOf(document.activeElement as HTMLElement), buttons.length, e.shiftKey);
+    const current = buttons.indexOf(document.activeElement as HTMLElement);
+    const next = moveFocus(e.key, current, buttons.length, e.shiftKey) ?? focusAcross(e.key, current, buttons.map((b) => b.getBoundingClientRect()));
     if (next === null) return;
     e.preventDefault();
     buttons[next]?.focus();
@@ -218,9 +210,7 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
             {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined, camp: onCamp !== undefined, records: onRecords !== undefined, note: notes !== null, app: onApp !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
-                  <Name text={uiPlain(language, label(item, leave, fullscreen))}>
-                    <Ui k={label(item, leave, fullscreen)} mode={language} />
-                  </Name>
+                  <Ui k={label(item, leave, fullscreen)} mode={language} />
                 </button>
               </li>
             ))}
@@ -258,9 +248,9 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
             <Choice title={choosesQuotes ? "lang.game" : null} mode={language} options={OFFERED} chosen={language} first onChoose={onLanguage}>
               {(m) => (
                 <>
-                  <Name text={MODES[m].name}>
-                    <span lang={MODES[m].tag}>{MODES[m].name}</span>
-                  </Name>
+                  <span className="menu-name" lang={MODES[m].tag}>
+                    {MODES[m].name}
+                  </span>
                   {isDraft(m) && (
                     <span className="menu-language-note">
                       <Ui k="lang.draft" mode={language} />
@@ -272,9 +262,9 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
             {choosesQuotes && (
               <Choice title="quotes.title" mode={language} options={QUOTES} chosen={quotes} onChoose={onQuotes}>
                 {(q) => (
-                  <Name text={uiPlain(language, `quotes.${q}`)}>
+                  <span className="menu-name">
                     <Ui k={`quotes.${q}`} mode={language} />
-                  </Name>
+                  </span>
                 )}
               </Choice>
             )}

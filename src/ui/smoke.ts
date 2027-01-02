@@ -5,8 +5,8 @@
 export const PUFF_PIXELS = 96;
 /** What each picture grows from: puffs of three shapes. */
 const SEEDS = [3, 11, 27] as const;
-/** The smoke's colour: a warm pale grey, darker than the words' own ink. */
-const SMOKE = [214, 207, 196] as const;
+/** The smoke's colour: a pale grey, darker than the words' own ink. */
+const SMOKE = [207, 207, 207] as const;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (v: number) => Math.min(1, Math.max(0, v));

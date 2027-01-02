@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeAction, isMenuKey, leaveFor, menuItems, moveFocus, opensOn, type KeyPress, type Layers } from "./menu";
+import { escapeAction, focusAcross, isMenuKey, leaveFor, menuItems, moveFocus, opensOn, type Box, type KeyPress, type Layers } from "./menu";
 
 const playing: Layers = { gallery: false, moving: false, menu: null, overlay: false };
 
@@ -140,5 +140,35 @@ describe("moveFocus", () => {
     expect(moveFocus("Enter", 0, 3)).toBeNull();
     expect(moveFocus("ArrowDown", -1, 0)).toBeNull();
     expect(moveFocus("Tab", -1, 0)).toBeNull();
+  });
+});
+
+describe("focusAcross", () => {
+  /** A button `wide` across its column's middle `x`, in row `row`. */
+  const at = (x: number, row: number, wide = 100): Box => ({ left: x - wide / 2, right: x + wide / 2, top: row * 40, bottom: row * 40 + 38 });
+  // Seven items of several widths, as they stand in two columns: 0 to 3, and 4 to 6.
+  const list = [at(100, 0, 60), at(100, 1), at(100, 2, 180), at(100, 3), at(300, 0), at(300, 1, 160), at(300, 2)];
+
+  it("goes to the other column of a long list on a low screen, and back", () => {
+    expect(focusAcross("ArrowRight", 1, list)).toBe(5);
+    expect(focusAcross("ArrowLeft", 5, list)).toBe(1);
+    expect(focusAcross("ArrowRight", 0, list)).toBe(4);
+  });
+
+  it("goes to the nearest row where there is none beside it", () => {
+    expect(focusAcross("ArrowRight", 3, list)).toBe(6);
+  });
+
+  it("goes between two buttons side by side, and nowhere past them", () => {
+    const two = [at(100, 0), at(220, 0)];
+    expect(focusAcross("ArrowRight", 0, two)).toBe(1);
+    expect(focusAcross("ArrowRight", 1, two)).toBeNull();
+    expect(focusAcross("ArrowLeft", 0, two)).toBeNull();
+  });
+
+  it("leaves a list in one column, other keys, and a view with nothing chosen alone", () => {
+    expect(focusAcross("ArrowRight", 1, list.slice(0, 4))).toBeNull();
+    expect(focusAcross("ArrowDown", 1, list)).toBeNull();
+    expect(focusAcross("ArrowRight", -1, list)).toBeNull();
   });
 });

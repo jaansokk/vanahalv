@@ -11,6 +11,7 @@ import { elliDebug } from "../world/ElliPlayer";
 import { Ending } from "./Ending";
 import { GoalCorner } from "./GoalCorner";
 import { Hints } from "./Hints";
+import { Logo } from "./Logo";
 import { TroubleNote, type TroubleState } from "./TroubleNote";
 
 // The dream's opening line, kept over the service's own, as Jaan asked on 1 December 2026.
@@ -104,7 +105,8 @@ export function Hud({ mode, view, plate, debug, dev, moment, dream, source, trou
       <header className="hud-top">
         <div className="hud-corner">
           <div className="title">
-            Vanahalv{source === "fixtures" && <span className="source"> invented scenes</span>}
+            <Logo />
+            {source === "fixtures" && <span className="source">invented scenes</span>}
           </div>
           {mode === "scene" && quest && <GoalCorner goal={quest.goal} meter={quest.meter} />}
         </div>

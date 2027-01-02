@@ -24,12 +24,16 @@ const shows = (k: Kept, language: ModeId = "en", more: Partial<Parameters<typeof
 const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("the camp", () => {
+  it("has the logotype at its top left, named for a screen reader", () => {
+    expect(shows(NOTHING)).toMatch(/<header[^>]*><div class="title"><svg class="logo"[^>]*role="img" aria-label="Vanahalv">/);
+  });
+
   it("offers the three paths, in either language", () => {
     const en = shows(NOTHING);
     expect([...en.matchAll(/data-path="(\w+)"/g)].map((m) => m[1])).toEqual(["kindness", "wit", "courage"]);
     expect(words(en)).toContain("tell me what you hope to find. Kindness comes back to you Wit beats strength Courage to save someone");
     expect(words(shows(NOTHING, "et"))).toContain("Julgus kedagi päästa");
-    expect(en).not.toContain("<svg");
+    expect(en).not.toContain("data-star");
   });
 
   it("shows what the path promises before the first level, credited, with the last star lit", () => {
