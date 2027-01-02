@@ -360,11 +360,14 @@ export function tuftsOf(module: LevelModule, land: Land): Tufts {
       // Fewer and larger further off.
       const share = ease(27, 3, off);
       if (c > share) continue;
+      // Not where none would stand on a meadow either, before it is asked what grows there.
+      const thick = 0.45 + 0.9 * roll(px / 2.3, pz / 2.3);
+      if (d > thick * (1 + 1e-5)) continue;
       const kinds = land.kinds(px, pz);
       if (kinds[SNOW]! > 0.95) continue;
       let grows = 0;
       for (let k = 0; k < kinds.length; k++) grows += kinds[k]! * GROWS[k]!;
-      if (d > grows * (0.45 + 0.9 * roll(px / 2.3, pz / 2.3))) continue;
+      if (d > grows * thick) continue;
       const road = land.way(px, pz);
       stand(px, pz, off, (0.6 + 0.9 * e) * (1 + 0.5 * (1 - share)) * (road && Math.abs(road.side) < road.half ? 0.6 : 1), a * 40, b * 2 - 1);
     }
