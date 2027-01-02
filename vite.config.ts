@@ -136,7 +136,7 @@ export default defineConfig(({ command }) => {
     server: {
       host: "127.0.0.1",
       // What players do goes to a service of its own (backend/analytics), on port 8010.
-      proxy: { "/api/analytics": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
+      proxy: { "/api/analytics": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api/notes": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
       // Vite's own allow list, and the private levels' folder when one is named.
       fs: { deny: DENIED, ...(privateDir ? { allow: [searchForWorkspaceRoot(ROOT), privateDir] } : {}) },
     },

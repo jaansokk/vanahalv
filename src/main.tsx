@@ -9,6 +9,7 @@ import { onLost, tryAgain } from "./lost";
 import { DreamTitle } from "./ui/DreamTitle";
 import { LostPicture } from "./ui/LostPicture";
 import "./styles.css";
+import "./ending.css";
 
 // Each screen loads only when the page's address opens it (./lib/journey/address.ts).
 // The camp, where the game opens, and before it on a phone the question to install the game (./CampEntry.tsx).

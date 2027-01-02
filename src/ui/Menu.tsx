@@ -2,9 +2,13 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { isDraft } from "../lib/language/catalogue";
 import { MODES, OFFERED, type ModeId } from "../lib/language/modes";
 import { QUOTES, type QuotesId } from "../lib/language/quotes";
+import { isTyping } from "../lib/controls";
 import { KEY_WORDS, controlsGuide, type GuideLine } from "../lib/dev";
 import { uiPlain, type Words as WordRuns } from "../lib/language/text";
 import { menuItems, moveFocus, type Leave, type MenuItem, type MenuView } from "../lib/menu";
+import type { NoteAbout } from "../lib/notes/notes";
+import { useNotes } from "../notes";
+import { NoteForm } from "./NoteForm";
 import { Ui, Words } from "./Words";
 
 interface MenuProps {
@@ -33,6 +37,8 @@ interface MenuProps {
   onCamp?: () => void;
   /** Opens what is recorded of play, to change the answer, or undefined where nothing ever is. */
   onRecords?: () => void;
+  /** Where the player is, which goes along with a note left from here, or undefined in the walk, which takes none. */
+  noteAbout?: Omit<NoteAbout, "from">;
   /** Opens how the game is installed, or undefined anywhere but in a phone's browser. */
   onApp?: () => void;
   onView: (view: MenuView) => void;
@@ -124,13 +130,16 @@ function Choice<T extends string>({ title, mode, options, chosen, first = false,
 
 /**
  * The menu, over the game, which stands still under it: a short list in the game's own serif, the
- * card of every key, the language settings, a level's passages, and the question before dreaming
- * again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
+ * card of every key, the language settings, a level's passages, the form for a note, and the question
+ * before dreaming again. The arrow keys and Tab go round its buttons, and Esc or P goes back a step. It opens on its
  * first button, and comes back to the item that led away from the list.
  */
-export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onCamp, onRecords, onApp, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
+export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage, quotes, onQuotes, controls, readings, onCheckpoint, onCamp, onRecords, noteAbout, onApp, onView, onResume, onFullscreen, onLeave, restoreFocus }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<MenuView | null>(null);
+  const taker = useNotes();
+  const notes = noteAbout ? taker : null;
+  const [thanked, setThanked] = useState(false);
   // Read while rendering, before the page under the menu turns inert and lets go of its focus.
   const [before] = useState(() => document.activeElement);
   const restore = useRef(restoreFocus);
@@ -149,13 +158,21 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
   useEffect(() => {
     // Back on the list, the focus returns to the item that led away from it; each view is named for its item.
     const back = shown.current && shown.current !== "list" && view === "list" ? box.current?.querySelector<HTMLElement>(`[data-item="${shown.current}"]`) : null;
-    (back ?? box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("button"))?.focus();
+    // The form for a note takes the focus by itself.
+    if (view !== "note") (back ?? box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("button"))?.focus();
     shown.current = view;
   }, [view]);
 
+  // Once a note has gone, its form makes way for the thanks and the way back.
+  useEffect(() => {
+    if (thanked) box.current?.querySelector<HTMLElement>("[data-first]")?.focus();
+  }, [thanked]);
+
   const onKeyDown = (e: KeyboardEvent) => {
-    const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
-    const next = moveFocus(e.key, buttons.indexOf(document.activeElement as HTMLButtonElement), buttons.length, e.shiftKey);
+    // Where a note is written, every key but Tab moves in its words.
+    if (e.key !== "Tab" && isTyping(e.target)) return;
+    const buttons = [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled), textarea") ?? [])];
+    const next = moveFocus(e.key, buttons.indexOf(document.activeElement as HTMLElement), buttons.length, e.shiftKey);
     if (next === null) return;
     e.preventDefault();
     buttons[next]?.focus();
@@ -163,7 +180,10 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
 
   const act = (item: MenuItem) => {
     if (item === "resume") onResume();
-    else if (item === "controls" || item === "language" || item === "readings") onView(item);
+    else if (item === "note") {
+      setThanked(false);
+      onView("note");
+    } else if (item === "controls" || item === "language" || item === "readings") onView(item);
     else if (item === "fullscreen") onFullscreen();
     else if (item === "checkpoint") onCheckpoint?.();
     else if (item === "camp") onCamp?.();
@@ -195,7 +215,7 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
             <Ui k="menu.title" mode={language} />
           </h2>
           <ul>
-            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined, camp: onCamp !== undefined, records: onRecords !== undefined, app: onApp !== undefined }).map((item) => (
+            {menuItems(leave, fullscreen !== null, { controls: true, readings: readings !== undefined, checkpoint: onCheckpoint !== undefined, camp: onCamp !== undefined, records: onRecords !== undefined, note: notes !== null, app: onApp !== undefined }).map((item) => (
               <li key={item}>
                 <button type="button" data-item={item} onClick={() => act(item)}>
                   <Name text={uiPlain(language, label(item, leave, fullscreen))}>
@@ -268,6 +288,17 @@ export function Menu({ title, view, dev, leave, fullscreen, language, onLanguage
             <Ui k="menu.readings" mode={language} />
           </h2>
           {readings}
+          <div className="menu-actions">{backButton(true)}</div>
+        </section>
+      )}
+      {view === "note" && notes && noteAbout && !thanked && (
+        <NoteForm notes={notes} about={{ from: "menu", ...noteAbout }} language={language} titleId="menu-title" onSent={() => setThanked(true)} onCancel={() => onView("list")} />
+      )}
+      {view === "note" && thanked && (
+        <section className="menu-card">
+          <h2 id="menu-title" role="status">
+            <Ui k="note.thanks" mode={language} />
+          </h2>
           <div className="menu-actions">{backButton(true)}</div>
         </section>
       )}

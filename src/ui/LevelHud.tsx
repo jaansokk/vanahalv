@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { MODES, type ModeId } from "../lib/language/modes";
 import type { Words as WordRuns } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
@@ -37,8 +36,8 @@ interface LevelHudProps {
   hint: WordRuns | null;
   /** The line shown, as words, with whether it says why an attempt failed and which line it is. */
   line: { words: WordRuns; failed: boolean; key: number } | null;
-  /** The ending's text, once the level has ended. */
-  ending: WordRuns | null;
+  /** Whether the level has ended, and ./TaleEnding.tsx stands over it. */
+  ended: boolean;
   /** A note about the game itself, as that progress isn't being kept, or null. */
   note?: WordRuns | null;
   /** Whether she is seen from the side, with the sky over her: the lines go up there, clear of her and of what lies below her. */
@@ -46,22 +45,12 @@ interface LevelHudProps {
   /** A passage just acted out, shown until closed or for a while, or null. */
   passage: PassageView | null;
   onClosePassage: () => void;
-  onAgain: () => void;
-  /** The way back to the camp from the ending, in place of playing again, for a level played in a dream. */
-  onCamp?: () => void;
   onMenu: () => void;
   /** A test level's fog switch, or null in a level without one. */
   fog?: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-export function LevelHud({ language, prompt, moment = null, reading = null, input, hint, line, ending, note = null, sky = false, passage, onClosePassage, onAgain, onCamp, onMenu, fog = null }: LevelHudProps) {
-  // The ending itself takes the focus, not its button, or a jump still being pressed as it comes would start the level over.
-  // Once, as it comes: its words are new at every render, and taking it again would take it from the button.
-  const end = useRef<HTMLDivElement>(null);
-  const ended = ending !== null;
-  useEffect(() => {
-    if (ended) end.current?.focus();
-  }, [ended]);
+export function LevelHud({ language, prompt, moment = null, reading = null, input, hint, line, ended, note = null, sky = false, passage, onClosePassage, onMenu, fog = null }: LevelHudProps) {
   return (
     <div className="hud" lang={MODES[language].tag} data-reading={reading !== null} data-sky={sky}>
       <div className="hud-top">
@@ -103,23 +92,10 @@ export function LevelHud({ language, prompt, moment = null, reading = null, inpu
           </span>
         </p>
       )}
-      {!reading && prompt !== null && ending === null && (
+      {!reading && prompt !== null && !ended && (
         <p className="level-prompt" data-moment={moment ?? undefined}>
           {input === "keys" && <kbd>E</kbd>} <Words words={prompt} mode={language} />
         </p>
-      )}
-      {ending !== null && (
-        <div ref={end} tabIndex={-1} className="level-ending" role="dialog" aria-labelledby="level-ending-title">
-          <h2 id="level-ending-title">
-            <Ui k="@done" mode={language} />
-          </h2>
-          <p>
-            <Words words={ending} mode={language} />
-          </p>
-          <button type="button" onClick={onCamp ?? onAgain}>
-            <Ui k={onCamp ? "@camp" : "@again"} mode={language} />
-          </button>
-        </div>
       )}
     </div>
   );

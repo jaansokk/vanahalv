@@ -33,9 +33,9 @@ if ! git merge-base --is-ancestor HEAD origin/main; then
 fi
 release=$(git rev-parse --short HEAD)
 
-# With analytics built in. Nobody is asked and nothing is recorded unless the service on the host collects:
-# see _specs/analytics.md. And without the measuring mode, which is for a test site, whatever the shell has set.
-VITE_ANALYTICS=on VANAHALV_BENCH= VANAHALV_BASE=$base npm run build
+# With analytics and notes built in. Nobody is asked and nothing is recorded, and no way to leave a note is
+# shown, unless the service on the host takes them: see _specs/analytics.md and _specs/notes.md. And without the measuring mode, which is for a test site, whatever the shell has set.
+VITE_ANALYTICS=on VITE_NOTES=on VANAHALV_BENCH= VANAHALV_BASE=$base npm run build
 
 COPYFILE_DISABLE=1 tar --no-xattrs -C dist -czf - . | ssh "$host" "set -e; cd $site; rm -rf 'releases/$release.new'; mkdir 'releases/$release.new'; tar -xzf - -C 'releases/$release.new'; chmod -R a+rX 'releases/$release.new'; if [ -e 'releases/$release' ]; then rm -rf 'releases/$release.new'; else mv 'releases/$release.new' 'releases/$release'; fi; touch 'releases/$release'"
 use "$release"

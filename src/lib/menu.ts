@@ -8,9 +8,9 @@ import type { Mode } from "./controls";
 
 /**
  * What the open menu shows: its list, the card of controls, the question before dreaming again, the
- * choice of language, or a level's passages so far.
+ * choice of language, a level's passages so far, or the form for a note to the game's makers.
  */
-export type MenuView = "list" | "controls" | "leave" | "language" | "readings";
+export type MenuView = "list" | "controls" | "leave" | "language" | "readings" | "note";
 
 /** Where the game stands when Esc or P is pressed, or something else might open the menu. */
 export interface Layers {
@@ -94,7 +94,7 @@ export function leaveFor(mode: Mode, phase: "dream" | "scene" | "over" | null): 
 }
 
 /** The items of the menu's list. */
-export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "records" | "app" | "fullscreen" | "leave" | "camp";
+export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "records" | "note" | "app" | "fullscreen" | "leave" | "camp";
 
 /** What else a menu has: the walk's card of controls, a level's passages, a level's way back to its last checkpoint, and from a level played in a dream the way back to the camp. */
 export interface MenuParts {
@@ -104,6 +104,8 @@ export interface MenuParts {
   camp?: boolean;
   /** Whether what happens in play is recorded for those who agree, so that the answer can be changed. */
   records?: boolean;
+  /** Whether the player can leave a note, as while the service takes them. */
+  note?: boolean;
   /** Whether it leads to how the game is installed, as at the camp in a phone's browser. */
   app?: boolean;
 }
@@ -111,8 +113,7 @@ export interface MenuParts {
 /**
  * The menu's list, in order. A level's passages when it has any, and its way back to the last
  * checkpoint while it is under way, the card of controls in the walk, the language always, what is
- * recorded where anything is, the way to install the game,
- * fullscreen only where the browser offers it, and the way out: back to the dream from a scene, or
+ * recorded where anything is, a note to leave, the way to install the game, fullscreen only where the browser offers it, and the way out: back to the dream from a scene, or
  * a level started again, and last the camp for a level played in a dream.
  */
 export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: MenuParts = { controls: true, readings: false }): MenuItem[] {
@@ -122,6 +123,7 @@ export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: Me
   if (parts.controls) items.push("controls");
   items.push("language");
   if (parts.records) items.push("records");
+  if (parts.note) items.push("note");
   if (parts.app) items.push("app");
   if (canFullscreen) items.push("fullscreen");
   if (leave) items.push("leave");

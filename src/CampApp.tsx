@@ -17,7 +17,7 @@ import { installAddress, levelAddress, spokenAddress } from "./lib/journey/addre
 import { beginDream, leaveDream, playAgain, readKept, type Changed } from "./lib/journey/dream";
 import { commit, dreamId } from "./lib/journey/follow";
 import type { Path, Telling } from "./lib/journey/paths";
-import { campOf } from "./lib/journey/stars";
+import { campOf, reachedOf, type Reached } from "./lib/journey/stars";
 import { lineText } from "./lib/journey/words";
 import type { ModeId } from "./lib/language/modes";
 import { keepLanguage, keepQuotes, localStore, startLanguage, startQuotes } from "./lib/language/preference";
@@ -75,6 +75,8 @@ export default function CampApp() {
   const [open, setOpen] = useState(false);
   const onOpen = useCallback(() => setOpen(true), []);
   const [asleep, setAsleep] = useState<Telling | null>(null);
+  // The finished tale whose ending is open again, over the camp's sky.
+  const [reached, setReached] = useState<Reached | null>(null);
   const [language, setLanguage] = useState<ModeId>(() => startLanguage(params.get("lang"), store, import.meta.env.DEV));
   const [quotes, setQuotes] = useState<QuotesId>(() => startQuotes(params.get("quotes"), store));
   useAppLanguage(language);
@@ -121,6 +123,7 @@ export default function CampApp() {
     const onShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       setKept(readKept(store));
+      setReached(null);
       setAsleep(null);
     };
     window.addEventListener("pageshow", onShow);
@@ -183,7 +186,7 @@ export default function CampApp() {
         {showStats && <Stats />}
       </Canvas>
       <div ref={covered}>
-        <CampHud camp={camp} language={language} quotes={quotes} screen={screen} paused={menu !== null} unsaved={unsaved} onPath={onPath} onSleep={sleep} onAgain={onAgain} onMenu={() => setMenu("list")} />
+        <CampHud camp={camp} language={language} quotes={quotes} screen={screen} paused={menu !== null} unsaved={unsaved} reached={reached} onPath={onPath} onSleep={sleep} onReached={(id) => setReached(kept.dream && reachedOf(kept.dream, id))} onBack={() => setReached(null)} onAgain={onAgain} onMenu={() => setMenu("list")} />
       </div>
       {menu && (
         <Menu
@@ -201,6 +204,7 @@ export default function CampApp() {
                 }
               : undefined
           }
+          noteAbout={{ level: reached?.telling.level ?? null, ending: reached?.ending ?? null, checkpoint: null }}
           onApp={offersApp ? () => leaveFor(installAddress(window.location)) : undefined}
           quotes={quotes}
           onQuotes={(q) => {
@@ -213,6 +217,7 @@ export default function CampApp() {
           onFullscreen={toggleFullscreen}
           onLeave={() => {
             setMenu(null);
+            setReached(null);
             change(leaveDream(kept));
           }}
           restoreFocus
