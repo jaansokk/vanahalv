@@ -245,6 +245,7 @@ export function Foreground() {
   }, []);
   const geo = useMemo(() => ({ trunk: spruceTrunk(), bush: bush() }), []);
   const mat = useMemo(() => new MeshStandardMaterial({ color: "#151311", roughness: 1 }), []);
+  useDispose(useMemo(() => [geo.trunk, geo.bush, mat], [geo, mat]));
   return (
     <>
       <Instanced geometry={geo.trunk} material={mat} items={items.trunks} colored={false} castShadow={false} />

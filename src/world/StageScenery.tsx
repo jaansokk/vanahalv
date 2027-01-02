@@ -1,6 +1,6 @@
 import { useGLTF } from "@react-three/drei";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, MeshStandardMaterial } from "three";
 import { libraryUrl } from "../lib/assets";
@@ -12,7 +12,7 @@ import { Awaited } from "./Awaited";
 import { HeritageBuilding } from "./HeritageBuildings";
 import { TextileRail } from "./HeritagePatterns";
 import { HeritageProps } from "./HeritageProps";
-import { prepareModel } from "./libraryModel";
+import { discardCopy, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Ledges } from "./Props";
 import { stageWater } from "./water";
@@ -52,6 +52,7 @@ function KitModel({ id, size }: { id: string; size: number }) {
     });
     return model;
   }, [gltf, id, size]);
+  useEffect(() => () => discardCopy(model), [model]);
   return <primitive object={model} />;
 }
 

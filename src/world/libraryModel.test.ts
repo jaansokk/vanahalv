@@ -1,6 +1,6 @@
 import { Bone, Box3, BoxGeometry, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Skeleton, SkinnedMesh } from "three";
 import { describe, expect, it } from "vitest";
-import { boundWhole, discardBones } from "./libraryModel";
+import { boundWhole, discardCopy } from "./libraryModel";
 
 describe("a library model out of view", () => {
   it("is left out whole, however its meshes are turned and scaled, and not while any of it may show", () => {
@@ -29,13 +29,15 @@ describe("a library model out of view", () => {
   });
 });
 
-it("lets go of a copy's bones, and not of the loaded model's shape", () => {
+it("lets go of a copy's bones and of each of its pieces, and not of the loaded model's shape", () => {
   const fox = new SkinnedMesh(new BoxGeometry());
   fox.bind(new Skeleton([new Bone()]));
   fox.skeleton.computeBoneTexture();
   const gone: string[] = [];
   fox.skeleton.boneTexture!.addEventListener("dispose", () => gone.push("bones"));
   fox.geometry.addEventListener("dispose", () => gone.push("shape"));
-  discardBones(new Group().add(fox, new Mesh()));
-  expect(gone).toEqual(["bones"]);
+  const ear = new Mesh();
+  for (const [piece, name] of [[fox, "fox"], [ear, "ear"]] as const) piece.addEventListener("dispose", () => gone.push(name));
+  discardCopy(new Group().add(fox.add(ear)));
+  expect(gone).toEqual(["bones", "fox", "ear"]);
 });

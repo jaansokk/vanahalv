@@ -47,9 +47,16 @@ export function boundWhole(model: Object3D, box: Box3): void {
   });
 }
 
-/** Lets go of what the bones of a copy hold on the chip. Its shapes and surfaces are the loaded model's, which the next copy wears too. */
-export function discardBones(model: Object3D): void {
-  model.traverse((o) => (o as Partial<SkinnedMesh>).skeleton?.dispose());
+/**
+ * Lets go of what a copy that is taken away holds on the chip: its bones, and what three keeps of each piece to
+ * draw it with. React Three Fiber does it for what it makes itself, and never for a `<primitive>`. The copy's
+ * shapes and surfaces are the loaded model's, which the next copy wears too.
+ */
+export function discardCopy(model: Object3D): void {
+  model.traverse((o) => {
+    (o as Partial<SkinnedMesh>).skeleton?.dispose();
+    o.dispose();
+  });
 }
 
 export interface PreparedModel {

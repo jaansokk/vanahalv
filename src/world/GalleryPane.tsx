@@ -15,7 +15,7 @@ import { HeritageBuilding, WalkInBuilding } from "./HeritageBuildings";
 import { PatternSwatch } from "./HeritagePatterns";
 import { HeritageProp } from "./HeritageProps";
 import type { Covering } from "../lib/walkIn";
-import { idleClip, MUTED, prepareModel } from "./libraryModel";
+import { discardCopy, idleClip, MUTED, prepareModel } from "./libraryModel";
 import { Floor, type Dug } from "./made/Floor";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
@@ -172,7 +172,13 @@ function LibraryModel({ entry, look, clip = null, onFramed }: Omit<PaneProps, "r
       if (idling) mixer.clipAction(idling).reset().play();
     };
   }, [box, clip, gltf, mixer]);
-  useEffect(() => () => void mixer.stopAllAction(), [mixer]);
+  useEffect(
+    () => () => {
+      mixer.stopAllAction();
+      discardCopy(model);
+    },
+    [mixer, model],
+  );
   useEffect(() => {
     if (box && framed) onFramed?.({ id: entry.id, box: framed, rest: box, clips: gltf.animations.map((a) => a.name) });
   }, [box, framed, entry.id, gltf, onFramed]);

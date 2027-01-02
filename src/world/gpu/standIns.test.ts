@@ -108,13 +108,19 @@ describe("what stands in for a level's things while it opens", () => {
 
   it("is let go of with the scene it was for, and what it wore is kept", () => {
     const [into, wood] = [new Scene(), new MeshStandardMaterial()];
-    const stands = standIns(scene(box(wood))) as Mesh[];
+    const trees = new InstancedMesh(new BoxGeometry(), wood, 3);
+    const stands = standIns(scene(box(wood), trees)) as Mesh[];
     drawnInTurn(into, stands, 2)();
     const gone: string[] = [];
-    stands[0]!.geometry.addEventListener("dispose", () => gone.push("shape"));
+    for (const s of stands) {
+      s.geometry.addEventListener("dispose", () => gone.push("shape"));
+      s.addEventListener("dispose", () => gone.push("stand"));
+    }
     wood.addEventListener("dispose", () => gone.push("wood"));
+    // The trees are still there, and so are their places.
+    trees.instanceMatrix.addEventListener("dispose" as never, () => gone.push("places"));
     discard(stands);
-    expect(gone).toEqual(["shape"]);
+    expect(gone).toEqual(["shape", "stand", "shape", "stand"]);
     expect(into.children).toHaveLength(0);
   });
 });

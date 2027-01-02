@@ -130,5 +130,8 @@ export function discard(stands: readonly Object3D[]): void {
   for (const s of stands) {
     s.parent?.removeFromParent();
     (s as Drawn).geometry.dispose();
+    // What three keeps to draw it with goes only when it says so itself, as what it wears stays. Not by its own
+    // `dispose`, which would take away the places it shares with a thing drawn many times.
+    s.dispatchEvent({ type: "dispose" });
   }
 }

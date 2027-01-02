@@ -10,7 +10,7 @@ import { bankingOf } from "../lib/banking";
 import { bankOf, bendOf, facing, stand, turnsOf, type Heading } from "../lib/turning";
 import { useDetail } from "./detail";
 import { playerState } from "./input";
-import { discardBones, mutedFor, prepareModel } from "./libraryModel";
+import { discardCopy, mutedFor, prepareModel } from "./libraryModel";
 
 const DEG = Math.PI / 180;
 const DEBUG = new URLSearchParams(window.location.search).has("debug");
@@ -56,7 +56,7 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
   useEffect(
     () => () => {
       mixer.stopAllAction();
-      discardBones(model);
+      discardCopy(model);
     },
     [mixer, model],
   );
