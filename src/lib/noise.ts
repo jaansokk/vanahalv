@@ -14,7 +14,9 @@ const own = (i: number): number => fract(i * 0.3183099 + 0.1) * 17;
 
 /** The number from 0 to 1 of the cell of space at whole `x`, `y` and `z`. */
 export function cellNumber(x: number, y: number, z: number): number {
-  const [a, b, c] = [own(x), own(y), own(z)];
+  const a = own(x);
+  const b = own(y);
+  const c = own(z);
   return fract(a * b * c * (a + b + c));
 }
 
