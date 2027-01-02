@@ -18,6 +18,25 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 
 Three hands each pass to the chip as it is written. Keeping them back, to hand a whole picture over at once, was tried and taken out: on an iPhone 16 it made play no faster, and Safari refused some pictures (`Validation failure.`). It checks all that is handed over together, and refuses the whole of it if one piece is no longer good.
 
+## What a picture costs
+
+- What is worked out at each point of the picture costs the most, and not the number of triangles. Spend least on what covers much of the picture or lies in many layers over itself.
+- The chip has 33 ms for a picture at 30 a second. Play is worked out while it draws, so that costs nothing until it takes longer than the drawing. Only handing a picture over keeps the chip waiting, about 4 ms on an iPhone 16. Keep that short: with 3 ms more of waiting, a test page there fell from 43 pictures a second to 15.
+- Measure, then change. [The measuring mode](../bench/README.md) says how fast a place runs on a device, and what each part of it costs there.
+
+## What else WebGPU offers
+
+Three.js 0.188 has these, and the game doesn't use them yet. None has been tried here, so none is known to help. Try one when a measurement shows the cost that it takes away, and time it before and after on a phone.
+
+| What | What it is for | Worth a try when |
+| --- | --- | --- |
+| Render bundles: `BundleGroup` | Things that stand still are written down for the chip once, and handed over again as they are. After a change they need `needsUpdate`. Lights stay outside | Handing a picture over takes long, which `?bench` tells, with hundreds of still things in it |
+| Work on the chip without a picture: `renderer.compute` with `instancedArray` | Thousands of small things that move by rules, as dust, rain or a flock, worked out on the chip and never sent to it | Moving them takes much of the game's own work |
+| Drawing by the chip's own list: `setIndirect` with an `IndirectStorageBufferAttribute` | A step on the chip decides which plants of a group are seen, and only those are drawn | Many plants are drawn beyond the edges of the picture, or behind a hill |
+| Timing by the chip: `GPUTimer` | How long the passes between two moments took. Not every browser lets a page ask | A single pass is to be timed on a computer |
+
+WebGL 2 stands in for browsers without WebGPU. There a bundle brings nothing, a list by the chip isn't possible, and `compute` has less to work with. Whatever is built on these has to look right with `?webgl` too.
+
 ## Writing a shader
 
 - Add a new material to [building.test.ts](building.test.ts). It fails on anything three complains about.
