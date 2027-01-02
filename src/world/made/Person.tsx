@@ -19,6 +19,7 @@ import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
 import type { HoldNow } from "../../lib/level/holding";
 import type { Water } from "../../lib/level/melting";
+import { ahead } from "../ahead";
 import type { Look } from "../GalleryPane";
 import { willWear } from "../gpu/standIns";
 import { Icing } from "../ice";
@@ -81,6 +82,15 @@ function personOf(figure: MadeFigure, body: Object3D, clips: readonly AnimationC
   made.set(figure.id, { of: figure, person });
   return person;
 }
+
+/** Works out each of a person's movements, one at a time: also as they go with it, and with their stick put down. */
+const movementsOf = (person: Made): (() => void)[] =>
+  [() => person.tables, ...(person.design.stick ? [person.handsFree] : [])].flatMap((tables) =>
+    ["leap", ...Object.keys(person.design.moves)].map((name) => () => {
+      tables().get(name);
+      tables().going(name);
+    }),
+  );
 
 /** The game's plain dark tone for a figure, seen from inside too, since a hem and a sleeve are open. */
 const muted = new Map<MadeFigure["kind"], MeshStandardMaterial>();
@@ -173,6 +183,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
     return c;
   }, [person]);
   useEffect(() => () => copy.skeleton.dispose(), [copy]);
+  useEffect(() => ahead(...movementsOf(person)), [person]);
 
   // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
   const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);

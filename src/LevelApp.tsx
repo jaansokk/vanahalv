@@ -108,11 +108,13 @@ import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } fr
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
 import { serif } from "./ui/serif";
+import { puffPictures } from "./ui/smoke";
 import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
 import { saysUpright, screenNow, useScreen, watchScreen, watchTurn } from "./ui/screen";
 import { gpu } from "./world/gpu/renderer";
+import { ahead } from "./world/ahead";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { sampleBurst } from "./world/Burst";
 import { CameraRig } from "./world/CameraRig";
@@ -549,6 +551,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const follow = module.landscape ? feetNow : undefined;
   const indoorsNow = useCallback(() => module.locations.find((l) => l.id === locationRef.current)?.kind === "interior", [module]);
   const urls = useMemo(() => levelModelUrls(module), [module]);
+  // The smoke of the books' words, before the first is opened.
+  useEffect(() => ahead(puffPictures), []);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
   // then: their doors held shut, whatever the save says. The save itself is unchanged.
   const [closed, setClosed] = useState<ReadonlySet<Id>>(NONE);

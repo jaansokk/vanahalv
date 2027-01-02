@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Object3D } from "three";
+import { getAhead } from "./ahead";
 import { drawnInTurn, standIns } from "./gpu/standIns";
 
 /** How many frames the world is drawn unseen first: by then Elli stands in her place, the picture has come to her, and everyone else is in. */
@@ -9,11 +10,14 @@ const FRAMES = 10;
 const MAKES = 6;
 /** For how many kinds of things in each frame. */
 const EACH = 8;
+/** For how many ms in each frame what play will ask for is worked out beforehand (./ahead.ts). */
+const AHEAD_MS = 12;
 
 /**
  * Tells once the world, all its models loaded, has been drawn for a few frames and can be shown. All its shaders
  * are made among them (./gpu/standIns.ts), and not as a thing first comes into sight, when play would stand
- * still for it. `coming` makes one of each kind that isn't in the world yet and may come into it.
+ * still for it. What else would hold play up is done among them too (./ahead.ts). `coming` makes one of each
+ * kind that isn't in the world yet and may come into it.
  */
 export function Opening({ onOpen, coming }: { onOpen: () => void; coming?: () => readonly Object3D[] }) {
   const scene = useThree((s) => s.scene);
@@ -27,7 +31,8 @@ export function Opening({ onOpen, coming }: { onOpen: () => void; coming?: () =>
       made.current = { stands, all: drawnInTurn(scene, stands, EACH) };
     }
     // Until they are all made, its frames don't count.
-    if (!made.current.all()) drawn.current = Math.min(drawn.current, FRAMES - 1);
+    const ready = getAhead(AHEAD_MS);
+    if (!made.current.all() || !ready) drawn.current = Math.min(drawn.current, FRAMES - 1);
     else if (drawn.current === FRAMES) onOpen();
   });
   return null;

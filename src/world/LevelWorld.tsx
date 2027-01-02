@@ -25,9 +25,10 @@ import { glidersOf } from "../lib/level/moments";
 import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
-import { madeCover } from "../lib/made/cover";
+import { coversOf, madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
+import { ahead } from "./ahead";
 import { Appearing, ghostOf, useAppeared } from "./Appearing";
 import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
@@ -263,6 +264,7 @@ export function Occlusion({ module, shot: shotNow, world, rounds, lost }: Occlus
   const shownWorld = useRef(world);
   shownWorld.current = world;
   const cover = useMemo(() => madeCover(module, world), [module, world]);
+  useEffect(() => ahead(...coversOf(module)), [module]);
   const now = useRef<Concealment>(SEEN);
   const fades = useRef<Fades | null>(null);
   useEffect(() => {
