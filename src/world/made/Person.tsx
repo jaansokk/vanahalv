@@ -19,10 +19,12 @@ import { findPerson } from "../../lib/made/catalogue";
 import type { MadeFigure } from "../../lib/made/contract";
 import type { HoldNow } from "../../lib/level/holding";
 import type { Water } from "../../lib/level/melting";
+import { ahead } from "../ahead";
 import type { Look } from "../GalleryPane";
-import { Icing } from "../ice";
-import { MUTED } from "../libraryModel";
-import { shaderOf } from "../RoomLight";
+import { willWear } from "../gpu/standIns";
+import { Icing, mayMelt } from "../ice";
+import { discardCopy, MUTED } from "../libraryModel";
+import { seeThrough, showsBy } from "../seeThrough";
 import { materialOf } from "./materials";
 
 // A made person: a mesh built in code from a description (../../lib/figures/person.ts), on a skeleton
@@ -68,6 +70,8 @@ export interface PersonProps {
   /** How tall it stands here, in metres. */
   height: number;
   motion: () => PersonMotion;
+  /** Whether it may turn to water here, so that what it wears then is ready. */
+  melts?: boolean;
   /** Told each frame of their bones as they are drawn, whose places `to` takes into the world. */
   drawn?: (bones: ReadonlyMap<string, Object3D>, to: Matrix4) => void;
 }
@@ -81,6 +85,15 @@ function personOf(figure: MadeFigure, body: Object3D, clips: readonly AnimationC
   made.set(figure.id, { of: figure, person });
   return person;
 }
+
+/** Works out each of a person's movements, one at a time: also as they go with it, and with their stick put down. */
+const movementsOf = (person: Made): (() => void)[] =>
+  [() => person.tables, ...(person.design.stick ? [person.handsFree] : [])].flatMap((tables) =>
+    ["stand", "leap", ...Object.keys(person.design.moves)].map((name) => () => {
+      tables().get(name);
+      tables().going(name);
+    }),
+  );
 
 /** The game's plain dark tone for a figure, seen from inside too, since a hem and a sleeve are open. */
 const muted = new Map<MadeFigure["kind"], MeshStandardMaterial>();
@@ -155,7 +168,7 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
-function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
+function Standing({ figure, look, tone = figure.kind, height, motion, melts = false, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
   const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
@@ -170,20 +183,19 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
     c.step(0, ask.current(), size);
     return c;
   }, [person]);
-  useEffect(() => () => copy.skeleton.dispose(), [copy]);
+  useEffect(() => () => discardCopy(copy.mesh), [copy]);
+  useEffect(() => ahead(...movementsOf(person)), [person]);
 
-  // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
+  // Its own surfaces, or the game's one tone.
   const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);
-  const fading = useRef<MeshStandardMaterial[] | null>(null);
+  const faded = useMemo(() => (Array.isArray(material) ? material.map(seeThrough) : seeThrough(material)), [material]);
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => {
     copy.mesh.material = material;
-    return () => {
-      icing.step(null, () => null);
-      for (const m of fading.current ?? []) m.dispose();
-      fading.current = null;
-    };
+    willWear(copy.mesh, seeThrough);
+    return () => void icing.step(null, () => null);
   }, [copy, icing, material]);
+  useEffect(() => (melts ? mayMelt(() => copy.mesh) : undefined), [copy, melts]);
 
   useFrame((_, rawDt) => {
     const now = ask.current();
@@ -206,13 +218,8 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
       return;
     }
     if (shown < 1) {
-      fading.current ??= [material].flat().map((m) => {
-        const faded = Object.assign(m.clone(), { transparent: true });
-        shaderOf(m, faded);
-        return faded;
-      });
-      for (const m of fading.current) m.opacity = shown;
-      mesh.material = Array.isArray(material) ? fading.current : fading.current[0]!;
+      showsBy(mesh, shown);
+      mesh.material = faded;
     } else mesh.material = material;
     // Half gone, it casts no shadow.
     mesh.castShadow = shown > 0.5;

@@ -1,9 +1,13 @@
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode, Suspense, lazy, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "./installing";
 import { screenOf, type Screen } from "./lib/journey/address";
+import { localStore, startLanguage } from "./lib/language/preference";
 import { readLevelOptions } from "./lib/level/options";
+import { onLost, tryAgain } from "./lost";
 import { DreamTitle } from "./ui/DreamTitle";
+import { LostPicture } from "./ui/LostPicture";
 import "./styles.css";
 
 // Each screen loads only when the page's address opens it (./lib/journey/address.ts).
@@ -19,7 +23,7 @@ const FiguresApp = lazy(() => import("./FiguresApp"));
 // ?made=ID shows a made asset from several sides at once, to judge it by (./MadeApp.tsx).
 const MadeApp = lazy(() => import("./MadeApp"));
 
-const SCREENS: Record<Screen, () => JSX.Element> = {
+const SCREENS: Record<Screen, () => ReactElement> = {
   camp: () => <CampEntry />,
   walk: () => <App />,
   level: () => <LevelApp options={levelOptions} />,
@@ -27,11 +31,22 @@ const SCREENS: Record<Screen, () => JSX.Element> = {
   made: () => <MadeApp />,
 };
 
+/** The level whose tale's name stands on the dark until its world is there, in a dream. */
+const titled = levelOptions.dream && levelOptions.level;
+
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
-createRoot(root).render(
+const page = createRoot(root);
+page.render(
   <StrictMode>
     <Suspense fallback={null}>{SCREENS[screenOf(window.location.search)]()}</Suspense>
-    {levelOptions.dream && levelOptions.level && <DreamTitle level={levelOptions.level} lang={levelOptions.lang} />}
+    {titled && <DreamTitle level={titled} lang={levelOptions.lang} />}
   </StrictMode>,
 );
+// The whole game makes way, and at once, so that nothing of it goes on unseen or asks for the graphics again: for
+// the message, or for the dark that the page begins with, with the tale's name on it in a dream.
+onLost((asks) => {
+  const lang = new URLSearchParams(window.location.search).get("lang");
+  const dark = titled ? <DreamTitle level={titled} lang={lang} /> : null;
+  flushSync(() => page.render(asks ? <LostPicture mode={startLanguage(lang, localStore(), import.meta.env.DEV)} onAgain={tryAgain} /> : dark));
+});

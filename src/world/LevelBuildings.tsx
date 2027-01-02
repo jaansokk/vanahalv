@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import type { Group } from "three";
 import { quarterOf, snowIn } from "../lib/level/building";
 import type { BuildingDef, Id, LevelModule, WorldState } from "../lib/level/contract";
@@ -22,9 +22,8 @@ function Part({ building, part, covering, snows, lying, hiddenFrom }: { building
   );
 }
 
-function Placed({ module, def, building, world }: { module: LevelModule; def: BuildingDef; building: WalkIn; world: WorldState }) {
+const Placed = memo(function Placed({ module, def, building, lying }: { module: LevelModule; def: BuildingDef; building: WalkIn; lying?: RoofSnow }) {
   const snows = useMemo(() => (def.snow ? [def.snow, ...Object.values(def.snow.states ?? {})] : []), [def]);
-  const lying = def.snow && snowIn(def.snow, world);
   const parts = useMemo(
     () =>
       building.parts.flatMap((part) => {
@@ -40,14 +39,14 @@ function Placed({ module, def, building, world }: { module: LevelModule; def: Bu
       ))}
     </group>
   );
-}
+});
 
 export function LevelBuildings({ module, world }: { module: LevelModule; world: WorldState }) {
   return (
     <>
       {module.buildings?.map((def) => {
         const building = WALK_INS.find((b) => b.id === def.building);
-        return building && <Placed key={def.id} module={module} def={def} building={building} world={world} />;
+        return building && <Placed key={def.id} module={module} def={def} building={building} lying={def.snow && snowIn(def.snow, world)} />;
       })}
     </>
   );

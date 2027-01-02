@@ -33,15 +33,6 @@
   font: inherit;
 }
 
-/* While it measures it takes every tap, so one that keeps the screen awake moves nothing in play. */
-.bench[data-at="running"]::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: auto;
-  touch-action: none;
-}
-
 .bench[data-at="done"] {
   top: 0;
   overflow: auto;

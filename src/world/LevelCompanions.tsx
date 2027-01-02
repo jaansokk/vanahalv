@@ -11,7 +11,7 @@ import { inHandsOf, palmsOn } from "../lib/level/bearing";
 import { BODY } from "../lib/level/bodies";
 import { bodyAt, COMPANIONS, companionTurns, figureInFrame, gone, heightIn, onIce, stepCompany, type Company } from "../lib/level/companions";
 import type { CompanionDef, Id, LevelModule, LevelState, WorldState } from "../lib/level/contract";
-import { waterOf, type Water } from "../lib/level/melting";
+import { waterOf, whoMelts, type Water } from "../lib/level/melting";
 import { countedOf } from "../lib/level/moments";
 import { moverParts, roundsAt, type Rounds } from "../lib/level/movers";
 import type { Treading } from "../lib/level/tracks";
@@ -27,9 +27,10 @@ import { ICE } from "../lib/traversal/ice";
 import { bankOf, bendOf, round, type Turns } from "../lib/turning";
 import { useDetail } from "./detail";
 import { elliNow, playerState } from "./input";
-import { Icing } from "./ice";
+import { Icing, mayMelt } from "./ice";
 import { bearers } from "./inHands";
-import { cameraNow, fade } from "./LevelGuidance";
+import { willWear } from "./gpu/standIns";
+import { cameraNow, fade, fadedFrom } from "./LevelGuidance";
 import { PUT } from "./LevelWorld";
 import { mutedFor, ownCopies, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
@@ -171,6 +172,7 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
   const seat = moves?.sit?.seat;
   const half = Math.max(0.01, height / 2 - BODY.figure);
   const turns = companionTurns(module, def.id);
+  const melts = useMemo(() => whoMelts(module).has(def.id), [module, def]);
   useEffect(() => () => void bearers.delete(def.id), [def.id]);
   // What has no feet, or flies, leaves no prints.
   const footless = turns !== null && (turns.free || turns.air > 0);
@@ -255,10 +257,10 @@ function LevelCompanion({ module, def, company, has }: { module: LevelModule; de
         <ModelBoundary key={def.asset} id={def.asset} fallback={null}>
           {made !== null ? (
             <group ref={figure}>
-              <Person id={made} look={detail ? "own" : "game"} height={height} drawn={(bones, to) => void (feet.current = walks.asked ? feetOf(bones, group.current!.position.y, to) : null)} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true || gait.current.short, short: gait.current.short, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat, bears: has.bears })} />
+              <Person id={made} look={detail ? "own" : "game"} height={height} melts={melts} drawn={(bones, to) => void (feet.current = walks.asked ? feetOf(bones, group.current!.position.y, to) : null)} motion={() => ({ does: doesNow(gait.current, moves), holds: gait.current.holds, water: gait.current.water, speed: Math.max(gait.current.speed, gait.current.seated.speed), walks: def.walks === true || gait.current.short, short: gait.current.short, leaps: gait.current.leaps, shown: gait.current.shown, bareheaded: has.bareheaded, handsFree: has.handsFree, hat: has.hat, bears: has.bears })} />
             </group>
           ) : (
-            <CompanionFigure def={def} height={height} gait={gait} turns={turns} />
+            <CompanionFigure def={def} height={height} gait={gait} turns={turns} melts={melts} />
           )}
         </ModelBoundary>
       </group>
@@ -277,8 +279,8 @@ export function LevelCompanions({ module, company, world }: { module: LevelModul
   );
 }
 
-/** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. */
-function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait>; turns: Turns | null }) {
+/** A companion's library figure, in the cast's muted tone, scaled to `height` with its feet on the ground, going as `gait` says. `melts` is whether it may turn to water. */
+function CompanionFigure({ def, height, gait, turns, melts }: { def: CompanionDef; height: number; gait: MutableRefObject<Gait>; turns: Turns | null; melts: boolean }) {
   const figure = FIGURES.find((f) => `library:${f.id}` === def.asset)!;
   const gltf = useGLTF(libraryUrl(figure.path));
   const detail = useDetail();
@@ -293,6 +295,7 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
     model.position.y = foot;
     const meshes: Mesh[] = [];
     model.traverse((o) => void ((o as Mesh).isMesh && meshes.push(o as Mesh)));
+    willWear(model, fadedFrom);
     return { model, mixer, materials, meshes, carrier: !turns ? null : turns.air > 0 ? bankingOf(model) : turns.free ? null : footingOf(model), moves: clipMoves(mixer, gltf.animations, model, figureClips(gltf.animations.map((c) => c.name), height, figure.gaits), turns !== null) ?? limbsOf(model, foot, height) };
   }, [gltf, height, figure, turns, detail]);
   useEffect(
@@ -302,6 +305,7 @@ function CompanionFigure({ def, height, gait, turns }: { def: CompanionDef; heig
     },
     [mixer, materials],
   );
+  useEffect(() => (melts ? mayMelt(() => model) : undefined), [model, melts]);
   useEffect(() => {
     const l = gait.current;
     const icing = new Icing();

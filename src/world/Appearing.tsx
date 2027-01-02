@@ -1,10 +1,9 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { Box3, Color, Group, Mesh, MeshStandardMaterial, Vector3, type Material } from "three";
+import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Box3, Color, Group, Mesh, Vector3, type Material, type MeshStandardMaterial } from "three";
 import { APPEARS, appearing, puff } from "../lib/level/bursts";
 import type { ObjectDef } from "../lib/level/contract";
 import { Burst } from "./Burst";
-import { shaderOf } from "./RoomLight";
 
 // A thing that comes out of a puff of smoke, all light at first (../lib/level/contract.ts
 // `ObjectDef.appears`). Only how it is drawn: for the rules it is there from the first.
@@ -24,10 +23,12 @@ export function useAppeared(hidden: boolean): MutableRefObject<boolean> {
   return due;
 }
 
+/** Whether light falls on it: on three's own lit material and on the game's (./gpu/lit.ts), which isn't one of that class. */
+export const isLit = (m: Material): m is MeshStandardMaterial => (m as MeshStandardMaterial).isMeshStandardMaterial === true;
+
 /** A material that shows as much as it is told, in place of one that other things share. */
 export function ghostOf(m: Material): Material {
   const g = m.clone();
-  shaderOf(m, g);
   g.transparent = true;
   return g;
 }
@@ -53,8 +54,7 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     }
     ghosts.current = null;
   };
-  useEffect(() => end, []);
-  useFrame((_, dt) => {
+  const step = (dt: number) => {
     const g = ref.current;
     if (due.current) {
       due.current = false;
@@ -62,6 +62,8 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     }
     if (!g || gone.current >= seconds) return;
     if (!ghosts.current) {
+      // As it is mounted nothing has told it yet where it stands.
+      g.updateWorldMatrix(true, false);
       const wide = new Box3().setFromObject(g).getSize(new Vector3());
       setSize(Math.max(wide.x, wide.y, wide.z));
       ghosts.current = [];
@@ -77,12 +79,18 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     const { shows, glows } = appearing(gone.current, seconds);
     for (const { own, ghost } of ghosts.current) {
       ghost.opacity = own.opacity * shows;
-      if (ghost instanceof MeshStandardMaterial && own instanceof MeshStandardMaterial) {
+      if (isLit(ghost) && isLit(own)) {
         ghost.emissive.copy(own.emissive).lerp(LIGHT, glows);
         ghost.emissiveIntensity = own.emissiveIntensity * (1 - glows) + 1.1 * glows;
       }
     }
-  });
+  };
+  // It is drawn before its first frame, so it is given its look as it is mounted, or it would show whole for a picture.
+  useLayoutEffect(() => {
+    step(0);
+    return end;
+  }, []);
+  useFrame((_, dt) => step(dt));
   return (
     <>
       <group ref={ref}>{children}</group>

@@ -7,7 +7,7 @@
 import { Stats } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { flushSync } from "react-dom";
 import type { WebGLRenderer } from "three";
 import { analytics, useAnswer } from "./analytics";
@@ -34,8 +34,8 @@ import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./li
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, takes, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { setOff, wayOff } from "./lib/level/leaving";
-import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
-import { waterOf } from "./lib/level/melting";
+import { createLifecycle, loading, readingNow, running, staging } from "./lib/level/lifecycle";
+import { waterOf, whoMelts } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
 import { asideFor, awayIn, carriedIn, darkIn, doesIn, glidingIn, heldIn, holdingIn, leavesIn, ontoIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
 import { haulIn, haulSpot, takenIn } from "./lib/level/grapple";
@@ -95,12 +95,14 @@ import { validateLevel, type LevelProblem, type LevelValidation } from "./lib/le
 import { WORK_ARM, toolOf, topOf } from "./lib/level/work";
 import type { LookTarget } from "./lib/look";
 import { madeId } from "./lib/made/catalogue";
+import { coversOf } from "./lib/made/cover";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import type { TimeOfDay } from "./lib/timeOfDay";
 import { body as inPlay, paced, sized } from "./lib/traversal/body";
 import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { phoneUpright, wantsTouch } from "./lib/touch";
+import { leaveFor } from "./lost";
 import { AskFirst } from "./ui/AskFirst";
 import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
@@ -108,16 +110,20 @@ import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } fr
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
 import { serif } from "./ui/serif";
+import { puffPictures } from "./ui/smoke";
 import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
 import { saysUpright, screenNow, useScreen, watchScreen, watchTurn } from "./ui/screen";
+import { gpu } from "./world/gpu/renderer";
+import { ahead } from "./world/ahead";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
+import { sampleBurst } from "./world/Burst";
 import { CameraRig } from "./world/CameraRig";
 import { Effects } from "./world/Effects";
 import { ElliPlayer } from "./world/ElliPlayer";
 import { FrameSamples } from "./world/FrameSamples";
-import { Landscape } from "./world/landscape/Landscape";
+import { countryOf, Landscape } from "./world/landscape/Landscape";
 import { BENCH } from "./world/bench/mode";
 import { DayClock } from "./world/DayClock";
 import { setDetail } from "./world/detail";
@@ -126,21 +132,24 @@ import { glides } from "./world/glides";
 import { elliTakes, playerState } from "./world/input";
 import { RoomLight, feetNow } from "./world/RoomLight";
 import { LevelSweeps, SweepClock } from "./world/LevelSweeps";
-import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
+import { DeadEndStone, LevelActors, LevelMovers, LevelObjects, LevelShapes, LevelToCome, LevelWatcher, MoverClock, ObjectBody, Occlusion, assetUrl, concealedNow, facingNow, fadedShapes, feetPlace, hiddenShapes, levelModelUrls, type CloseView } from "./world/LevelWorld";
 import { Bite } from "./world/Bite";
 import { HandedThings } from "./world/HandedThings";
 import { CompanyClock, LevelCompanions } from "./world/LevelCompanions";
-import { Meltwater, type Melts } from "./world/Meltwater";
+import { Meltwater, sampleMeltwater, type Melts } from "./world/Meltwater";
 import { LevelGuidance } from "./world/LevelGuidance";
 import { LevelTracks } from "./world/LevelTracks";
+import { sampleIce } from "./world/ice";
 import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Rain } from "./world/Rain";
 import { Shaking, type Blow } from "./world/Shaking";
 import { ReadingClock, withBook } from "./world/Reading";
+import { askForPhotos } from "./world/surface";
 import { presses } from "./world/touch";
 import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
 import { Opening } from "./world/Opening";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -171,6 +180,8 @@ const WATCH_HEIGHT = 0.8;
 const store = BENCH ? BENCH.storage(localStore()) : localStore();
 /** `?fresh` starts a new playthrough, as the player's choice, instead of resuming the one kept. */
 const fresh = params.has("fresh");
+/** What may come into a level's world that isn't in it as it opens, one of each kind. */
+const comes = (module: LevelModule) => [sampleBurst(), ...(whoMelts(module).size > 0 ? [...sampleIce(), ...sampleMeltwater()] : [])];
 /** Whether the player asks for reduced motion, read as each failure shows. */
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 /** How long the note that progress isn't being kept stays. */
@@ -181,6 +192,8 @@ const QUOTE_LOWERS = -0.75;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
 const RESTORE_HOLD_MS = 600;
+/** The same each time, as the physics tells every body in the level of a new one. */
+const GRAVITY: [x: number, y: number, z: number] = [0, -9.81, 0];
 /** No room closed. */
 const NONE: ReadonlySet<Id> = new Set();
 
@@ -210,6 +223,8 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
     void loadLevel(id).then(async (loaded) => {
       if (!current) return;
       if (!loaded.ok) return setPhase({ phase: "problems", id, message: loaded.message, problems: [] });
+      // They are large, so they come while the level is checked and made.
+      if ((loaded.module as Partial<LevelModule> | null)?.landscape) askForPhotos();
       const validation = validateLevel(loaded.module, { file: id });
       if (!validation.ok) {
         console.error(`The level ${id} can't be played`, validation);
@@ -269,7 +284,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
 }
 
 /** From a level played in a dream back to the camp, which loads anew. */
-const toCamp = () => window.location.assign(campAddress(window.location));
+const toCamp = () => leaveFor(campAddress(window.location));
 
 interface LevelPlayProps {
   module: LevelModule;
@@ -543,6 +558,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const follow = module.landscape ? feetNow : undefined;
   const indoorsNow = useCallback(() => module.locations.find((l) => l.id === locationRef.current)?.kind === "interior", [module]);
   const urls = useMemo(() => levelModelUrls(module), [module]);
+  // What its land and its things are made of, while the models load.
+  const meanwhile = useCallback(() => [...countryOf(module), ...coversOf(module)], [module]);
+  // The smoke of the books' words, before the first is opened.
+  useEffect(() => ahead(puffPictures), []);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
   // then: their doors held shut, whatever the save says. The save itself is unchanged.
   const [closed, setClosed] = useState<ReadonlySet<Id>>(NONE);
@@ -1106,7 +1125,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   // page, turns it, and closes the book.
   const gate = useMemo(createPressGate, []);
   const act = useCallback((beside = false): void => {
-    if (pausedRef.current || showingRef.current || moment.current || performance.now() < holdUntil.current) return;
+    if (pausedRef.current || loading(life.watch) || showingRef.current || moment.current || performance.now() < holdUntil.current) return;
     if (reading.current) return takeReading(pressReading(reading.current));
     const mode = traversal.state.mode.kind;
     if (mode === "hang" || mode === "climb" || busy(traversal.gesture)) return;
@@ -1442,8 +1461,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     return watchTurn(onTurn);
   }, [open]);
 
-  // Loading isn't play, though the playthrough has begun: it is told as a stop of its own.
-  useEffect(() => analytics?.tell(open ? "release" : "hold", { why: "loading" }), [open]);
+  // Loading isn't play, though the playthrough has begun: nothing in it goes on before anybody sees it.
+  useEffect(() => {
+    life.emit(open ? { kind: "release", why: "loading" } : { kind: "hold", why: "loading" });
+  }, [life, open]);
 
   // The menu holds play while it is open, and so does the question to turn the phone.
   useEffect(() => {
@@ -1659,9 +1680,9 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
 
   return (
     <>
-      <Canvas shadows="soft" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={still ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
-        <Suspense fallback={null}>
-          <LoadModels urls={urls} onFailed={onModelFailed} />
+      <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
+        <LoadModels urls={urls} onFailed={onModelFailed} meanwhile={meanwhile}>
           <GlInfo into={glRef} />
           <DayClock daylight={daylight} settling={shown?.phase === "dark"} onTurned={onTurned} />
           <AtmosphereDriver mode="scene" view={view} target={lightNow} settling={shown?.phase === "dark"} above={module.landscape ? aboveNow : undefined} />
@@ -1673,9 +1694,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={() => (actedRef.current ? drawnNow() : shownNow())} grip={() => (traversal.pending ? gripped.current : null)} elli={() => ({ hold: traversal.hold, taken: traversal.taken?.now })} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={() => stagedState(module, shownNow(), moment.current?.staging ?? null)} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
-          <Physics gravity={[0, -9.81, 0]}>
+          <Physics gravity={GRAVITY}>
             <LevelShapes module={module} location={location} world={objectsWorld} />
             <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
+            {!open && <LevelToCome module={module} world={objectsWorld} />}
             <LevelActors module={module} />
             <LevelMovers module={module} rounds={rounds} />
             <LevelSweeps module={module} sweeps={sweeps} />
@@ -1688,13 +1710,14 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
               view={view}
               active
               paused={ended || paused || shown !== null}
-              held={() => moment.current !== null || reading.current !== null}
+              held={() => moment.current !== null || reading.current !== null || loading(life.watch)}
               targets={targets}
               debug={debug}
               traversal={traversal}
               seat={closeView}
               hidden={closeUp}
               glow
+              melts={whoMelts(module).has("elli")}
               basket={basket && basketState !== undefined ? <ObjectBody def={basket} state={basketState} carried /> : undefined}
             />
             {BENCH && <BENCH.Steps />}
@@ -1737,11 +1760,11 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           <Mist follow={follow} indoors={indoorsNow} />
           <Rain />
           <CameraRig mode="scene" view={view} settling={shown?.phase === "dark"} close={closeView} pose={cameraAt} aside={asideNow} jolt={joltNow} />
-          <Effects />
+          <Effects plays={!still} />
           <WorldClock redraw={still} />
           {answer === "yes" && <FrameSamples location={sampledAt} onSample={onSample} />}
-          <Opening onOpen={onOpen} />
-        </Suspense>
+          <Opening onOpen={onOpen} coming={() => comes(module)} />
+        </LoadModels>
         {showStats && <Stats />}
         {BENCH && <BENCH.Probe />}
       </Canvas>

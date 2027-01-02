@@ -64,7 +64,7 @@ See [dialogue](../src/lib/dialogue.ts), [ending](../src/lib/ending.ts) and the [
 
 ### Moving between scenes
 
-Picking a goal or taking an exit fades to a loading veil and suspends input. The first or next tale appears only after the screen is dark. Elli, camera, light and backdrop cut to the new scene under the veil. The side view waits up to the [backdrop readiness limit](../src/lib/readiness.ts) for the plate or its fallback. A request that returns without a scene can end the move immediately.
+Picking a goal or taking an exit fades to a loading veil and suspends input. The first or next tale appears only after the screen is dark. Elli, camera, light and backdrop cut to the new scene under the veil. The side view first waits up to the [backdrop readiness limit](../src/lib/readiness.ts) for the plate or its fallback. After that every view waits, for up to as long again, for the scene's models and [shaders](../src/world/gpu/README.md), so that none is first made during play. A request that returns without a scene can end the move immediately.
 
 The goal stays below the title. From the second scene on, the meter can show the estimated jumps remaining, the best chance available on the next jump and the trend from the previous scene. It describes the walk without recommending a particular exit. Missing or unfamiliar fields read as unknown and play continues.
 
@@ -157,6 +157,18 @@ Nothing stands at the top of the screen in play but the menu button: neither the
 
 The runtime checks each level before it plays and refuses a broken one with the reasons. A level's state is plain data, so a checkpoint and a save are copies of it. Levels made from tellings belong in this repository and its builds, in [a folder of their own](../src/lib/level/README.md#levels-made-from-tellings). The first is [Room for six](../src/lib/level/tellings/mjp01006.level.ts), `?level=mjp01006`, from a telling written down in 1937: Elli is the youngest of three brothers, and what waits along the road always has room for six. Its art, its readings and its picture of the devil are unreviewed. The second is [The keyhole](../src/lib/level/tellings/mjp01100.level.ts), `?level=mjp01100`, from a telling written down in 1938: two lost children are fed by a kind old woman who asks for a finger through the keyhole. Its art and its readings are unreviewed too. A level kept outside it loads on the local dev server only. The [level modules guide](../src/lib/level/README.md) documents the contract, its validation, where levels go and the tests. The [practice yard](../src/lib/level/fixtures/practice-yard.level.ts), the [traversal course](../src/lib/level/fixtures/traversal-course.level.ts), the [encounter trail](../src/lib/level/fixtures/encounter-trail.level.ts), the [sluice crossing](../src/lib/level/fixtures/sluice-crossing.level.ts), the [ferry landing](../src/lib/level/fixtures/ferry-landing.level.ts), the [cottage yard](../src/lib/level/fixtures/cottage-yard.level.ts), the [guided wood](../src/lib/level/fixtures/guided-wood.level.ts) and the [figure yard](../src/lib/level/fixtures/figure-yard.level.ts), a measuring yard for what she can hop onto, catch, reach, pass under and wade, the [animal meadow](../src/lib/level/fixtures/animal-meadow.level.ts), which shows the library's animals in both views, the [reading yard](../src/lib/level/fixtures/reading-yard.level.ts) of books to read, the [rope yard](../src/lib/level/fixtures/rope-yard.level.ts), where a rope sweeps over the ground for her to jump over and peg down, and the [made yard](../src/lib/level/fixtures/made-yard.level.ts), which holds everything [built in code](#examples-and-assets) once, are invented examples. The [level guide](../src/lib/level/README.md#ellis-measures) gives her measures, which levels are designed for.
 
+## When the picture is gone
+
+A browser can take the graphics away from a page, as a phone may when its memory runs short, and the picture is black from then on. The game then makes way at once, so that nothing is played or saved that nobody sees, and the page loads itself again, at the camp, in a level, in the walk, and while any of them opens. Meanwhile the screen is dark, as while any page loads, with the tale's name on it in a dream. A page that is out of sight loads itself once it is looked at again. One on its way to another page of the game doesn't, and the other one comes.
+
+- **A level** goes on from its save, as after any reload: from its last checkpoint, with no menu over it, in the same dream. The camp shows the dream as it was.
+- **The walk** isn't kept on the device, so a new one starts.
+- **Fullscreen** ends, as a page can't ask for it by itself.
+
+If it happens again within two minutes of such a reload, the page doesn't load itself once more. There is a message in the interface's language, with **Try again**, which loads the page. Two minutes are longer than a world has taken to open on a phone, so that one that is too much for a device can't be loaded over and over. The time of the last reload is kept in the tab's session storage. Where that can't be kept, or the device is offline, the message comes at the first loss. It comes too if the page is still there ten seconds after it was to go, as when the player stopped it with Esc, and where the browser gives the page no graphics at all, as Chrome does for about a minute and a half after it took them twice. It doesn't come on a page that the browser had kept and shows again, as by its Back, and that finds its graphics gone: another page may have loaded itself again for the same loss, so this one does too.
+
+See [the rule](../src/lib/lost.ts), [the message](../src/ui/LostPicture.tsx) and [what else can go wrong with a picture](../src/world/gpu/README.md#when-something-goes-wrong).
+
 ## Developer mode
 
 `?dev` enables the backdrop and light menus, view and screen switches, and the asset gallery. **V** switches view, **B** cycles backdrops, **T** cycles time of day and **M** switches between dream and scene. Shift reverses **B** and **T**. The regular Controls card includes these keys only in developer mode. See [developer controls](../src/lib/dev.ts).
@@ -174,7 +186,8 @@ These URL options also work without `?dev`.
 | `?stage=farmyard/sauna` | Pin a stage and optionally its variant. |
 | `?time=night&weather=rain` | Pin time of day, weather or both for a walk. |
 | `?debug`, `?stats`, `?heritage` | Show rig diagnostics, frame rate or heritage patterns. |
-| `?bench`, `?bench=CHECKPOINT` | Time play where Elli stands, or at a level's checkpoints, and try changes one at a time, or several together for minutes on end, to see what they save. On the dev server, and in builds made with `VANAHALV_BENCH=1`. See the [guide](../src/world/bench/README.md). |
+| `?bench`, `?bench=CHECKPOINT` | Show how many finished pictures a second reach the screen, and time two minutes of play, where Elli stands or at one of a level's checkpoints. On the dev server, and in builds made with `VANAHALV_BENCH=1`. See the [guide](../src/world/bench/README.md). |
+| `?webgl` | Draw with WebGL 2 instead of [WebGPU](../src/world/gpu/README.md), to compare. |
 | `?start=x,z`, `?face=degrees`, `?hold=KeyD,ShiftLeft` | Set a starting position, heading or held keys for checks and screenshots. |
 | `?level=ID`, `?vary=time:evening` | Play a [level](#levels) directly, with chosen variations for a new playthrough. |
 | `?level=ID&dream` | Play a level as part of [the dream](#the-camp-and-its-dreams) the device keeps, as the camp opens it. |

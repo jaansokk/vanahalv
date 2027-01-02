@@ -4,7 +4,7 @@
 // seconds of active play, if it is still current.
 import { describe, expect, it } from "vitest";
 import type { Id } from "./contract";
-import { createLifecycle, cueFor, follow, IDLE, isCurrent, readingNow, running, staging, tick, type CueFor, type Lifecycle, type Transition, type Watch } from "./lifecycle";
+import { createLifecycle, cueFor, follow, IDLE, isCurrent, loading, readingNow, running, staging, tick, type CueFor, type Lifecycle, type Transition, type Watch } from "./lifecycle";
 
 /** A stand-in guidance: one hint for the current objective after `after` seconds of active play. */
 function standIn(life: Lifecycle, after: number) {
@@ -181,6 +181,39 @@ describe("walking between locations", () => {
     expect(life.watch).toMatchObject({ step: 1, objective: "gate" });
     expect(isCurrent(cue, life.watch)).toBe(true);
     expect(follow(IDLE, { kind: "moved", from: "a", to: "b" })).toBe(IDLE);
+  });
+});
+
+describe("a level still loading", () => {
+  it("holds play from its beginning until it is there to be seen, and hints count from then", () => {
+    const life = createLifecycle();
+    const guide = standIn(life, 10);
+    life.emit(begin("bridge"));
+    life.emit({ kind: "hold", why: "loading" });
+    expect([running(life.watch), loading(life.watch)]).toEqual([false, true]);
+    guide.play(18);
+    expect(life.watch.active).toBe(0);
+    life.emit({ kind: "release", why: "loading" });
+    expect([running(life.watch), loading(life.watch)]).toEqual([true, false]);
+    guide.play(9);
+    expect(guide.shown).toEqual([]);
+    guide.play(1.5);
+    expect(guide.shown).toEqual(["bridge"]);
+  });
+
+  it("goes on loading whatever the menu or a hidden page does, and when play starts over from the menu meanwhile", () => {
+    const life = createLifecycle();
+    life.emit(begin("bridge"));
+    life.emit({ kind: "hold", why: "loading" });
+    life.emit({ kind: "hold", why: "menu" });
+    life.emit(begin("bridge"));
+    life.emit({ kind: "release", why: "menu" });
+    expect(life.watch.held).toEqual(["loading"]);
+    life.emit({ kind: "hold", why: "menu" });
+    life.emit({ kind: "release", why: "loading" });
+    expect([running(life.watch), loading(life.watch)]).toEqual([false, false]);
+    life.emit({ kind: "release", why: "menu" });
+    expect(running(life.watch)).toBe(true);
   });
 });
 

@@ -1,8 +1,7 @@
 import { Color, Vector3, Vector4 } from "three";
 import { ROOM_LIGHT, type Shining } from "../lib/level/roomLight";
-import { LAMPLIGHT } from "./highlights";
 
-// The rooms' light in three's shaders, and the uniforms every material taught it shares. See RoomLight.tsx.
+// What the rooms' light is now, for every lit material (./gpu/lit.ts) to light by. See RoomLight.tsx.
 
 export const ROOMS = ROOM_LIGHT.rooms;
 /** The sources a room has places for, and the places in all: each room's in turn, then those outside every room. */
@@ -14,6 +13,9 @@ export const uniforms = {
   uRoomMin: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   uRoomMax: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   uRoomCount: { value: 0 },
+  /** The box round all the rooms, or one that nothing is in while there are none. */
+  uRoomsLeast: { value: new Vector3(1e6, 1e6, 1e6) },
+  uRoomsMost: { value: new Vector3(-1e6, -1e6, -1e6) },
   uRoomFloor: { value: ROOM_LIGHT.floor },
   /** Each room's existing light, as the sky's light is measured: none unless the player has no way to light it. */
   uRoomExisting: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
@@ -21,6 +23,19 @@ export const uniforms = {
   /** Each source's colour by its strength, and its reach: 0 where no source shines. */
   uRoomSourceColour: { value: Array.from({ length: PLACES }, () => new Vector4()) },
 };
+
+/** The rooms to light by from now on, each from its lowest corner to its highest. */
+export function roomsAre(rooms: readonly { min: readonly [number, number, number]; max: readonly [number, number, number] }[]): void {
+  const { uRoomMin, uRoomMax, uRoomCount, uRoomsLeast, uRoomsMost } = uniforms;
+  // Nothing is as far off as this, and a shader has no infinity.
+  uRoomsLeast.value.setScalar(1e6);
+  uRoomsMost.value.setScalar(-1e6);
+  rooms.slice(0, ROOMS).forEach((r, i) => {
+    uRoomsLeast.value.min(uRoomMin.value[i]!.set(...r.min));
+    uRoomsMost.value.max(uRoomMax.value[i]!.set(...r.max));
+  });
+  uRoomCount.value = Math.min(ROOMS, rooms.length);
+}
 
 const colour = new Color();
 
@@ -39,81 +54,4 @@ export function shine(shining: readonly Shining[]): void {
     at.value[place]!.set(...s.at);
     colours.value[place]!.set(colour.r, colour.g, colour.b, s.reach);
   }
-}
-
-const VERTEX_COMMON = /* glsl */ `
-varying vec3 vRoomWorld;`;
-
-// After project_vertex, as worldpos_vertex does it, which three only compiles for some materials.
-const VERTEX_WORLD = /* glsl */ `
-{
-  vec4 roomWorld = vec4( transformed, 1.0 );
-  #ifdef USE_BATCHING
-    roomWorld = batchingMatrix * roomWorld;
-  #endif
-  #ifdef USE_INSTANCING
-    roomWorld = instanceMatrix * roomWorld;
-  #endif
-  vRoomWorld = ( modelMatrix * roomWorld ).xyz;
-}`;
-
-const FRAGMENT_COMMON = /* glsl */ `
-varying vec3 vRoomWorld;
-uniform vec3 uRoomMin[ ${ROOMS} ];
-uniform vec3 uRoomMax[ ${ROOMS} ];
-uniform int uRoomCount;
-uniform float uRoomFloor;
-uniform vec3 uRoomExisting[ ${ROOMS} ];
-uniform vec3 uRoomSourceAt[ ${PLACES} ];
-uniform vec4 uRoomSourceColour[ ${PLACES} ];
-// As roomAt in roomLight.ts.
-float roomIndexAt( vec3 p ) {
-  for ( int i = 0; i < ${ROOMS}; i ++ ) {
-    if ( i >= uRoomCount ) break;
-    if ( all( greaterThanEqual( p, uRoomMin[ i ] ) ) && all( lessThan( p, uRoomMax[ i ] ) ) ) return float( i );
-  }
-  return -1.0;
-}`;
-
-// After lights_fragment_maps: the sun's and the sky's light are summed by then, and no other light
-// has been added in a level's scene. A room's existing light joins the sky's, as light from no one
-// place, before three turns it into what is seen.
-const FRAGMENT_LIGHT = /* glsl */ `
-{
-  float roomHere = roomIndexAt( vRoomWorld );
-  if ( roomHere >= 0.0 ) {
-    reflectedLight.directDiffuse *= uRoomFloor;
-    reflectedLight.directSpecular *= uRoomFloor;
-    #if defined( RE_IndirectDiffuse )
-      irradiance *= uRoomFloor;
-      irradiance += uRoomExisting[ int( roomHere ) ];
-    #endif
-    #if defined( RE_IndirectSpecular )
-      radiance *= uRoomFloor;
-    #endif
-  }
-  vec3 roomNormal = inverseTransformDirection( geometryNormal, viewMatrix );
-  // Only this room's own sources, or those outside every room.
-  int roomFirst = ( roomHere < 0.0 ? ${ROOMS} : int( roomHere ) ) * ${SOURCES};
-  for ( int i = 0; i < ${SOURCES}; i ++ ) {
-    vec4 c = uRoomSourceColour[ roomFirst + i ];
-    if ( c.w <= 0.0 ) continue;
-    vec3 toLight = uRoomSourceAt[ roomFirst + i ] - vRoomWorld;
-    float d = length( toLight );
-    // Kept to what a pale thing can bear close by, before its turn from the light, so that its folds still show.
-    vec3 facing = softLight( c.rgb * getDistanceAttenuation( d, c.w, 2.0 ) * BRDF_Lambert( material.diffuseColor ), ${LAMPLIGHT.knee.toFixed(2)}, ${LAMPLIGHT.most.toFixed(2)} );
-    reflectedLight.directDiffuse += facing * saturate( dot( roomNormal, toLight / max( d, 1e-4 ) ) );
-  }
-}`;
-
-/** A lit material's shaders, taught the rooms' light: three's own chunks, each followed by the rooms' part. */
-export function roomShaders(vertexShader: string, fragmentShader: string): { vertexShader: string; fragmentShader: string } {
-  return {
-    vertexShader: vertexShader
-      .replace("#include <common>", `#include <common>${VERTEX_COMMON}`)
-      .replace("#include <project_vertex>", `#include <project_vertex>${VERTEX_WORLD}`),
-    fragmentShader: fragmentShader
-      .replace("#include <common>", `#include <common>${FRAGMENT_COMMON}`)
-      .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>${FRAGMENT_LIGHT}`),
-  };
 }

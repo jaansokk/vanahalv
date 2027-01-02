@@ -13,22 +13,20 @@
     "animals": "node scripts/animals/build.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "9.122.0",
-    "@react-three/fiber": "8.18.0",
-    "@react-three/postprocessing": "2.19.1",
-    "@react-three/rapier": "1.5.0",
-    "postprocessing": "6.37.3",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "three": "0.172.0"
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/rapier": "2.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
     "@types/node": "^22.20.7",
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
-    "@types/three": "0.172.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^5.2.0",
     "esbuild": "^0.28.2",
     "meshoptimizer": "^0.18.1",

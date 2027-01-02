@@ -74,9 +74,17 @@ export function hangOnArm(was: Hanging | null, { hoop, drawn, floor, handed }: B
     place.lerp(point.set(handed.at.x, handed.at.y, handed.at.z), handed.rests);
     turn.slerp(stood.setFromAxisAngle(UP, handed.yaw), handed.rests);
   }
-  drawn.parent.updateWorldMatrix(true, false);
-  drawn.matrixAutoUpdate = false;
-  drawn.matrix.copy(drawn.parent.matrixWorld).invert().multiply(world.compose(place, turn, ONE));
-  drawn.matrixWorldNeedsUpdate = true;
+  layAt(drawn, place, turn);
   return now;
 }
+
+/** Lays `drawn` there in the world, wherever what it hangs from is. */
+function layAt(drawn: Object3D, at: Vector3, turn: Quaternion): void {
+  drawn.parent!.updateWorldMatrix(true, false);
+  drawn.matrixAutoUpdate = false;
+  drawn.matrix.copy(drawn.parent!.matrixWorld).invert().multiply(world.compose(at, turn, ONE));
+  drawn.matrixWorldNeedsUpdate = true;
+}
+
+/** Lays the basket where it stands, turned by `yaw`, in radians, until her arm has it. */
+export const restAt = (drawn: Object3D, at: Vec3, yaw: number): void => layAt(drawn, place.set(at.x, at.y, at.z), stood.setFromAxisAngle(UP, yaw));

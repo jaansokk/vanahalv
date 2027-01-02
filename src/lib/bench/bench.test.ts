@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import level from "../level/fixtures/cottage-yard.level";
 import type { LevelModule } from "../level/contract";
 import { openPlaythrough } from "../level/saves";
+import six from "../level/tellings/mjp01006.level";
 import { around, codeWord, headed, middle, reportOf, saved, steady, steadyMean, stretchOf, verdict, type Device, type Frame, type PlaceResult, type Tried } from "./figures";
 import { apartStore, nextPlace, openAtCheckpoint, readBenchOptions, readKept } from "./options";
 import { partOf } from "./parts";
@@ -21,8 +22,15 @@ const device: Device = { agent: "A phone", screen: "734 × 329 at 3", scheme: "h
 describe("what ?bench asks for", () => {
   it("is nothing without it, where Elli stands with it alone, and the checkpoints it names", () => {
     expect(readBenchOptions("?level=x")).toBeNull();
-    expect(readBenchOptions("?level=x&bench")).toEqual({ places: [] });
-    expect(readBenchOptions("?bench=one,%20two,")).toEqual({ places: ["one", "two"] });
+    expect(readBenchOptions("?level=x&bench")).toEqual({ places: [], solved: [], joined: false, sharp: null, cap: null, pages: null, cold: false });
+    expect(readBenchOptions("?bench=one,%20two,")).toEqual({ places: ["one", "two"], solved: [], joined: false, sharp: null, cap: null, pages: null, cold: false });
+    expect(readBenchOptions("?bench=one&solved=a,b&joined")).toEqual({ places: ["one"], solved: ["a", "b"], joined: true, sharp: null, cap: null, pages: null, cold: false });
+    expect(readBenchOptions("?bench&sharp=1.5")?.sharp).toBe(1.5);
+    expect(readBenchOptions("?bench&cap=30")?.cap).toBe(30);
+    expect(readBenchOptions("?bench&cap=0")?.cap).toBeNull();
+    expect(readBenchOptions("?bench&cold")?.cold).toBe(true);
+    for (const [asked, pages] of [["2", 2], ["0", 0], ["2.5", 2], ["", null], ["9", null], ["x", null]] as const) expect(readBenchOptions(`?bench&pages=${asked}`)?.pages).toBe(pages);
+    for (const no of ["", "x", "0", "-1", "40"]) expect(readBenchOptions(`?bench&sharp=${no}`)?.sharp).toBeNull();
   });
 
   it("goes on to the next place after a reload, for the same address only", () => {
@@ -37,16 +45,26 @@ describe("what ?bench asks for", () => {
 });
 
 describe("where a level opens to be measured", () => {
+  const asIs = { solved: [], joined: false };
+
   it("is the checkpoint asked for, with the rest as the level starts", () => {
     const last = module.checkpoints.at(-1)!.id;
-    const opened = openAtCheckpoint(module, last, {}, new Date(0));
+    const opened = openAtCheckpoint(module, last, asIs, {}, new Date(0));
     if (!opened.ok) throw new Error(opened.message);
     expect(opened.opened.state.checkpoint).toBe(last);
     expect(opened.opened.how).toBe("new");
     // A checkpoint the level hasn't got is refused, with the ones it has.
-    const wrong = openAtCheckpoint(module, "nowhere", {}, new Date(0));
+    const wrong = openAtCheckpoint(module, "nowhere", asIs, {}, new Date(0));
     expect(wrong.ok).toBe(false);
     if (!wrong.ok) for (const c of module.checkpoints) expect(wrong.message).toContain(c.id);
+  });
+
+  it("has what is said to be solved solved, and everyone who goes with Elli with her", () => {
+    const opened = openAtCheckpoint(six as LevelModule, "to-the-clearing", { solved: ["pond-drained"], joined: true }, {}, new Date(0));
+    if (!opened.ok) throw new Error(opened.message);
+    const { world } = opened.opened.state;
+    expect(world.solved).toContain("pond-drained");
+    expect(Object.values(world.companions ?? {}).map((c) => c.doing)).toEqual(Array(5).fill("following"));
   });
 
   it("reads the player's save and never writes over it", () => {

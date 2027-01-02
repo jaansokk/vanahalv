@@ -5,7 +5,7 @@
 import type { Told } from "../journey/dream";
 import type { LanguageMode } from "../language/modes";
 import type { Id } from "../level/contract";
-import type { HoldReason, Transition } from "../level/lifecycle";
+import type { Transition } from "../level/lifecycle";
 
 export type System = "ios" | "android" | "mac" | "windows" | "linux" | "other";
 export type Browser = "safari" | "chrome" | "edge" | "firefox" | "samsung" | "other";
@@ -54,9 +54,8 @@ export interface EventData {
   "level-ended": InLevel;
   /** `joined` is a playthrough under way as the player said yes. */
   begin: Omit<Of<"begin">, "how"> & { how: "new" | "resumed" | "joined" };
-  /** The playthrough's own reasons, and `loading`, from its beginning until the level is there to be seen. */
-  hold: { why: HoldReason | "loading" };
-  release: { why: HoldReason | "loading" };
+  hold: Of<"hold">;
+  release: Of<"release">;
   checkpoint: Of<"checkpoint">;
   entered: Of<"entered">;
   moved: Of<"moved">;

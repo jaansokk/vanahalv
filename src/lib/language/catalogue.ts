@@ -75,6 +75,10 @@ const EN: Copy = {
     // Over a level on a phone held upright, and for one whose picture doesn't turn with it.
     "@turn-phone": "Turn your phone sideways.",
     "@turn-phone-locked": "If the picture doesn't turn, switch off your phone's rotation lock.",
+    // In the game's place, where the device stopped drawing it again soon after the page was loaded for that.
+    "lost.picture": "The picture is gone.",
+    "lost.note": "Your device couldn't go on drawing the game. It can help to wait a little or close other apps.",
+    "lost.again": "Try again",
     // The menu.
     "menu.button": "Menu (Esc)",
     "menu.title": "Paused",
@@ -312,6 +316,9 @@ const ET: Copy = {
     "@save-failed": "See seade ei hoia praegu sinu edenemist. Mäng jätkub.",
     "@turn-phone": "Pööra telefoni.",
     "@turn-phone-locked": "Kui pilt ei pöördu, lülita telefoni pöördelukk välja.",
+    "lost.picture": "Pilt kadus ära.",
+    "lost.note": "Sinu seade ei jaksanud mängu edasi joonistada. Abiks võib olla veidi oodata või teised rakendused sulgeda.",
+    "lost.again": "Proovi uuesti",
     "menu.button": "Menüü (Esc)",
     "menu.title": "Paus",
     "menu.resume": "Jätka",

@@ -2,14 +2,15 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
 import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
 import { glowWith } from "./glow";
-import { Icing } from "./ice";
+import { restAt } from "./hangOnArm";
+import { Icing, mayMelt } from "./ice";
 import { traverseFrame, type TraversalSetup } from "./traverse";
 
 /** The grown Elli's take-off speed, `paced` for Elli's body. */
@@ -49,6 +50,8 @@ interface ElliPlayerProps {
   hidden?: boolean;
   /** In a level: a glow of her that shows through what fully hides her (./glow.ts). */
   glow?: boolean;
+  /** In a level: whether a staged moment may turn her to water, so that what she wears then is ready. */
+  melts?: boolean;
   /** In a level: what draws the basket that hangs from her arm (../lib/level/onArm.ts), or nothing. */
   basket?: ReactNode;
 }
@@ -57,7 +60,7 @@ interface ElliPlayerProps {
 const SEAT_DROP = 0.42;
 
 /** The player: Elli, moved by a Rapier capsule, walking by default and running with Shift. */
-export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false, basket }: ElliPlayerProps) {
+export function ElliPlayer({ view, active, paused, targets, debug, traversal, held, seat, hidden = false, glow = false, melts = false, basket }: ElliPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const shadow = useRef<Mesh>(null);
@@ -72,6 +75,19 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
   const seated = useRef(0);
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => () => icing.step(null, () => null), [icing]);
+  useEffect(() => (melts ? mayMelt(() => turn.current) : undefined), [melts]);
+  // In development React's strict mode makes her body anew, and pictures may be drawn before it does: she is put there again.
+  const put = useRef<typeof playerState.teleport>(null);
+  useEffect(() => {
+    playerState.teleport ??= put.current;
+  }, []);
+
+  // The basket she takes up is drawn before her arm is first worked out with it: where it stood until now.
+  const hangs = basket !== undefined;
+  useLayoutEffect(() => {
+    const [g, from] = [hung.current, traversal?.gesture];
+    if (g?.parent && from?.kind === "reach" && from.hands?.basket) restAt(g, from.hands.thing, from.hands.yaw);
+  }, [hangs, traversal]);
 
   useEffect(() => {
     const b = body.current;
@@ -103,6 +119,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       // In degrees. `?face` is for looking at her from a side.
       if (yaw !== undefined && !params.has("face")) a.yaw = (yaw * Math.PI) / 180;
+      put.current = playerState.teleport;
       playerState.teleport = null;
       traversal?.reset();
     }

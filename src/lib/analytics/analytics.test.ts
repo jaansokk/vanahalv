@@ -328,6 +328,22 @@ describe("a playthrough", () => {
     }
   });
 
+  it("tells of loading as the other holds: once, and that it is over", async () => {
+    const { recorder, sent } = setUp();
+    recorder.say("yes");
+    const life = createLifecycle();
+    recorder.follow(life);
+    life.emit({ kind: "begin", how: "new", checkpoint: "start", objective: "lake", ending: null });
+    for (const kind of ["hold", "hold", "release"] as const) life.emit({ kind, why: "loading" });
+    await settle();
+    await recorder.send();
+    expect(sent().map((e) => [e.event, e.data])).toEqual([
+      ["begin", { how: "new", checkpoint: "start", objective: "lake", ending: null }],
+      ["hold", { why: "loading" }],
+      ["release", { why: "loading" }],
+    ]);
+  });
+
   it("isn't told twice when React runs an effect twice", async () => {
     const { recorder, sent } = setUp();
     recorder.say("yes");

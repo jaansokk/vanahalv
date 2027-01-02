@@ -1,18 +1,23 @@
-import { ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
-import { describe, expect, it } from "vitest";
-import { surfaceMaterial } from "./surface";
+import { afterEach, expect, it, vi } from "vitest";
+import { picturesHere, surfaceMaterial } from "./surface";
 
-describe("surfaceMaterial", () => {
-  it("finds every place in three's shader that it adds to", () => {
-    const { vertexShader, fragmentShader } = ShaderLib.standard;
-    const shader = { uniforms: {}, vertexShader, fragmentShader } as WebGLProgramParametersWithUniforms;
-    surfaceMaterial({ colors: ["#888888", "#777777", "#999999"], scale: 1, bump: 0, space: "piece" }).onBeforeCompile(shader, {} as WebGLRenderer);
-    expect(shader.vertexShader).toContain("vSurfTone = grain.w;");
-    for (const added of ["diffuseColor.rgb *= surf;", "roughnessFactor = mix(uSurfRough.x", "normal = surfPerturb("]) expect(shader.fragmentShader).toContain(added);
-    // What lies in the dark takes less of the fog: the clear colour is kept from before the fog, and mixed in after it.
-    const [before, fog, after] = ["vec3 surfClear = gl_FragColor.rgb;", "#include <fog_fragment>", "mix(surfClear, gl_FragColor.rgb"].map((s) => shader.fragmentShader.indexOf(s));
-    expect(before).toBeGreaterThan(0);
-    expect(fog).toBeGreaterThan(before!);
-    expect(after).toBeGreaterThan(fog!);
+afterEach(() => vi.unstubAllGlobals());
+
+it("knows of a surface's picture from when its material is made until it has come, or can't be had", () => {
+  const asked: Record<string, (() => void) | undefined>[] = [];
+  vi.stubGlobal("document", {
+    createElementNS: () => {
+      const on: Record<string, () => void> = {};
+      asked.push(on);
+      return { addEventListener: (name: string, f: () => void) => (on[name] = f), removeEventListener() {} };
+    },
   });
+  expect(picturesHere()).toBe(true);
+  const thatch = () => surfaceMaterial({ colors: ["#877d68", "#6d6452", "#989078"], straw: true, scale: 30, bump: 0.01 });
+  thatch();
+  thatch();
+  expect(asked).toHaveLength(1);
+  expect(picturesHere()).toBe(false);
+  asked[0]!.load!();
+  expect(picturesHere()).toBe(true);
 });

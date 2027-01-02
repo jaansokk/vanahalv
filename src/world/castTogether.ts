@@ -1,4 +1,4 @@
-import { BufferGeometry, type Material, type Mesh } from "three";
+import { BufferGeometry, type Material, type Mesh, type OrthographicCamera } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // A thing is drawn once for each of its surfaces, and would be drawn as often again into the shadows,
@@ -22,7 +22,8 @@ export interface Casting {
 }
 
 const lengthOf = (g: BufferGeometry) => (g.index ?? g.getAttribute("position")).count;
-const ownOnly: Mesh["onBeforeRender"] = (_renderer, _scene, _camera, geometry) => geometry.setDrawRange(0, geometry.userData.own as number);
+// The renderer asks the same for the shadows as for the picture, and only the light's camera has no perspective.
+const ownOnly: Mesh["onBeforeRender"] = (_renderer, _scene, camera, geometry) => geometry.setDrawRange(0, (camera as Partial<OrthographicCamera>).isOrthographicCamera ? Infinity : (geometry.userData.own as number));
 const everyone: Mesh["onBeforeShadow"] = (_renderer, _scene, _camera, _shadow, geometry) => geometry.setDrawRange(0, Infinity);
 
 /** What geometries must share to be put into one. */

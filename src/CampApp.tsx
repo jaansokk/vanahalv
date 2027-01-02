@@ -6,7 +6,7 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { analytics, useAnswer } from "./analytics";
 import { canFullscreen, useAppLanguage, visitor } from "./installing";
 import { offersInstall } from "./lib/app/install";
@@ -26,6 +26,7 @@ import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { MOVE_FADE_MS } from "./lib/move";
 import { wantsTouch } from "./lib/touch";
+import { leaveFor } from "./lost";
 import { AskFirst } from "./ui/AskFirst";
 import { CampHud } from "./ui/CampHud";
 import { ControlsCard } from "./ui/FirstControls";
@@ -33,6 +34,7 @@ import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
 import { useScreen } from "./ui/screen";
 import { Words } from "./ui/Words";
+import { gpu } from "./world/gpu/renderer";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { Backdrop } from "./world/Backdrop";
 import { CameraRig } from "./world/CameraRig";
@@ -41,9 +43,11 @@ import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
 import { FIRE_POSITION, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
+import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Opening } from "./world/Opening";
 import { Camp } from "./world/Props";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -109,7 +113,7 @@ export default function CampApp() {
   // The level's own page loads once the screen is dark.
   useEffect(() => {
     if (!asleep) return;
-    const timer = window.setTimeout(() => window.location.assign(levelAddress(asleep.level, window.location)), MOVE_FADE_MS);
+    const timer = window.setTimeout(() => leaveFor(levelAddress(asleep.level, window.location)), MOVE_FADE_MS);
     return () => window.clearTimeout(timer);
   }, [asleep]);
   // The browser's Back can bring the page back as it was left, asleep and with an older dream.
@@ -154,8 +158,9 @@ export default function CampApp() {
   const under = camp.show === "promise" || camp.show === "between";
   return (
     <>
-      <Canvas shadows="soft" flat dpr={[1, 2]} frameloop={menu !== null ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
-        <Suspense fallback={null}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
+        <LoadModels urls={[]}>
           <AtmosphereDriver mode="dream" view="iso" target={DREAM} settling={false} />
           <Sky mode="dream" />
           <Backdrop mode="dream" plate={DEFAULT_PLATE} time="night" ahead={null} settling={false} />
@@ -171,10 +176,10 @@ export default function CampApp() {
           <Fire />
           <Mist />
           <CameraRig mode="dream" view="iso" settling={!open} />
-          <Effects />
+          <Effects plays={menu === null} />
           <WorldClock redraw={menu !== null} />
           <Opening onOpen={onOpen} />
-        </Suspense>
+        </LoadModels>
         {showStats && <Stats />}
       </Canvas>
       <div ref={covered}>
@@ -196,7 +201,7 @@ export default function CampApp() {
                 }
               : undefined
           }
-          onApp={offersApp ? () => window.location.assign(installAddress(window.location)) : undefined}
+          onApp={offersApp ? () => leaveFor(installAddress(window.location)) : undefined}
           quotes={quotes}
           onQuotes={(q) => {
             setQuotes(q);

@@ -52,28 +52,34 @@ export function coverOf(thing: MadeThing): readonly PartCover[] {
     const across = bounds.getSize(new Vector3());
     const size = [across.x, across.y, across.z].map((d) => Math.max(1, Math.ceil(d / COVER.cell))) as [number, number, number];
     const area = new Float32Array(size[0] * size[1] * size[2]);
-    const cellOn = (v: number, k: 0 | 1 | 2) => Math.min(size[k] - 1, Math.max(0, Math.floor((v - bounds.min.getComponent(k)) / COVER.cell)));
+    const [lowX, lowY, lowZ] = bounds.min.toArray();
+    const cellOn = (v: number, low: number, count: number) => Math.min(count - 1, Math.max(0, Math.floor((v - low) / COVER.cell)));
     const indexOf = (x: number, y: number, z: number) => x + size[0] * (y + size[1] * z);
     for (const { geometry } of layers) {
-      split(geometry, (_from, _to, middle, share) => {
-        area[indexOf(cellOn(middle.x, 0), cellOn(middle.y, 1), cellOn(middle.z, 2))]! += share;
+      split(geometry, (small, share) => {
+        area[indexOf(cellOn(small.x, lowX, size[0]), cellOn(small.y, lowY, size[1]), cellOn(small.z, lowZ, size[2]))]! += share;
       });
     }
     const least = COVER.fill * COVER.cell * COVER.cell;
     let count = 0;
     const filled = Uint32Array.from(area, (a) => (a >= least ? ++count : 0));
     const reach = new Float32Array(6 * count).map((_, i) => (i % 6 < 3 ? Infinity : -Infinity));
+    /** Widens what is reached along one axis of a cell that begins at `side`, by what goes from `from` to `to`. */
+    const widen = (at: number, side: number, from: number, to: number) => {
+      reach[at] = Math.min(reach[at]!, Math.max(side, from));
+      reach[at + 3] = Math.max(reach[at + 3]!, Math.min(side + COVER.cell, to));
+    };
     for (const { geometry } of layers) {
-      split(geometry, (from, to) => {
-        const [x1, y1, z1] = [cellOn(to.x, 0), cellOn(to.y, 1), cellOn(to.z, 2)];
-        for (let z = cellOn(from.z, 2); z <= z1; z++) for (let y = cellOn(from.y, 1); y <= y1; y++) for (let x = cellOn(from.x, 0); x <= x1; x++) {
-          const at = filled[indexOf(x, y, z)]! - 1;
+      split(geometry, ({ x0, y0, z0, x1, y1, z1 }) => {
+        const toX = cellOn(x1, lowX, size[0]);
+        const toY = cellOn(y1, lowY, size[1]);
+        const toZ = cellOn(z1, lowZ, size[2]);
+        for (let z = cellOn(z0, lowZ, size[2]); z <= toZ; z++) for (let y = cellOn(y0, lowY, size[1]); y <= toY; y++) for (let x = cellOn(x0, lowX, size[0]); x <= toX; x++) {
+          const at = 6 * (filled[indexOf(x, y, z)]! - 1);
           if (at < 0) continue;
-          for (const [k, cell] of [x, y, z].entries()) {
-            const side = bounds.min.getComponent(k) + cell * COVER.cell;
-            reach[6 * at + k] = Math.min(reach[6 * at + k]!, Math.max(side, from.getComponent(k)));
-            reach[6 * at + 3 + k] = Math.max(reach[6 * at + 3 + k]!, Math.min(side + COVER.cell, to.getComponent(k)));
-          }
+          widen(at, lowX + x * COVER.cell, x0, x1);
+          widen(at + 1, lowY + y * COVER.cell, y0, y1);
+          widen(at + 2, lowZ + z * COVER.cell, z0, z1);
         }
       });
     }
@@ -83,36 +89,79 @@ export function coverOf(thing: MadeThing): readonly PartCover[] {
   return all;
 }
 
-/** Divides each triangle of `geometry` into small ones no longer than half a cell, and gives `each` the box around it, its middle and its area. */
-function split(geometry: BufferGeometry, each: (from: Vector3, to: Vector3, middle: Vector3, area: number) => void): void {
+/** One of the small triangles: the box around it, and its middle. */
+interface Small {
+  x0: number;
+  y0: number;
+  z0: number;
+  x1: number;
+  y1: number;
+  z1: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Divides each triangle of `geometry` into small ones no longer than half a cell, and gives `each` of them with
+ * its area, always in the same object. There are hundreds of thousands in a level, so the sums are written out.
+ */
+function split(geometry: BufferGeometry, each: (small: Small, area: number) => void): void {
   const at = geometry.getAttribute("position").array;
   const index = geometry.index?.array;
   const count = index ? index.length : at.length / 3;
-  const [a, u, v, p, q, r] = Array.from({ length: 6 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
-  const [from, to, middle] = [new Vector3(), new Vector3(), new Vector3()];
+  const small: Small = { x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, x: 0, y: 0, z: 0 };
   for (let t = 0; t < count; t += 3) {
-    const [i0, i1, i2] = index ? [index[t]!, index[t + 1]!, index[t + 2]!] : [t, t + 1, t + 2];
-    a.fromArray(at, i0 * 3);
-    u.fromArray(at, i1 * 3).sub(a);
-    v.fromArray(at, i2 * 3).sub(a);
-    const n = Math.max(1, Math.ceil(Math.max(u.length(), v.length(), p.subVectors(u, v).length()) / (COVER.cell / 2)));
-    const area = q.crossVectors(u, v).length() / 2 / (n * n);
-    u.divideScalar(n);
-    v.divideScalar(n);
+    const a = 3 * (index ? index[t]! : t);
+    const b = 3 * (index ? index[t + 1]! : t + 1);
+    const c = 3 * (index ? index[t + 2]! : t + 2);
+    const ax = at[a]!;
+    const ay = at[a + 1]!;
+    const az = at[a + 2]!;
+    let ux = at[b]! - ax;
+    let uy = at[b + 1]! - ay;
+    let uz = at[b + 2]! - az;
+    let vx = at[c]! - ax;
+    let vy = at[c + 1]! - ay;
+    let vz = at[c + 2]! - az;
+    const n = Math.max(1, Math.ceil(Math.max(long(ux, uy, uz), long(vx, vy, vz), long(ux - vx, uy - vy, uz - vz)) / (COVER.cell / 2)));
+    const area = long(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2 / (n * n);
+    const share = 1 / n;
+    ux *= share;
+    uy *= share;
+    uz *= share;
+    vx *= share;
+    vy *= share;
+    vz *= share;
     // The n² small triangles it divides into, those that point the other way too.
     for (let i = 0; i < n; i++) for (let j = 0; j < 2 * (n - i) - 1; j++) {
       const other = j % 2;
       const k = j >> 1;
-      p.copy(a).addScaledVector(u, i + 1).addScaledVector(v, k);
-      q.copy(a).addScaledVector(u, i).addScaledVector(v, k + 1);
-      r.copy(a).addScaledVector(u, i + other).addScaledVector(v, k + other);
-      from.copy(p).min(q).min(r);
-      to.copy(p).max(q).max(r);
-      middle.copy(p).add(q).add(r).divideScalar(3);
-      each(from, to, middle, area);
+      const px = ax + ux * (i + 1) + vx * k;
+      const py = ay + uy * (i + 1) + vy * k;
+      const pz = az + uz * (i + 1) + vz * k;
+      const qx = ax + ux * i + vx * (k + 1);
+      const qy = ay + uy * i + vy * (k + 1);
+      const qz = az + uz * i + vz * (k + 1);
+      const rx = ax + ux * (i + other) + vx * (k + other);
+      const ry = ay + uy * (i + other) + vy * (k + other);
+      const rz = az + uz * (i + other) + vz * (k + other);
+      small.x0 = Math.min(px, qx, rx);
+      small.y0 = Math.min(py, qy, ry);
+      small.z0 = Math.min(pz, qz, rz);
+      small.x1 = Math.max(px, qx, rx);
+      small.y1 = Math.max(py, qy, ry);
+      small.z1 = Math.max(pz, qz, rz);
+      small.x = (px + qx + rx) * THIRD;
+      small.y = (py + qy + ry) * THIRD;
+      small.z = (pz + qz + rz) * THIRD;
+      each(small, area);
     }
   }
 }
+
+const THIRD = 1 / 3;
+const long = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
 
 /** Whether the line from `from` to `to`, in the part's own space, passes through what fills a cell. */
 function crossed({ bounds: { min }, size, filled, reach }: PartCover, from: Vector3, to: Vector3): boolean {
@@ -172,6 +221,13 @@ function through(reach: Float32Array, at: number, from: Vector3, to: Vector3): b
 }
 
 const UP = new Vector3(0, 1, 0);
+
+/** Works out the covers of all that is made in `module`, one thing at a time, for what comes into the level later too. */
+export const coversOf = (module: LevelModule): (() => void)[] =>
+  [...new Set((module.objects ?? []).flatMap((o) => (o.asset ? [madeId(o.asset)] : [])))].map((id) => () => {
+    const thing = id === null ? null : findThing(id);
+    if (thing) coverOf(thing);
+  });
 
 /** What the made things of `module` hide in `world`, each where it stands, as its state has it. Not what she carries, nor what is gone or hidden, nor what goes with a wall, which hides her itself while both are there. */
 export function madeCover(module: LevelModule, world: WorldState): Sight {

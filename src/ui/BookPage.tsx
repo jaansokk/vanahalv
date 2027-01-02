@@ -125,7 +125,7 @@ function thinOut(a: Animation): void {
 }
 
 /** Holds what moves in `box` while play is paused: a transition, or an animation once turned back, doesn't listen to the style that pauses the rest. */
-function usePaused(box: React.RefObject<Element>, paused: boolean) {
+function usePaused(box: React.RefObject<Element | null>, paused: boolean) {
   useEffect(() => {
     if (!paused) return;
     const held = moving(box.current).filter((a) => a.playState === "running");

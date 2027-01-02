@@ -610,8 +610,10 @@ class Stepping {
     return [...this.elli, ...this.around.others, ...(past ? [] : this.walkers.filter((o) => o.id !== id && !gone(o)).map((o) => this.bodyOf(o)))];
   }
 
+  private here: Id | null = null;
+  /** Where she is. */
   location(): Id {
-    return locationAt(this.module.locations, this.feet) ?? this.module.locations[0]!.id;
+    return (this.here ??= locationAt(this.module.locations, this.feet) ?? this.module.locations[0]!.id);
   }
 
   onLane(p: Spot): boolean {
@@ -645,7 +647,7 @@ class Stepping {
     }
     const now = [this.post(w)];
     const then = [this.post(next)];
-    if (heldUp(now, then, this.ground.way(Math.max(w.y, y)), WALKS.wall)) return false;
+    if (heldUp(now, then, this.ground.near(Math.max(w.y, y), x, z), WALKS.wall)) return false;
     const held = heldUp(now, then, this.bodies(w.id));
     if (held) {
       const other = shoves > 0 ? this.walkers.find((o) => o.id === held.id && !gone(o)) : undefined;

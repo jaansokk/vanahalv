@@ -5,8 +5,15 @@
 // landscape's (./landscape/Landscape.tsx), a level's plain boxes of it (./LevelWorld.tsx), the regular
 // game's stages' (./StageScenery.tsx) and that of a thing built in code (./made/materials.ts).
 
-import { Color, type Material, type WebGLProgramParametersWithUniforms } from "three";
+import { Color } from "three";
 import { live, type Preset } from "../lib/atmosphere";
+import { Lit, type Fallen } from "./gpu/lit";
+import { ease, fn, noise2, tsl, type N } from "./gpu/tsl";
+
+const {
+  Fn, If, cameraPosition, cameraViewMatrix, dot, exp, exp2, floor, fwidth, log2, materialColor, materialEmissive, max, min, mix, normalWorld, normalize, positionViewDirection,
+  positionWorld, pow, property, step, uniform, vec2, vec3, vec4,
+} = tsl;
 
 /** Trial values. */
 export const GLITTER = Object.freeze({
@@ -41,98 +48,19 @@ export function clearness(key: number, sky: number): number {
   return GLITTER.trace + (1 - GLITTER.trace) * t * t * (3 - 2 * t);
 }
 
-const f = (n: number) => n.toFixed(4);
-
-/** For the vertex shader, after `project_vertex`: where on the water a point is, in the world. */
-export const GLITTER_VERTEX = /* glsl */ `
-vGlitter = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
-`;
-
-/** For the fragment shader's head. */
-export const GLITTER_COMMON = /* glsl */ `
-varying vec3 vGlitter;
-uniform float uGlitterTime;
-uniform float uGlitterClear;
-// How steep the water is here, worked out once for all that is drawn with it.
-vec2 gHere;
-float gHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-float gNoise( vec2 p ) {
-  vec2 i = floor( p );
-  vec2 u = fract( p );
-  u = u * u * ( 3.0 - 2.0 * u );
-  return mix( mix( gHash( i ), gHash( i + vec2( 1.0, 0.0 ) ), u.x ), mix( gHash( i + vec2( 0.0, 1.0 ) ), gHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
-}
-// How steep the water is at p, along x and z, about 1 at most: ripples of two sizes that cross each other.
-vec2 gRipple( vec2 p ) {
-  float t = uGlitterTime;
-  vec2 a = p * vec2( 1.7, 3.4 ) + vec2( t * 0.31, t * 0.19 );
-  vec2 b = vec2( p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8 ) * vec2( 4.1, 7.9 ) - vec2( t * 0.23, t * 0.47 );
-  vec2 s = 0.55 * vec2( gNoise( a ) - gNoise( a + vec2( 0.0, 17.3 ) ), gNoise( a + 41.7 ) - gNoise( a + vec2( 23.9, 5.1 ) ) );
-  return s + 0.75 * vec2( gNoise( b ) - gNoise( b + vec2( 9.2, 31.4 ) ), gNoise( b + 13.7 ) - gNoise( b + vec2( 57.1, 3.3 ) ) );
-}
-// As it is drawn: the farther off, the longer the ripples that are looked at, so that none is finer
-// than a few points of the picture and the water never crawls.
-vec2 gSlope( vec2 p ) {
-  vec2 wide = fwidth( p ) * vec2( 4.1, 7.9 );
-  float size = max( 0.0, log2( max( max( wide.x, wide.y ) * 2.6, 1e-3 ) ) );
-  float whole = floor( size );
-  return mix( gRipple( p * exp2( - whole ) ), gRipple( p * exp2( - whole - 1.0 ) ), size - whole );
-}
-`;
-
-const HERE = /* glsl */ `
-gHere = gSlope( vGlitter.xz );
-`;
-
-/** How far along the water the eye looks here, from 0, from above, to 1, over ripples; for a material that gives back the sky. */
-const SKY_COMMON = /* glsl */ `
-uniform vec3 uGlitterSky;
-float gGlance( vec3 toEye ) {
-  vec2 tip = gHere * ${f(SKY.slope)};
-  vec3 over = normalize( ( viewMatrix * vec4( - tip.x, 1.0, - tip.y, 0.0 ) ).xyz );
-  return pow( 1.0 - clamp( dot( over, normalize( toEye ) ), 0.0, 1.0 ), 2.4 );
-}
-`;
-
-/** After `emissivemap_fragment`: the sky, on the water's face and not on what falls or stands on edge. */
-const skyLight = (share: number) => /* glsl */ `
-if ( inverseTransformDirection( normal, viewMatrix ).y > 0.9 ) totalEmissiveRadiance += ${f(share)} * uGlitterSky * ( ${f(SKY.above)} + ${f(SKY.along)} * gGlance( vViewPosition ) );
-`;
-
-/** For the fragment shader, after `lights_fragment_end`: the path, in place of three's own highlight. */
-export const GLITTER_LIGHT = /* glsl */ `
-reflectedLight.directSpecular = vec3( 0.0 );
-#if NUM_DIR_LIGHTS > 0
-{
-  vec3 toLight = inverseTransformDirection( directionalLights[ 0 ].direction, viewMatrix );
-  vec3 half_ = toLight + normalize( cameraPosition - vGlitter );
-  vec3 up = inverseTransformDirection( normal, viewMatrix );
-  // Only on the water's face, not on the sides of a box of it, and only of a light that is up.
-  if ( up.y > 0.9 && toLight.y > 0.0 && half_.y > 0.0 ) {
-    // The slope the water must have here to mirror the light into the eye.
-    vec2 needs = - half_.xz / half_.y;
-    float slope = ${f(GLITTER.slope)};
-    float path = exp( - dot( needs, needs ) / ( 2.0 * slope * slope ) );
-    vec2 off = needs - gHere * slope * 2.4;
-    float facet = slope * ${f(GLITTER.facet)};
-    float points = exp( - dot( off, off ) / ( 2.0 * facet * facet ) ) * smoothstep( 0.02, 0.35, path );
-    vec3 shines = directionalLights[ 0 ].color;
-    float strength = max( shines.r, max( shines.g, shines.b ) );
-    // What stands between the water and the light shades the path as it does the water.
-    float lit = saturate( up.y * toLight.y ) * strength * RECIPROCAL_PI;
-    vec3 fell = reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( 1e-3 ) );
-    float open = saturate( max( fell.r, max( fell.g, fell.b ) ) / max( lit, 1e-4 ) );
-    vec3 light = shines / max( strength, 1e-4 ) * min( 1.0, strength / ${f(GLITTER.full)} ) * open * uGlitterClear;
-    reflectedLight.directSpecular = light * ( ${f(GLITTER.between)} * path + ${f(GLITTER.point)} * points );
-  }
-}
-#endif
-`;
+/** How steep the water is at `p` after `t` seconds, along x and z, about 1 at most: ripples of two sizes that cross each other. */
+const gRipple = fn("gRipple", "vec2", { p: "vec2", t: "float" }, (p, t) => {
+  const a: N = p.mul(vec2(1.7, 3.4)).add(vec2(t.mul(0.31), t.mul(0.19))).toVar();
+  const b: N = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8))).mul(vec2(4.1, 7.9)).sub(vec2(t.mul(0.23), t.mul(0.47))).toVar();
+  const large = vec2(noise2(a).sub(noise2(a.add(vec2(0, 17.3)))), noise2(a.add(41.7)).sub(noise2(a.add(vec2(23.9, 5.1)))));
+  const small = vec2(noise2(b).sub(noise2(b.add(vec2(9.2, 31.4)))), noise2(b.add(13.7)).sub(noise2(b.add(vec2(57.1, 3.3)))));
+  return large.mul(0.55).add(small.mul(0.75));
+});
 
 /** Shared by all open water, so that it ripples together. */
-const glitterTime = { value: 0 };
-const glitterClear = { value: 1 };
-const glitterSky = { value: new Color() };
+const glitterTime: N = uniform(0);
+const glitterClear: N = uniform(1);
+const glitterSky: N = uniform(new Color());
 /** The sky that anything smooth gives back, as still water does: a uniform. */
 export const skyGivenBack: { readonly value: Color } = glitterSky;
 
@@ -151,26 +79,67 @@ export function ripple(seconds: number, air: Pick<Preset, "keyIntensity" | "hemi
   if (!still) glitterTime.value = seconds;
 }
 
-/** Puts the glitter into a lit material's shaders, and `sky` of the sky it gives back, from 0, none, to 1. */
-export function glitterShaders(vertexShader: string, fragmentShader: string, sky = 0): { vertexShader: string; fragmentShader: string } {
-  const gives = sky > 0 ? fragmentShader.replace("#include <common>", `#include <common>\n${SKY_COMMON}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${skyLight(sky)}`) : fragmentShader;
-  return {
-    vertexShader: vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGlitter;").replace("#include <project_vertex>", `#include <project_vertex>\n${GLITTER_VERTEX}`),
-    fragmentShader: gives.replace("#include <common>", `#include <common>\n${GLITTER_COMMON}`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${HERE}`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${GLITTER_LIGHT}`),
-  };
+/** How steep the water is here, worked out once for all that is drawn with it. */
+const here = property("vec2", "glitterHere") as N;
+/**
+ * As it is drawn: the farther off, the longer the ripples that are looked at, so that none is finer
+ * than a few points of the picture and the water never crawls.
+ */
+const lookedAt = Fn(() => {
+  const p: N = positionWorld.xz;
+  const wide: N = fwidth(p).mul(vec2(4.1, 7.9)).toVar();
+  const size: N = max(0, log2(max(max(wide.x, wide.y).mul(2.6), 1e-3))).toVar();
+  const whole: N = floor(size).toVar();
+  const ripple = (by: N) => gRipple(p.mul(exp2(by.negate())), glitterTime);
+  return mix(ripple(whole), ripple(whole.add(1)), size.sub(whole));
+}) as N;
+
+/** How far along the water the eye looks here, from 0, from above, to 1, over ripples; for a material that gives back the sky. */
+export const glance = Fn(() => {
+  const tip: N = here.mul(SKY.slope).toVar();
+  const over = normalize(cameraViewMatrix.mul(vec4(tip.x.negate(), 1, tip.y.negate(), 0)).xyz);
+  return pow(dot(over, positionViewDirection).clamp(0, 1).oneMinus(), 2.4);
+}) as N;
+
+/** The path the sun or the moon lays, in place of three's own highlight. */
+function path({ reflectedLight, sun }: Fallen): void {
+  reflectedLight.directSpecular.assign(vec3(0));
+  if (!sun) return;
+  const toLight: N = sun.way.transformNormalByInverseViewMatrix(cameraViewMatrix).toVar();
+  const between: N = toLight.add(normalize(cameraPosition.sub(positionWorld))).toVar();
+  // Only on the water's face, not on the sides of a box of it, and only of a light that is up.
+  If(normalWorld.y.greaterThan(0.9).and(toLight.y.greaterThan(0)).and(between.y.greaterThan(0)), () => {
+    // The slope the water must have here to mirror the light into the eye.
+    const needs: N = between.xz.negate().div(between.y).toVar();
+    const { slope } = GLITTER;
+    const way: N = exp(dot(needs, needs).negate().div(2 * slope * slope)).toVar();
+    const off: N = needs.sub(here.mul(slope * 2.4)).toVar();
+    const facet = slope * GLITTER.facet;
+    const points = exp(dot(off, off).negate().div(2 * facet * facet)).mul(ease(0.02, 0.35, way));
+    const strength: N = max(sun.colour.r, max(sun.colour.g, sun.colour.b)).toVar();
+    // What stands between the water and the light shades the path as it does the water.
+    const light = sun.falls.div(max(strength, 1e-4)).mul(min(1, strength.div(GLITTER.full))).mul(glitterClear);
+    reflectedLight.directSpecular.assign(light.mul(way.mul(GLITTER.between).add(points.mul(GLITTER.point))));
+  });
 }
 
-/** Teaches a lit material of open water the glitter, and to give back `sky` of the sky, from 0, none, to 1, keeping what it was already taught. */
-export function glitters<M extends Material>(m: M, sky = 0): M {
-  const before = m.onBeforeCompile;
-  const key = `${m.customProgramCacheKey()}|glitter${sky > 0 ? `|sky ${sky}` : ""}`;
-  m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
-    before.call(m, shader, renderer);
-    shader.uniforms.uGlitterTime = glitterTime;
-    shader.uniforms.uGlitterClear = glitterClear;
-    if (sky > 0) shader.uniforms.uGlitterSky = glitterSky;
-    Object.assign(shader, glitterShaders(shader.vertexShader, shader.fragmentShader, sky));
-  };
-  m.customProgramCacheKey = () => key;
+/** Teaches open water the glitter, and to give back `sky` of the sky, from 0, none, to 1, keeping what it was already taught. Only a `Lit` can learn it: what three's own lit material is told is lost, without a word. */
+export function glitters(m: Lit, sky = 0): Lit {
+  const colour: N = m.colorNode ?? materialColor;
+  m.colorNode = Fn(() => {
+    here.assign(lookedAt());
+    return vec4(colour);
+  })();
+  m.after.push(path);
+  // The sky, on the water's face and not on what falls or stands on edge.
+  if (sky > 0) m.emissiveNode = vec3(m.emissiveNode ?? materialEmissive).add(glitterSky.mul(glance().mul(SKY.along).add(SKY.above)).mul(sky).mul(step(0.9, normalWorld.y)));
   return m;
 }
+
+// By the start of their names the measuring mode knows them (./bench/without.ts).
+
+/** What a level's plain box of water is drawn in. */
+export const boxWater = (colour = "#3f5a66"): Lit => glitters(new Lit({ name: "land-water box", color: colour, roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false }));
+
+/** What the open water of the regular game's stages is drawn in. Its colour and its glow follow the sky. */
+export const stageWater = (): Lit => glitters(new Lit({ name: "land-water stage", color: "#2a3640", roughness: 0.25, metalness: 0, transparent: true, opacity: 0.95 }));

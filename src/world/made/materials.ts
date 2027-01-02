@@ -1,8 +1,13 @@
-import { AdditiveBlending, Color, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils, type MeshStandardMaterial } from "three";
+import { AdditiveBlending, Color, DoubleSide, type Material, type MeshStandardMaterial } from "three";
+import { NodeMaterial } from "three/webgpu";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
-import { surfaceMaterial } from "../surface";
-import { teachWater } from "./water";
+import type { Lit } from "../gpu/lit";
+import { ease, tsl, type N } from "../gpu/tsl";
+import { surfaceMaterial, workedOf } from "../surface";
+import { runOf, teachWater } from "./water";
 import { glitters } from "../water";
+
+const { Fn, attribute, exp, float, materialEmissive, mix, positionView, uniform, vec4 } = tsl;
 
 // The materials of the made assets: one for each surface (../../lib/made/surfaces.ts), made when it
 // is first drawn and then shared by everything of that surface.
@@ -23,7 +28,7 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
   const hit = made.get(key);
   if (hit) return hit;
   const { metal = 0, glow, clear = 0, bothSides = false, open = 0, water, ...grain } = SURFACES[id];
-  const m = surfaceMaterial({ ...grain, bump: (grain.bump ?? 0) * scale, colors: worn ? evened(grain.colors) : grain.colors, space: "piece" });
+  const m = surfaceMaterial({ ...grain, bump: (grain.bump ?? 0) * scale, colors: worn ? evened(grain.colors) : grain.colors, space: "piece", ...(water ? { runs: runOf(water.runs) } : {}) });
   m.name = id;
   m.metalness = metal;
   if (bothSides || worn) m.side = DoubleSide;
@@ -39,65 +44,41 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
     m.emissiveIntensity = glow.strength;
     m.toneMapped = false;
     // Its glow is patchy, as an ember is dark where it has gone over to ash.
-    const before = m.onBeforeCompile;
-    m.onBeforeCompile = (shader, renderer) => {
-      before.call(m, shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= mix(0.12, 1.0, smoothstep(0.34, 0.6, mid)) * (1.0 - 0.8 * acc);",
-      );
-    };
-    m.customProgramCacheKey = () => "surface|glow";
+    const { mid, accent } = workedOf(m);
+    (m as unknown as Lit).emissiveNode = materialEmissive.mul(mix(0.12, 1, ease(0.34, 0.6, mid))).mul(accent.mul(0.8).oneMinus());
   }
   if (water) teachWater(m, water);
-  if (open > 0) glitters(m, open);
+  if (open > 0) glitters(m as unknown as Lit, open);
   made.set(key, m);
   return m;
 }
 
+const shines = new WeakMap<Material, { value: number }>();
+
 /** A light's own material: it adds its colour to what is drawn behind it, by its pieces' tone, less through fog, and is lit by nothing. */
-export function lightMaterial(id: SurfaceId): ShaderMaterial {
+export function lightMaterial(id: SurfaceId): Material {
   const { colour, strength } = SURFACES[id].glow!;
-  const m = new ShaderMaterial({
-    name: id,
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { uLight: { value: new Color(colour).multiplyScalar(strength) }, uShines: { value: 1 } }]),
-    vertexShader: /* glsl */ `
-      attribute vec4 grain;
-      varying float vTone;
-      #include <fog_pars_vertex>
-      void main() {
-        vTone = grain.w;
-        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uLight;
-      uniform float uShines;
-      varying float vTone;
-      #include <fog_pars_fragment>
-      void main() {
-        float falls = uShines * smoothstep( 0.0, 1.0, vTone );
-        #ifdef FOG_EXP2
-          falls *= exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-        #endif
-        gl_FragColor = vec4( uLight * falls, 1.0 );
-      }`,
-    fog: true,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    // It lies on something else, close enough to flicker with it from afar.
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
-  });
+  const by: N = uniform(1);
+  const light = uniform(new Color(colour).multiplyScalar(strength));
+  // Fog takes it away and lays none of its own on it.
+  const through = Fn((_: N, builder: N) => {
+    const { fog } = builder.scene;
+    if (!fog?.isFogExp2) return float(1);
+    const thick = uniform(0).onRenderUpdate(() => fog.density).mul(positionView.z);
+    return exp(thick.mul(thick).negate());
+  }) as N;
+  const m = new NodeMaterial();
+  m.name = id;
+  m.fragmentNode = vec4(light.mul(by).mul(ease(0, 1, attribute("grain", "vec4").w)).mul(through()), 1);
+  // It lies on something else, close enough to flicker with it from afar.
+  Object.assign(m, { fog: false, transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  shines.set(m, by);
   return m;
 }
 
 /** Has a light shine this strongly, from 0 to 1. With none it isn't drawn. */
-export function shine(m: ShaderMaterial, by: number): void {
-  m.uniforms.uShines!.value = by;
+export function shine(m: Material, by: number): void {
+  shines.get(m)!.value = by;
   m.visible = by > 0.002;
 }
 

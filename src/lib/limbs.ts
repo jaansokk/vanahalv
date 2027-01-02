@@ -158,16 +158,20 @@ export function bodyLimb(mesh: SkinnedMesh, bone: string, child: string, family:
 
 /**
  * Whether a point in bind space is inside a limb, or within `margin` of it. Past either end the limb
- * is rounded off over the length of its radius there.
+ * is rounded off over the length of its radius there. It runs thousands of times for a picture, so it
+ * makes nothing, not even a list to take numbers apart from.
  */
 export function insideLimb(limb: Limb, x: number, y: number, z: number, margin = 0): boolean {
   const { from, axis, across, along, stations } = limb;
-  const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z];
+  const dx = x - from.x;
+  const dy = y - from.y;
+  const dz = z - from.z;
   const last = stations.length / 4 - 1;
   const t = (dx * axis.x + dy * axis.y + dz * axis.z - limb.start) / limb.step;
   const k = Math.min(last - 1, Math.max(0, Math.floor(t)));
   const f = Math.min(1, Math.max(0, t - k));
-  const [p, q] = [k * 4, k * 4 + 4];
+  const p = k * 4;
+  const q = k * 4 + 4;
   let ru = stations[p + 2]! + (stations[q + 2]! - stations[p + 2]!) * f + margin;
   let rv = stations[p + 3]! + (stations[q + 3]! - stations[p + 3]!) * f + margin;
   // Past an end: a cap as long as the limb is thick there.
@@ -190,12 +194,15 @@ export function insideLimb(limb: Limb, x: number, y: number, z: number, margin =
  */
 export function outOfLimb(limb: Limb, point: Float32Array | number[], margin = 0): boolean {
   const { from, axis, across, along, stations } = limb;
-  const [dx, dy, dz] = [point[0]! - from.x, point[1]! - from.y, point[2]! - from.z];
+  const dx = point[0]! - from.x;
+  const dy = point[1]! - from.y;
+  const dz = point[2]! - from.z;
   const last = stations.length / 4 - 1;
   const t = (dx * axis.x + dy * axis.y + dz * axis.z - limb.start) / limb.step;
   const k = Math.min(last - 1, Math.max(0, Math.floor(t)));
   const f = Math.min(1, Math.max(0, t - k));
-  const [p, q] = [k * 4, k * 4 + 4];
+  const p = k * 4;
+  const q = k * 4 + 4;
   let ru = stations[p + 2]! + (stations[q + 2]! - stations[p + 2]!) * f + margin;
   let rv = stations[p + 3]! + (stations[q + 3]! - stations[p + 3]!) * f + margin;
   const past = (t < 0 ? -t : t > last ? t - last : 0) * limb.step;

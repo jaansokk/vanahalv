@@ -1,16 +1,22 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
-import { BufferAttribute, BufferGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D, type Group, type Material } from "three";
+import { memo, useEffect, useMemo, useRef } from "react";
+import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Object3D, type Group, type Material, type MeshStandardMaterial } from "three";
 import type { LevelModule } from "../../lib/level/contract";
 import { landOf, type Land } from "../../lib/level/landscape/land";
 import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
 import { fringeOf, isInSnow, isUndergrowth, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
-import { glitters } from "../water";
+import { onceFor } from "../../lib/once";
+import { Lit } from "../gpu/lit";
+import { ease, noise2, tsl, type N } from "../gpu/tsl";
+import { glance, glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
+import { makePatterns } from "./patterns";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 import { winterNursery, type WinterNursery } from "./winterPlants";
+
+const { attribute, max, mix, positionWorld, vec3 } = tsl;
 
 // A level's country (../../lib/level/landscape/): its land, still water, plants and dark fringe, drawn
 // over the plain boxes Elli walks on. Nothing here is solid. The land and the plants are cut along x
@@ -22,10 +28,25 @@ const TUFTS_PIECE = 15;
 /** Tall grass and what grows under trees are so thick that what is out of view costs more than the pieces. */
 const GRASS_PIECE = 20;
 
+// Worked out while a level's models load (../LoadModels.tsx), and kept for when its country is made.
+const piecesOf = onceFor(landPieces);
+const sheetsOf = onceFor(waterSheets);
+const plantedIn = onceFor((module: LevelModule): readonly Plant[] => {
+  const land = landOf(module)!;
+  return [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
+});
+const grassIn = onceFor((module: LevelModule) => tuftsOf(module, landOf(module)!));
+
+/** Works out all that the country of `module` is made of, one thing at a time, for what is made of it later. */
+export function countryOf(module: LevelModule): (() => void)[] {
+  const land = landOf(module);
+  return land ? [() => piecesOf(land), () => sheetsOf(land), () => plantedIn(module), () => grassIn(module), makePatterns] : [];
+}
+
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 function LandMesh({ land }: { land: Land }) {
-  const pieces = useMemo(() => landPieces(land), [land]);
+  const pieces = piecesOf(land);
   const peaty = pieces.some((p) => p.peat !== null);
   const snowy = pieces.some((p) => p.snow !== null);
   const material = useMemo(() => groundMaterial(peaty, snowy), [peaty, snowy]);
@@ -68,35 +89,24 @@ const WATERS = {
   dark: { shade: "#0d1a13", edge: 0.74, deep: 0.985, from: 0.01, to: 0.16, sky: 0.3, cast: [0.42, 1, 0.66], glints: 0.5 },
 } as const;
 
-function waterMaterial(kind: keyof typeof WATERS): MeshStandardMaterial {
+export function waterMaterial(kind: keyof typeof WATERS): MeshStandardMaterial {
   const { shade, edge, deep, from, to, sky, cast, glints } = WATERS[kind];
-  const m = new MeshStandardMaterial({ color: shade, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
-  m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float depth;\nvarying float vDepthBelow;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDepthBelow = depth;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vDepthBelow;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-float below = vDepthBelow + 0.05 * ( gNoise( vGlitter.xz * 2.3 ) - 0.5 );
-diffuseColor.a = smoothstep( 0.0, 0.035, below ) * mix( ${edge}, ${deep}, smoothstep( ${from}, ${to}, below ) );`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-diffuseColor.a = max( diffuseColor.a, gGlance( vViewPosition ) * smoothstep( 0.0, 0.035, below ) );`,
-      );
-    if (!cast) return;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `outgoingLight = ( outgoingLight - reflectedLight.directSpecular ) * vec3( ${cast.join(", ")} ) + reflectedLight.directSpecular * ${glints};
-#include <opaque_fragment>`,
-    );
-  };
-  m.customProgramCacheKey = () => `land-water ${kind}`;
-  return glitters(m, sky);
+  const m = new Lit({ color: shade, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
+  m.name = `land-water ${kind}`;
+  glitters(m, sky);
+  const below: N = attribute("depth", "float").add(noise2(positionWorld.xz.mul(2.3)).sub(0.5).mul(0.05));
+  const wet: N = ease(0, 0.035, below);
+  m.opacityNode = wet.mul(max(mix(edge, deep, ease(from, to, below)), glance()));
+  if (cast) {
+    const keeps = vec3(...cast);
+    m.emissiveNode = (m.emissiveNode as N).mul(keeps);
+    m.after.push(({ reflectedLight }) => {
+      reflectedLight.directDiffuse.mulAssign(keeps);
+      reflectedLight.indirectDiffuse.mulAssign(keeps);
+      reflectedLight.directSpecular.mulAssign(glints);
+    });
+  }
+  return m as unknown as MeshStandardMaterial;
 }
 
 /**
@@ -107,7 +117,7 @@ function LandWater({ land }: { land: Land }) {
   const materials = useMemo(() => ({ clear: waterMaterial("clear"), dark: waterMaterial("dark") }), []);
   const geometries = useMemo(
     () =>
-      waterSheets(land).map((w) => {
+      sheetsOf(land).map((w) => {
         const g = new BufferGeometry();
         g.setAttribute("position", new BufferAttribute(w.positions, 3));
         g.setAttribute("normal", new BufferAttribute(new Float32Array(w.positions.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -176,10 +186,9 @@ function place(p: Plant, o: Object3D): void {
   o.scale.set(...p.size);
 }
 
-function Plants({ module, land, plants, winter }: { module: LevelModule; land: Land; plants: Nursery; winter: WinterNursery }) {
+function Plants({ module, plants, winter }: { module: LevelModule; plants: Nursery; winter: WinterNursery }) {
   const meshes = useMemo(() => {
-    const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
-    return groups(all, (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || p.id === "dry-stalks" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) => {
+    return groups(plantedIn(module), (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || p.id === "dry-stalks" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) => {
       const { id, far, mossy } = here[0]!;
       return (isInSnow(id) ? winter.parts(id, far) : plants.parts(id, far, mossy)).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {
@@ -188,13 +197,13 @@ function Plants({ module, land, plants, winter }: { module: LevelModule; land: L
         }),
       );
     });
-  }, [module, land, plants, winter]);
+  }, [module, plants, winter]);
   return <Meshes meshes={meshes} />;
 }
 
-function ShortGrass({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
+function ShortGrass({ module, plants }: { module: LevelModule; plants: Nursery }) {
   const meshes = useMemo(() => {
-    const { data, count } = tuftsOf(module, land);
+    const { data, count } = grassIn(module);
     const { geometry, material } = plants.tuft;
     const at = Array.from({ length: count }, (_, i) => i * TUFT);
     return groups(at, (i) => `${Math.floor(data[i]! / TUFTS_PIECE)}|${Math.floor(data[i + 2]! / TUFTS_PIECE)}`).map((here) =>
@@ -206,7 +215,7 @@ function ShortGrass({ module, land, plants }: { module: LevelModule; land: Land;
         return data[i + 5]!;
       }),
     );
-  }, [module, land, plants]);
+  }, [module, plants]);
   return <Meshes meshes={meshes} />;
 }
 
@@ -247,10 +256,10 @@ function SideFringe({ fringe, location, look, plants }: { fringe: readonly Fring
 }
 
 /** The level's country, or nothing for a level that has none. `look` is what the camera's place looks like now. */
-export function Landscape({ module, look }: { module: LevelModule; look: () => Look }) {
+export const Landscape = memo(function Landscape({ module, look }: { module: LevelModule; look: () => Look }) {
   const land = useMemo(() => landOf(module), [module]);
   return land && <Country module={module} land={land} look={look} />;
-}
+});
 
 function Country({ module, land, look }: { module: LevelModule; land: Land; look: () => Look }) {
   const plants = useMemo(() => nursery(), []);
@@ -267,8 +276,8 @@ function Country({ module, land, look }: { module: LevelModule; land: Land; look
     <>
       <LandMesh land={land} />
       <LandWater land={land} />
-      <Plants module={module} land={land} plants={plants} winter={winter} />
-      <ShortGrass module={module} land={land} plants={plants} />
+      <Plants module={module} plants={plants} winter={winter} />
+      <ShortGrass module={module} plants={plants} />
       {fringes.map((f) => (
         <SideFringe key={f.id} fringe={f.fringe} location={f.id} look={look} plants={plants} />
       ))}

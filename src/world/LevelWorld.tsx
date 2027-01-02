@@ -1,12 +1,12 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
-import { Box3, MeshStandardMaterial, Quaternion, Vector3, type Group, type Material, type Mesh, type Object3D, type Points } from "three";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
 import type { ActorDef, Box, FailText, FailureKind, Id, LevelModule, LevelState, MoverDef, ObjectDef, ObjectState, Place, ShapeDef, Spot, TextKey, WorldState } from "../lib/level/contract";
 import { roomOfDoor } from "../lib/level/doors";
-import { doorKey, goneBy, opacityAt, stepFades, wallsKey, type Fades } from "../lib/level/fading";
+import { doorKey, goneBy, stepFades, wallsKey, type Fades } from "../lib/level/fading";
 import { heldAt } from "../lib/level/gesture";
 import { landShapes } from "../lib/level/landscape/land";
 import { lightAt, lightingKey, type Lighting } from "../lib/level/light";
@@ -25,18 +25,21 @@ import { glidersOf } from "../lib/level/moments";
 import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
-import { madeCover } from "../lib/made/cover";
+import { coversOf, madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
-import { Appearing, useAppeared } from "./Appearing";
+import { ahead } from "./ahead";
+import { Appearing, ghostOf, useAppeared } from "./Appearing";
 import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
-import { layInHand } from "./besideHand";
+import { layInHand, leaveThere } from "./besideHand";
 import { useDetail } from "./detail";
+import { faderOf, faders, fadeTo, unfade } from "./faders";
 import { glides } from "./glides";
-import { elliBody, glowNow, glowWith, setGlow, shown, tuneGlow } from "./glow";
+import { elliBody, glowNow, glowWith, inGlow, setGlow, shown, tuneGlow } from "./glow";
+import { willWear } from "./gpu/standIns";
 import { HANDS_LATE } from "./inHands";
 import { elliNow, playerState } from "./input";
 import { LevelBuildings } from "./LevelBuildings";
@@ -45,7 +48,7 @@ import { ModelBoundary } from "./ModelBoundary";
 import { Made } from "./made/Made";
 import { Person } from "./made/Person";
 import { glowFor } from "./sourceGlow";
-import { glitters } from "./water";
+import { boxWater } from "./water";
 
 // A level's world: its rough geometry, its objects and actors, and the watcher that tells the
 // level where Elli is. The level's state lives in the runtime (../LevelApp.tsx); these only show it.
@@ -71,46 +74,16 @@ export function levelModelUrls(module: LevelModule): string[] {
   return [...new Set(refs.filter((r) => madeId(r) === null).map(assetUrl))];
 }
 
-/**
- * What fades (../lib/level/fading.ts): a shape hidden from some locations, as a room's roof and the
- * walls that face the camera, or a room's door. A hidden shape is still drawn into the shadows
- * and still blocks, so a hidden roof keeps shading the room under it. A door takes its shadow with
- * it. Nothing else fades: not for standing between the camera and Elli, which a glow of her answers
- * instead (./glow.ts).
- */
-interface Fader {
-  materials: MeshStandardMaterial[];
-  /** The materials of what is never solid, as smoke, which stay clear all the while. */
-  clear: Material[];
-  /** What it fades with, by `wallsKey` or `doorKey`. */
-  key: string;
-  /** The meshes whose shadows go with it. */
-  shadows: Mesh[];
-  /** How far gone it is now, from 0 to 1. */
-  gone: number;
-}
-
-const faders = new Set<Fader>();
-
 /** Makes the meshes under `ref` fade together, as what `key` names does, with their shadows or without. Nothing without a `key`. */
-export function useFader(ref: RefObject<Object3D>, key: string | undefined, withShadows = false) {
+export function useFader(ref: RefObject<Object3D | null>, key: string | undefined, withShadows = false) {
   useEffect(() => {
     const object = ref.current;
     if (!object || key === undefined) return;
-    const materials: MeshStandardMaterial[] = [];
-    const clear: Material[] = [];
-    const shadows: Mesh[] = [];
-    object.traverse((o) => {
-      const mesh = o as Mesh;
-      const points = o as Points;
-      if (points.isPoints && !Array.isArray(points.material)) clear.push(points.material);
-      if (mesh.isMesh && !Array.isArray(mesh.material)) materials.push(mesh.material as MeshStandardMaterial);
-      if (withShadows && mesh.isMesh && mesh.castShadow) shadows.push(mesh);
-    });
-    const fader: Fader = { materials, clear, key, shadows, gone: 0 };
+    const fader = faderOf(object, key, withShadows);
     faders.add(fader);
     return () => {
       faders.delete(fader);
+      unfade(fader);
     };
   }, [ref, key, withShadows]);
 }
@@ -122,7 +95,7 @@ interface Leaver {
 }
 const leavers = new Set<Leaver>();
 
-function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
+function useLeaves(ref: RefObject<Object3D | null>, key: string | undefined) {
   useEffect(() => {
     const object = ref.current;
     if (!object || key === undefined) return;
@@ -137,7 +110,7 @@ function useLeaves(ref: RefObject<Object3D>, key: string | undefined) {
 /** The library models on show that can hide Elli. Each counts by the boxes around its parts. Figures and companions are none of them: she sits and stands among them. */
 const hiders = new Set<Object3D>();
 
-function useHider(ref: RefObject<Object3D>, hides: boolean) {
+function useHider(ref: RefObject<Object3D | null>, hides: boolean) {
   useEffect(() => {
     const object = ref.current;
     if (!object || !hides) return;
@@ -291,6 +264,7 @@ export function Occlusion({ module, shot: shotNow, world, rounds, lost }: Occlus
   const shownWorld = useRef(world);
   shownWorld.current = world;
   const cover = useMemo(() => madeCover(module, world), [module, world]);
+  useEffect(() => ahead(...coversOf(module)), [module]);
   const now = useRef<Concealment>(SEEN);
   const fades = useRef<Fades | null>(null);
   useEffect(() => {
@@ -309,24 +283,7 @@ export function Occlusion({ module, shot: shotNow, world, rounds, lost }: Occlus
     // By the clock, not by `dt`, so a fade takes as long on a slow device.
     fades.current = stepFades(module, shownWorld.current, shot, put ? null : fades.current, rawDt);
     for (const l of leavers) l.object.visible = goneBy(fades.current, l.key) < 0.5;
-    for (const f of faders) {
-      f.gone = goneBy(fades.current, f.key);
-      for (const mesh of f.shadows) mesh.castShadow = f.gone < 0.5;
-      const opacity = opacityAt(f.gone);
-      for (const material of f.clear) material.opacity = 1 - f.gone;
-      for (const material of f.materials) {
-        if (opacity === material.opacity) continue;
-        material.opacity = opacity;
-        // Transparent only while it fades, so the boxes otherwise draw as they always have. Changing
-        // it needs the material's program changed too.
-        const transparent = opacity < 1;
-        if (material.transparent !== transparent) {
-          material.transparent = transparent;
-          material.depthWrite = !transparent;
-          material.needsUpdate = true;
-        }
-      }
-    }
+    for (const f of faders) fadeTo(f, goneBy(fades.current, f.key));
     // Whether she is fully concealed: her body, and what she carries, against what is opaque now.
     const figure = elliBody.figure;
     const points: Vec3[] = figure && shown(figure) ? [...elliBody.points] : [];
@@ -365,7 +322,7 @@ function ShapeMesh({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
 
 /** A plain box of water, with the sun or the moon on its face (./water.ts). */
 function WaterShape({ shape, visible }: { shape: ShapeDef; visible: boolean }) {
-  const material = useMemo(() => glitters(new MeshStandardMaterial({ color: shape.colour ?? "#3f5a66", roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })), [shape]);
+  const material = useMemo(() => boxWater(shape.colour), [shape]);
   useEffect(() => () => material.dispose(), [material]);
   return (
     <mesh position={[...shape.at]} visible={visible} renderOrder={1} material={material}>
@@ -420,6 +377,16 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
  * wade and swim in it. Of it all, only the snow on a building's roofs goes by `world`.
  */
 export function LevelShapes({ module, location, world }: { module: LevelModule; location: Id; world: WorldState }) {
+  return (
+    <>
+      <StillShapes module={module} location={location} />
+      {module.buildings && <LevelBuildings module={module} world={world} />}
+    </>
+  );
+}
+
+/** What of it `world` never changes. Kept, as all that is in a level is, unless it is given something new: a level has hundreds of shapes and objects, and whatever changes on the screen asks for the whole of it again. */
+const StillShapes = memo(function StillShapes({ module, location }: { module: LevelModule; location: Id }) {
   const shapes = module.shapes ?? [];
   const land = landShapes(module);
   return (
@@ -437,10 +404,9 @@ export function LevelShapes({ module, location, world }: { module: LevelModule; 
         <LedgeMarks key={s.id} shape={s} />
       ))}
       <LevelIce module={module} />
-      {module.buildings && <LevelBuildings module={module} world={world} />}
     </>
   );
-}
+});
 
 /**
  * What Elli carries, in her hands in front of her, turned with her so its front stays in front of
@@ -452,10 +418,13 @@ export function LevelShapes({ module, location, world }: { module: LevelModule; 
 function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   const placed = useRef(false);
-  // Hung from her hand, it is no longer where React put it, so it is taken from there.
-  useEffect(() => {
-    const g = ref.current;
-    return () => void g?.removeFromParent();
+  // It is drawn before its first frame, so it is laid in her hands as it is mounted. Hung from her hand, it is no
+  // longer where React put it, so it goes back there for React to take it away, or to mount it again as strict mode does.
+  useLayoutEffect(() => {
+    const g = ref.current!;
+    const home = g.parent;
+    placed.current = carry(g, false);
+    return () => void home?.add(g);
   }, []);
   useFrame(() => {
     if (ref.current) placed.current = carry(ref.current, placed.current);
@@ -469,7 +438,10 @@ export function carry(g: Group, placed: boolean): boolean {
   if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) return true;
   // Put down, her hands are empty a frame or two before the world draws it where it rests: it
   // stays where her hand left it.
-  if (!playerState.held && placed) return true;
+  if (!playerState.held && placed) {
+    leaveThere(g);
+    return true;
+  }
   const p = playerState.position;
   const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
   g.position.set(h.x, h.y, h.z);
@@ -507,7 +479,7 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
 function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; children: ReactNode }) {
   const ref = useRef<Group>(null);
   const gone = useRef<Object3D | null>(null);
-  useFrame(() => {
+  const lay = () => {
     const now = glides.get(id);
     const goes = now && ref.current ? (now.part === undefined ? ref.current : (ref.current.getObjectByName(now.part) ?? null)) : null;
     if (gone.current && gone.current !== goes) gone.current.position.set(0, 0, 0), gone.current.quaternion.identity();
@@ -524,7 +496,10 @@ function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; chi
       goes.quaternion.premultiply(turn);
       goes.position.sub(tilted.set(at.x, at.y, at.z)).applyQuaternion(turn);
     }
-  });
+  };
+  // Also as the world puts it elsewhere, as at the end of its way: it is drawn so before the next frame.
+  useLayoutEffect(lay);
+  useFrame(lay);
   return <group ref={ref}>{children}</group>;
 }
 /** Draws what is in it with its end between Elli's palms while she hoists that, turned about its pin, and from them on its way to where it lies once she lets go: all of it, or the parts that go (../lib/level/hoisting.ts). */
@@ -567,7 +542,7 @@ const pinned = new Vector3();
 const tilted = new Vector3();
 const facesNow = new Quaternion();
 
-function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
+const LevelObject = memo(function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
   const shown = handed ? null : <ObjectShown def={def} state={state} door={door} />;
   const at = typeof state.place === "object" ? { x: state.place.x, y: state.place.y ?? 0, z: state.place.z } : null;
   return (
@@ -576,10 +551,42 @@ function LevelObject({ def, state, stands, door, glides, handed }: { def: Object
       <ObjectSolid def={def} state={stands} />
     </>
   );
+});
+
+/** Whether an object isn't to be seen now: it is away, or hidden in its state. */
+const isAway = (def: ObjectDef, { place, state }: ObjectState): boolean => place === "gone" || def.hiddenIn?.includes(state) === true;
+
+/** Tells what an object under `g` will wear in play: it is see-through as it appears, and glows with Elli once she carries it. */
+const wearsLater = (def: ObjectDef) => (g: Group | null) => {
+  if (g) willWear(g, ...(def.appears ? [ghostOf] : []), ...(def.carry ? [inGlow] : []));
+};
+
+/**
+ * What isn't in the level as it opens and may come into it: the objects that are away or hidden now, and a dead
+ * end's stone. Mounted out of sight for as long as the level opens, so that their shaders are made with all the
+ * others (./gpu/standIns.ts), and not as Elli first sees them. Their materials outlive them: the stand-ins wear
+ * them, and keep the shaders by it.
+ */
+export function LevelToCome({ module, world }: { module: LevelModule; world: WorldState }) {
+  return (
+    <group visible={false} dispose={null}>
+      {(module.objects ?? []).map((def) => {
+        const state = world.objects[def.id]!;
+        return (
+          isAway(def, state) && (
+            <group key={def.id} ref={wearsLater(def)}>
+              <ObjectBody def={def} state={state.state} carried />
+            </group>
+          )
+        );
+      })}
+      <DeadEndStone at={{ x: 0, z: 0 }} />
+    </group>
+  );
 }
 
 function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState; door: boolean }) {
-  const hidden = state.place === "gone" || def.hiddenIn?.includes(state.state) === true;
+  const hidden = isAway(def, state);
   const due = useAppeared(hidden);
   if (state.place === "gone" || hidden) return null;
   if (state.place === "carried") {
@@ -592,7 +599,7 @@ function ObjectShown({ def, state, door }: { def: ObjectDef; state: ObjectState;
   const { x, y = 0, z } = state.place;
   const body = door ? <DoorLeaf def={def} state={state.state} /> : <ObjectBody def={def} state={state.state} />;
   return (
-    <group position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
+    <group ref={wearsLater(def)} position={[x, y, z]} rotation={[0, state.yaw * DEG, 0]}>
       <Outside def={def}>{def.appears ? <Appearing due={due} how={def.appears}>{body}</Appearing> : body}</Outside>
     </group>
   );
@@ -706,7 +713,7 @@ function LevelMover({ module, def, rounds }: { module: LevelModule; def: MoverDe
 }
 
 /** The level's movers, each where its rounds have taken it since play last restarted. Inside the physics, as bodies. */
-export function LevelMovers({ module, rounds }: { module: LevelModule; rounds: MutableRefObject<Rounds> }) {
+export const LevelMovers = memo(function LevelMovers({ module, rounds }: { module: LevelModule; rounds: MutableRefObject<Rounds> }) {
   return (
     <>
       {(module.movers ?? []).map((def) => (
@@ -714,7 +721,7 @@ export function LevelMovers({ module, rounds }: { module: LevelModule; rounds: M
       ))}
     </>
   );
-}
+});
 
 /**
  * Each frame that play runs, takes the movers on round their ways (../lib/level/movers.ts
@@ -805,7 +812,7 @@ function MadeActor({ def, id }: { def: ActorDef; id: string }) {
 }
 
 /** The level's figures, each turning to face Elli. */
-export function LevelActors({ module }: { module: LevelModule }) {
+export const LevelActors = memo(function LevelActors({ module }: { module: LevelModule }) {
   return (
     <>
       {(module.actors ?? []).map((a) => {
@@ -817,7 +824,7 @@ export function LevelActors({ module }: { module: LevelModule }) {
       })}
     </>
   );
-}
+});
 
 /**
  * Where Elli's feet are, in the location that holds them, or `fallback` outside them all, the

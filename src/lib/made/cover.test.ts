@@ -4,7 +4,8 @@ import type { LevelModule, WorldState } from "../level/contract";
 import { hiddenBy, occluders } from "../level/occlusion";
 import { ELLI } from "../traversal/body";
 import type { Vec3 } from "../traversal/body";
-import { madeCover } from "./cover";
+import { findThing } from "./catalogue";
+import { coverOf, coversOf, madeCover } from "./cover";
 import { placeMade } from "./place";
 
 /** The points up the middle of her body, standing at (x, z). */
@@ -66,6 +67,18 @@ describe("what a made thing hides", () => {
     expect(hidden("apple-tree", -1.3, -1.6, { state: "fruit", hiddenIn: ["fruit"] })).toBe(0);
     // A name of the level's own shows the first state.
     expect(hidden("apple-tree", -1.3, -1.6, { state: "of the level's own" })).toBe(standing);
+  });
+});
+
+describe("what made things hide, worked out beforehand", () => {
+  it("is asked for once for each thing of a level, and kept", () => {
+    const objects = ["plain-bench", "plain-bench", undefined].map((id, i) => ({ id: `it-${i}`, ...(id ? { asset: `made:${id}` } : {}) }));
+    const works = coversOf({ objects } as unknown as LevelModule);
+    expect(works).toHaveLength(1);
+    works[0]!();
+    const bench = findThing("plain-bench")!;
+    expect(coverOf(bench).length).toBeGreaterThan(0);
+    expect(coverOf(bench)).toBe(coverOf(bench));
   });
 });
 

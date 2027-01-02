@@ -11,56 +11,21 @@
 // untouched by fog, kept under the bloom's threshold so it never haloes, and drawn not at all while
 // its strength is 0.
 
-import { Color, CustomBlending, GreaterDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SrcAlphaFactor, ZeroFactor, type Object3D, type Vector3 } from "three";
+import { Color, CustomBlending, GreaterDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, ZeroFactor, type Object3D, type Vector3 } from "three";
+import { NodeMaterial } from "three/webgpu";
+import { tsl, type N } from "./gpu/tsl";
+
+const { abs, dot, mix, normalViewGeometry, positionViewDirection, pow, uniform, vec4 } = tsl;
 
 /** The render order of the glow, and of Elli and what she carries, drawn after it. Everything else opaque is 0. */
 export const GLOW_ORDER = 1;
 export const ELLI_ORDER = 2;
 
-const vertexShader = /* glsl */ `
-#include <common>
-#include <skinning_pars_vertex>
-varying vec3 vNormalView;
-varying vec3 vToEye;
-void main() {
-  #include <beginnormal_vertex>
-  #include <skinbase_vertex>
-  #include <skinnormal_vertex>
-  #include <defaultnormal_vertex>
-  #include <begin_vertex>
-  #include <skinning_vertex>
-  #include <project_vertex>
-  vNormalView = normalize(transformedNormal);
-  vToEye = -mvPosition.xyz;
-}
-`;
-
-const fragmentShader = /* glsl */ `
-uniform vec3 colour;
-uniform float strength;
-uniform float fill;
-uniform float rim;
-varying vec3 vNormalView;
-varying vec3 vToEye;
-void main() {
-  // Brightest at her outline, where her surface turns away from the camera.
-  float facing = abs(dot(normalize(vNormalView), normalize(vToEye)));
-  float edge = pow(1.0 - facing, 2.0);
-  gl_FragColor = vec4(colour, strength * mix(fill, rim, edge));
-  #include <colorspace_fragment>
-}
-`;
+const light = { colour: uniform(new Color("#ffffff")) as N, strength: uniform(0) as N, fill: uniform(0.3) as N, rim: uniform(0.8) as N };
 
 /** The glow's material, shared by every copy, skinned or not. A level tunes it with its trial values (`tuneGlow`). */
-export const glowMaterial = new ShaderMaterial({
-  uniforms: {
-    colour: { value: new Color("#ffffff") },
-    strength: { value: 0 },
-    fill: { value: 0.3 },
-    rim: { value: 0.8 },
-  },
-  vertexShader,
-  fragmentShader,
+export const glowMaterial = new NodeMaterial();
+Object.assign(glowMaterial, {
   transparent: false,
   depthWrite: false,
   depthFunc: GreaterDepth,
@@ -71,23 +36,28 @@ export const glowMaterial = new ShaderMaterial({
   blendDstAlpha: OneFactor,
   fog: false,
 });
+// Brightest at her outline, where her surface turns away from the camera.
+glowMaterial.fragmentNode = vec4(light.colour, light.strength.mul(mix(light.fill, light.rim, pow(abs(dot(normalViewGeometry, positionViewDirection)).oneMinus(), 2))));
 glowMaterial.visible = false;
+
+/** The glow, as what whatever Elli carries will wear (./gpu/standIns.ts `willWear`). */
+export const inGlow = (): NodeMaterial => glowMaterial;
 
 /** Gives the glow its colour, a CSS colour, and how opaque its fill and its rim are at full strength. */
 export function tuneGlow({ colour, fill, rim }: { colour: string; fill: number; rim: number }) {
-  (glowMaterial.uniforms.colour!.value as Color).set(colour);
-  glowMaterial.uniforms.fill!.value = fill;
-  glowMaterial.uniforms.rim!.value = rim;
+  light.colour.value.set(colour);
+  light.fill.value = fill;
+  light.rim.value = rim;
 }
 
 /** Sets how strongly the glow shows, from 0 to 1. At 0 nothing of it is drawn. */
 export function setGlow(strength: number) {
-  glowMaterial.uniforms.strength!.value = strength;
+  light.strength.value = strength;
   glowMaterial.visible = strength > 0.002;
 }
 
 /** How strongly the glow shows now, from 0 to 1. */
-export const glowNow = (): number => (glowMaterial.visible ? (glowMaterial.uniforms.strength!.value as number) : 0);
+export const glowNow = (): number => (glowMaterial.visible ? (light.strength.value as number) : 0);
 
 /**
  * Elli's body in a level. For whether she is concealed: her figure, to tell whether it is shown, and

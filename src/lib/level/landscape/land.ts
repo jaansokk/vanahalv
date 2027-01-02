@@ -145,8 +145,47 @@ const around = (areas: readonly Area[]): Area => ({
   z: [Math.min(...areas.map((a) => a.z[0])), Math.max(...areas.map((a) => a.z[1]))],
 });
 
-/** How far `(x, z)` lies outside `a`, 0 within it. */
-export const outside = (a: Area, x: number, z: number) => Math.hypot(Math.max(0, a.x[0] - x, x - a.x[1]), Math.max(0, a.z[0] - z, z - a.z[1]));
+/** How far `(x, z)` lies outside `a`, 0 within it. Asked hundreds of thousands of times as a level opens, so the slow sum is left for off its corners. */
+export const outside = (a: Area, x: number, z: number): number => {
+  const beside = Math.max(0, a.x[0] - x, x - a.x[1]);
+  const before = Math.max(0, a.z[0] - z, z - a.z[1]);
+  return beside === 0 ? before : before === 0 ? beside : Math.hypot(beside, before);
+};
+
+/** The side of a square that `nearestOf` sorts areas for, in metres. */
+const SQUARE = 6;
+
+/**
+ * How far it is to the nearest of `areas`, 0 within one. It is asked hundreds of thousands of times as a level
+ * opens, so each square of ground keeps those that could be the nearest to any place in it: no further from its
+ * middle than the nearest to that, and the way across the square.
+ */
+function nearestOf(areas: readonly Area[]): (x: number, z: number) => number {
+  const squares = new Map<number, readonly Area[]>();
+  const sort = (i: number, j: number): readonly Area[] => {
+    const off = areas.map((a) => outside(a, (i + 0.5) * SQUARE, (j + 0.5) * SQUARE));
+    const most = Math.min(...off) + SQUARE * 1.4143;
+    return areas.filter((_, n) => off[n]! <= most);
+  };
+  let last: readonly Area[] = [];
+  let [lastI, lastJ] = [NaN, NaN];
+  return (x, z) => {
+    const i = Math.floor(x / SQUARE);
+    const j = Math.floor(z / SQUARE);
+    if (i !== lastI || j !== lastJ) {
+      const key = (i + 0x4000) * 0x8000 + j + 0x4000;
+      let here = squares.get(key);
+      if (!here) squares.set(key, (here = sort(i, j)));
+      [last, lastI, lastJ] = [here, i, j];
+    }
+    let best = Infinity;
+    for (let n = 0; n < last.length; n++) {
+      const off = outside(last[n]!, x, z);
+      if (off < best) best = off;
+    }
+    return best;
+  };
+}
 
 /**
  * How high the strips of a slope drawn as one are at a place: from the middle of each strip to the
@@ -159,8 +198,9 @@ function stripsOf(tops: readonly Top[]): (x: number, z: number, floor: number) =
   const strips = [...rows.values()].sort((a, b) => a.from - b.from);
   const on = (i: number, x: number) => strips[i]!.tops.reduce((y, t) => (x >= t.x0 && x <= t.x1 ? Math.max(y, topY(t, x, strips[i]!.from)) : y), -Infinity);
   return (x, z, floor) => {
-    const i = strips.findIndex((s) => z >= s.from && z <= s.to);
-    if (i < 0) return -Infinity;
+    let i = 0;
+    while (i < strips.length && !(z >= strips[i]!.from && z <= strips[i]!.to)) i++;
+    if (i === strips.length) return -Infinity;
     const { from, to } = strips[i]!;
     const off = (z - (from + to) / 2) / (to - from);
     const next = strips[off < 0 ? i - 1 : i + 1];
@@ -199,11 +239,7 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     best = Math.max(best, strips(x, z, best));
     return best === -Infinity ? null : best;
   };
-  const loose = (x: number, z: number): number => {
-    let best = Infinity;
-    for (const f of firm) best = Math.min(best, outside(f, x, z));
-    return best;
-  };
+  const loose = nearestOf(firm);
   /** How far off the nearest floor of a made place or a building is. */
   const toFloor = (x: number, z: number) => floors.reduce((d, a) => Math.min(d, outside(a, x, z)), Infinity);
   const gap = (x: number, z: number) => gaps.some((a) => x > a.x[0] && x < a.x[1] && z > a.z[0] && z < a.z[1]);
@@ -282,7 +318,8 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     }
     const free = ease(0.1, 2.5, off) * even;
     for (const f of fores) {
-      const [ahead, past] = [z - f.lane, Math.max(0, f.from - x, x - f.to)];
+      const ahead = z - f.lane;
+      const past = Math.max(0, f.from - x, x - f.to);
       if (ahead <= LAND.lane || past >= 12) continue;
       const most = f.eyes[Math.min(f.eyes.length - 1, Math.max(0, Math.round((x - f.from) * 2)))]! - LAND.fore.under;
       if (y > most) y += (most - y) * ease(LAND.lane, LAND.fore.by, ahead) * ease(12, 0, past) * free;
@@ -315,14 +352,16 @@ function build(module: LevelModule, def: LandscapeDef): Land {
   const bare = (px: number, pz: number): Float32Array => {
     const out = new Float32Array(LAND_KINDS.length);
     // As it is a little way off, one way here and another there, so that no kind ends along a box's straight edge.
-    let [x, z] = [px + 1.1 * rolls(px, pz, 2.6), pz + 1.1 * rolls(px + 40, pz - 17, 2.6)];
+    let x = px + 1.1 * rolls(px, pz, 2.6);
+    let z = pz + 1.1 * rolls(px + 40, pz - 17, 2.6);
     let w = walked(x, z);
     // But not from over a bank's edge: what lies in a bed doesn't lie on its banks.
     const own = walked(px, pz);
     if (w !== null && own !== null && Math.abs(w - own) >= LAND.slump.from) [x, z, w] = [px, pz, own];
     let nearest = Infinity;
     for (const t of tops) {
-      const [ex, ez] = [Math.min(t.x1, Math.max(t.x0, x)), Math.min(t.z1, Math.max(t.z0, z))];
+      const ex = Math.min(t.x1, Math.max(t.x0, x));
+      const ez = Math.min(t.z1, Math.max(t.z0, z));
       const d2 = (x - ex) ** 2 + (z - ez) ** 2;
       if (w !== null) {
         // A little of the next shape's kind over its edge, where the two are about as high.
@@ -335,7 +374,8 @@ function build(module: LevelModule, def: LandscapeDef): Land {
     level(out);
     if (tops.length === 0) out[everything] = 1;
     else if (w === null) turn(out, everything, ease(0.3, 5, Math.sqrt(nearest) + 2 * rolls(x, z, 3)));
-    for (const p of patches) turn(out, p.kind, ease(-0.5, 0.5, p.at.inside(px, pz) + 0.6 * rolls(px, pz, 1.9)));
+    const ragged = patches.length > 0 ? 0.6 * rolls(px, pz, 1.9) : 0;
+    for (const p of patches) turn(out, p.kind, ease(-0.5, 0.5, p.at.inside(px, pz) + ragged));
     for (const v of waters) {
       const deep = depthIn(v.area, px, pz);
       if (deep <= -2.5) continue;

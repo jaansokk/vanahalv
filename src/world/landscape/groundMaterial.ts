@@ -1,7 +1,14 @@
-import { Color, MeshStandardMaterial } from "three";
+import { Color, type MeshStandardMaterial } from "three";
 import { LAND_KINDS, type LandKind } from "../../lib/level/landscape/contract";
-import { canBeCalm, seenOf } from "../steady";
+import { Lit } from "../gpu/lit";
+import { bumped, ease, fn, hash2, noise2, tsl, type N } from "../gpu/tsl";
 import { photoMaps } from "../surface";
+import { readNoise, readPebbles } from "./patterns";
+
+const {
+  Fn, If, abs, attribute, cameraViewMatrix, dot, exp, float, floor, length, max, min, mix, normalGeometry, normalize, positionGeometry, positionView, pow, property,
+  select, sin, step, texture, vec2, vec3, vec4,
+} = tsl;
 
 // The land's one material: every kind of ground in it, blended by how much of each there is at a
 // point (../../lib/level/landscape/mesh.ts), with noise sharpening the change from one into the
@@ -29,327 +36,195 @@ const COLOURS: Readonly<Record<LandKind, readonly [string, string]>> = {
   snow: ["#d2dae2", "#9aabbd"],
 };
 
-const VERTEX_COMMON = /* glsl */ `
-attribute vec4 kindsA;
-attribute vec4 kindsB;
-attribute vec4 way;
-varying vec4 vKindsA;
-varying vec4 vKindsB;
-varying vec4 vWay;
-varying vec3 vLand;
-varying vec3 vLandNormal;
-#ifdef LAND_PEAT
-  attribute vec2 peat;
-  varying vec2 vPeat;
-#endif
-#ifdef LAND_SNOW
-  attribute vec2 snow;
-  varying vec2 vSnow;
-#endif
-`;
+/** Needles dropped on the ground: thin streaks lying two ways. */
+const lNeedles = fn("lNeedles", "float", { p: "vec2" }, (p) => {
+  const a = readNoise(vec2(p.x.mul(0.92).add(p.y.mul(0.39)).mul(52), p.y.mul(0.92).sub(p.x.mul(0.39)).mul(9)));
+  const b = readNoise(vec2(p.x.mul(0.31).sub(p.y.mul(0.95)).mul(47).add(11), p.y.mul(0.31).add(p.x.mul(0.95)).mul(8)));
+  return ease(0.6, 0.82, max(a, b));
+});
 
-const VERTEX = /* glsl */ `
-vKindsA = kindsA;
-vKindsB = kindsB;
-vWay = way;
-vLand = transformed;
-vLandNormal = objectNormal;
-#ifdef LAND_PEAT
-  vPeat = peat;
-#endif
-#ifdef LAND_SNOW
-  vSnow = snow;
-#endif
-`;
-
-const FRAGMENT_COMMON = /* glsl */ `
-varying vec4 vKindsA;
-varying vec4 vKindsB;
-varying vec4 vWay;
-varying vec3 vLand;
-varying vec3 vLandNormal;
-#ifdef LAND_PEAT
-  varying vec2 vPeat;
-#endif
-#ifdef LAND_SNOW
-  varying vec2 vSnow;
-#endif
-uniform sampler2D uLandMap;
-uniform sampler2D uLandNormal;
-uniform sampler2D uLandStone;
-uniform vec3 uKind[ ${LAND_KINDS.length} ];
-uniform vec3 uKindToo[ ${LAND_KINDS.length} ];
-
-float lHash( vec2 p ) {
-  vec3 q = fract( vec3( p.xyx ) * 0.1031 );
-  q += dot( q, q.yzx + 33.33 );
-  return fract( ( q.x + q.y ) * q.z );
-}
-float lNoise( vec2 p ) {
-  vec2 i = floor( p );
-  vec2 f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( lHash( i ), lHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( lHash( i + vec2( 0.0, 1.0 ) ), lHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
-}
-// Pebbles: how high each stands, and a number of its own.
-vec2 lPebbles( vec2 p ) {
-  vec2 i = floor( p );
-  vec2 best = vec2( 0.0 );
-  for ( int a = -1; a <= 1; a ++ ) for ( int b = -1; b <= 1; b ++ ) {
-    vec2 c = i + vec2( float( a ), float( b ) );
-    float own = lHash( c + 7.3 );
-    vec2 to = p - c - 0.5 - 0.8 * ( vec2( lHash( c ), lHash( c + 19.7 ) ) - 0.5 );
-    to.x *= 0.7 + 0.6 * own;
-    float high = 1.0 - dot( to, to ) / ( 0.05 + 0.24 * own * own );
-    if ( high > best.x ) best = vec2( high, own );
-  }
-  return best;
-}
-// Needles dropped on the ground: thin streaks lying two ways.
-float lNeedles( vec2 p ) {
-  float a = lNoise( vec2( ( p.x * 0.92 + p.y * 0.39 ) * 52.0, ( p.y * 0.92 - p.x * 0.39 ) * 9.0 ) );
-  float b = lNoise( vec2( ( p.x * 0.31 - p.y * 0.95 ) * 47.0 + 11.0, ( p.y * 0.31 + p.x * 0.95 ) * 8.0 ) );
-  return smoothstep( 0.6, 0.82, max( a, b ) );
-}
-// As ../surface.ts, a bump from a height in metres.
-vec3 lBump( vec3 p, vec3 n, float h, float faceDir ) {
-  vec3 dpx = dFdx( p );
-  vec3 dpy = dFdy( p );
-  vec3 r1 = cross( dpy, n );
-  vec3 r2 = cross( n, dpx );
-  float det = dot( dpx, r1 ) * faceDir;
-  vec3 grad = sign( det ) * ( dFdx( h ) * r1 + dFdy( h ) * r2 );
-  // Seen exactly edge on there is nothing to work it out from, and a normal of no length is no number at all.
-  vec3 bent = abs( det ) * n - grad;
-  float len = length( bent );
-  return len > 1e-12 ? bent / len : n;
-}
-`;
-
-const COLOUR = /* glsl */ `
-vec2 lp = vLand.xz;
-float lWide = lNoise( lp * 0.19 + 3.1 );
-float lMid = lNoise( lp * 0.83 - 5.7 ) * 0.6 + lNoise( lp * 2.1 + 1.9 ) * 0.4;
-// How much to draw of a pattern with so many cells in a metre (../steady.ts).
-#ifdef CALM
-  float lPixel = max( length( dFdx( lp ) ), length( dFdy( lp ) ) );
-  #define lSeen( cells ) ${seenOf("( cells ) * lPixel")}
-#else
-  #define lSeen( cells ) 1.0
-#endif
-float lFine = mix( 0.5, lNoise( lp * 6.3 ), lSeen( 6.3 ) ) * 0.6 + mix( 0.5, lNoise( lp * 14.7 + 9.1 ), lSeen( 14.7 ) ) * 0.4;
-float lNear = 1.0 - smoothstep( 14.0, 34.0, length( vViewPosition ) );
-
-// What is where, its edges broken up: each kind stands out by a pattern of its own where two meet.
-vec4 lA = vKindsA;
-vec3 lB = vKindsB.xyz;
-// The kinds add up to one, so the moss is what the others leave.
-float lP = 0.0;
-float lLow = 0.0;
-#ifdef LAND_PEAT
-  lP = vPeat.x;
-  lLow = vPeat.y;
-#endif
-float lW = 0.0;
-#ifdef LAND_SNOW
-  lW = vSnow.x;
-#endif
-float lC = smoothstep( 0.03, 0.97, 1.0 - dot( vKindsA, vec4( 1.0 ) ) - dot( vKindsB.xyz, vec3( 1.0 ) ) - lP - lW );
-float lEdge = lMid * 0.55 + lFine * 0.45;
-lA = pow( max( vec4( 0.0 ), lA * ( 0.45 + vec4( lEdge, 1.0 - lMid, 1.0 - lEdge, lMid ) * 1.1 ) ), vec4( 3.0 ) );
-lB = pow( max( vec3( 0.0 ), lB * ( 0.45 + vec3( 1.0 - lEdge, lEdge, 1.0 - lFine ) * 1.1 ) ), vec3( 3.0 ) );
-lC = pow( max( 0.0, lC * ( 0.45 + lMid * 1.1 ) ), 3.0 );
-lP = pow( max( 0.0, lP * ( 0.45 + ( 1.0 - lEdge ) * 1.1 ) ), 3.0 );
-lW = pow( max( 0.0, lW * ( 0.45 + ( 0.3 * lMid + 0.7 * lFine ) * 1.1 ) ), 3.0 );
-
-// The road's two ruts, wandering a little and never as wide for long, and the grass that stands
-// between them, as wide as it has been left. A footpath is one rut.
-float lRagged = 0.55 * ( lMid - 0.5 ) + 0.45 * ( lFine - 0.5 );
-float lSide = abs( vWay.x + vWay.z * 0.2 * ( lNoise( lp * 0.31 + 17.0 ) - 0.5 ) );
-float lRutAt = min( vWay.y * 0.55, 0.7 );
-float lLeft = lRutAt * ( 0.12 + 0.56 * lNoise( lp * 0.36 + 9.0 ) );
-float lGrown = smoothstep( 0.12, 0.62, vWay.w + 0.7 * lRagged );
-float lStrip = vWay.z * lGrown * smoothstep( 0.13, -0.1, lSide - lLeft + 0.42 * lRagged );
-float lWheels = smoothstep( -0.06, 0.14, lSide - lLeft * mix( 0.35, 1.0, lGrown ) + 0.34 * lRagged ) * smoothstep( 0.2, -0.16, lSide - lRutAt - 0.24 + 0.55 * lRagged );
-float lFeet = smoothstep( 0.22, -0.12, abs( vWay.x ) - vWay.y * 0.6 + 0.3 * lRagged );
-// The two are no twins: one is worn deeper here and the other there.
-float lRut = mix( lFeet, lWheels * ( 0.62 + 0.5 * lNoise( lp * 0.27 + ( vWay.x < 0.0 ? 5.0 : 37.0 ) ) ), vWay.z );
-lA.x += lStrip * lA.z * 1.7;
-lA.z *= 1.0 - 0.85 * lStrip;
-float lAll = dot( lA, vec4( 1.0 ) ) + dot( lB, vec3( 1.0 ) ) + lC + lP + lW + 1e-5;
-lA /= lAll;
-lB /= lAll;
-lC /= lAll;
-lP /= lAll;
-lW /= lAll;
-
-// The photo at two sizes, turned, so that it is never seen to repeat, and down the side of a bank.
-vec3 lUp = normalize( vLandNormal );
-float lSteep = smoothstep( 0.82, 0.6, lUp.y );
-vec3 lPhoto = texture2D( uLandMap, lp / 2.4 ).rgb;
-vec2 lTurned = vec2( lp.x * 0.8 - lp.y * 0.6, lp.x * 0.6 + lp.y * 0.8 ) / 5.7;
-lPhoto = mix( lPhoto, texture2D( uLandMap, lTurned ).rgb, 0.25 + 0.5 * smoothstep( 0.35, 0.65, lWide ) );
-vec2 lWall = vec2( vLand.x + vLand.z, vLand.y * 1.3 ) / 1.9;
-lPhoto = mix( lPhoto, texture2D( uLandMap, lWall ).rgb, lSteep );
-float lGrey = dot( lPhoto, vec3( 0.35, 0.45, 0.2 ) );
-// The photo's grain about its middle, for the kinds that take its grain and not its colour.
-float lGrain = clamp( lGrey / 0.115, 0.25, 2.2 );
-float lStoneGrey = dot( texture2D( uLandStone, lp / 1.7 ).rgb, vec3( 0.33 ) );
-
-// Turned and pushed about, so that they lie in no rows, with silt between them here and there.
-vec2 lStrewn = vec2( lp.x * 0.81 - lp.y * 0.59, lp.x * 0.59 + lp.y * 0.81 ) + 0.5 * vec2( lNoise( lp * 1.3 ), lNoise( lp * 1.3 + 31.0 ) );
-vec2 lPeb = lPebbles( lStrewn * 8.0 );
-// A pebble has an edge, so it takes twice the pixels of a soft patch as large.
-lPeb.x *= smoothstep( 0.22, 0.5, lMid * 0.7 + lFine * 0.3 ) * lSeen( 16.0 );
-vec2 lBig = lPebbles( lStrewn.yx * 3.1 + 4.0 );
-float lCob = lBig.y > 0.62 && lBig.x > 0.08 ? 1.0 : 0.0;
-float lStones = max( lPeb.x * 0.6, lCob * ( 0.5 + lBig.x ) );
-
-float lPatch = smoothstep( 0.35, 0.7, lWide * 0.6 + lMid * 0.4 );
-vec3 land = vec3( 0.0 );
-land += lA.x * mix( uKind[ 0 ], uKindToo[ 0 ], lPatch ) * mix( 1.0, lGrain, 0.75 ) * ( 0.7 + 0.5 * lFine );
-// Low moss among the grass between the ruts.
-land = mix( land, lA.x * vec3( 0.135, 0.16, 0.038 ) * ( 0.65 + 0.6 * lFine ), 0.8 * lStrip * smoothstep( 0.42, 0.62, lNoise( lp * 0.6 + 70.0 ) + 0.4 * lRagged ) );
-land += lA.y * lPhoto * mix( uKind[ 1 ], uKindToo[ 1 ], lPatch ) * ( 0.85 + 0.35 * lMid );
-float lGrit = 0.0;
-if ( vKindsA.z > 0.01 ) {
-  // Fine gravel in the ruts and by them, with a larger stone here and there.
-  float lGravelSeen = lSeen( 27.0 );
-  vec2 lFineGravel = lGravelSeen > 0.0 ? lPebbles( lStrewn * 27.0 ) : vec2( 0.0 );
-  vec2 lSmall = lPebbles( lStrewn.yx * 11.0 + 2.0 );
-  float lStony = smoothstep( 0.46, 0.7, lNoise( lp * 0.55 + 40.0 ) * 0.75 + lFine * 0.25 );
-  float lGravelly = smoothstep( 0.72, 0.9, lFineGravel.y + 0.42 * lStony ) * smoothstep( 0.05, 0.4, lFineGravel.x ) * lNear * lGravelSeen;
-  float lStoneBy = step( 0.94 - 0.08 * lStony, lSmall.y ) * smoothstep( 0.05, 0.3, lSmall.x ) * mix( 0.6, 1.0, lNear ) * lSeen( 22.0 );
-  lGrit = max( lGravelly * 0.5, lStoneBy );
-  // The sand: palest where the wheels have ground it finest, darker where it holds the damp.
-  float lDamp = smoothstep( 0.52, 0.8, lWide * 0.75 + lMid * 0.35 );
-  vec3 lSand = uKind[ 2 ] * ( 0.78 + 0.34 * lFine ) * ( 0.9 + 0.2 * lNoise( lp * 0.9 + 60.0 ) ) * ( 1.0 - 0.32 * lDamp );
-  vec3 lDirt = uKindToo[ 2 ] * mix( 1.0, lGrain, 0.6 ) * ( 0.75 + 0.4 * lFine );
-  vec3 lRoad = mix( lDirt, lSand, clamp( lRut * ( 0.62 + 0.75 * lMid ), 0.0, 1.0 ) );
-  lRoad = mix( lRoad, mix( uKind[ 2 ], vec3( lStoneGrey ), 0.5 ) * ( 0.55 + 0.55 * lHash( floor( lStrewn * 27.0 ) ) ), clamp( lGravelly * 0.5 + lStoneBy, 0.0, 1.0 ) );
-  // Needles and other litter, most by the edges and the grass, swept off where the wheels run.
-  float lNeedlesSeen = lSeen( 52.0 );
-  float lLitter = ( lNeedlesSeen > 0.0 ? mix( 0.12, lNeedles( lp ), lNeedlesSeen ) : 0.12 ) * smoothstep( 0.3, 0.6, lNoise( lp * 0.8 + 23.0 ) * 0.6 + lMid * 0.4 ) * ( 1.0 - 0.75 * lRut ) * lNear;
-  lRoad = mix( lRoad, vec3( 0.13, 0.066, 0.034 ), 0.75 * lLitter );
-  land += lA.z * lRoad;
-}
-land += lA.w * mix( uKind[ 3 ], uKindToo[ 3 ], lPatch ) * mix( 1.0, lGrain, 0.3 ) * ( 0.85 + 0.25 * lFine );
-vec3 lGravel = mix( uKind[ 4 ], uKindToo[ 4 ], lPatch ) * ( 0.62 + 0.3 * lFine );
-vec3 lStone = mix( uKind[ 4 ], vec3( lStoneGrey ) * 1.15, 0.45 ) * ( 0.65 + 0.75 * ( lCob > 0.5 ? lBig.y : lPeb.y ) );
-land += lB.x * mix( lGravel, lStone, smoothstep( 0.05, 0.3, lStones ) * mix( 0.6, 1.0, lNear ) );
-land += lB.y * mix( uKind[ 5 ], uKindToo[ 5 ], lPatch ) * ( 0.86 + 0.24 * lFine );
-land += lB.z * mix( uKind[ 6 ], uKindToo[ 6 ], step( 0.72, lNoise( lp * 21.0 ) ) * 0.8 ) * ( 0.6 + 0.6 * lFine );
-// Moss in low cushions, and between them here and there the needles that lie on a wood's floor.
-float lCushion = lNoise( lp * 2.3 + 50.0 ) * 0.6 + lNoise( lp * 5.1 + 8.0 ) * 0.4;
-if ( lC > 0.01 ) {
-  vec3 lMossy = mix( uKindToo[ 7 ], uKind[ 7 ], smoothstep( 0.25, 0.72, lCushion ) ) * ( 0.72 + 0.5 * lFine ) * mix( 1.0, lGrain, 0.35 );
-  float lLitterToo = smoothstep( 0.52, 0.68, lNoise( lp * 0.47 + 90.0 ) * 0.7 + lMid * 0.3 ) * ( 1.0 - 0.6 * lCushion );
-  land += lC * mix( lMossy, lPhoto * uKind[ 1 ] * 0.9, lLitterToo );
-}
-#ifdef LAND_PEAT
-if ( lP > 0.004 ) {
-  // Brown sand, with black soil showing through it, more of it the nearer the water.
-  float lBlack = smoothstep( 0.4, 0.6, lNoise( lp * 0.62 + 12.0 ) * 0.5 + lMid * 0.3 + lFine * 0.2 + 0.45 * ( lLow - 0.55 ) );
-  vec3 lBank = mix( uKind[ 8 ] * ( 0.7 + 0.55 * lFine ), uKindToo[ 8 ] * ( 0.6 + 0.8 * lFine ), lBlack ) * mix( 1.0, lGrain, 0.6 );
-  // Needles and bits: strewn over the dry of it, and washed up in lines where the water stood.
-  float lWashed = smoothstep( 0.09, 0.0, abs( lLow - 0.62 + 0.3 * ( lMid - 0.5 ) ) ) + 0.7 * smoothstep( 0.07, 0.0, abs( lLow - 0.36 + 0.3 * ( lMid - 0.5 ) ) );
-  float lStrewnToo = smoothstep( 0.42, 0.7, lNoise( lp * 0.9 + 27.0 ) ) * ( 1.0 - lLow );
-  lBank = mix( lBank, vec3( 0.055, 0.038, 0.016 ), 0.8 * lNeedles( lp ) * min( 1.0, lWashed + lStrewnToo ) * mix( 0.5, 1.0, lNear ) );
-  // Black and wet along the water.
-  land += lP * lBank * ( 1.0 - 0.45 * smoothstep( 0.6, 1.0, lLow ) );
-}
-#endif
-// Snow: how far it is packed, and how high it lies. Its swells are wide and low, so that it is never flat
-// and never grainy. A lane in it is two ruts, or a footpath's one, trodden lightly between and beside them.
-float lPacked = 0.0;
-float lLies = 0.0;
-#ifdef LAND_SNOW
-if ( lW > 0.004 ) {
-  // Its side is exact along one road, and runs through nothing where the nearer of two changes: how far out it is says which.
-  float lOut = max( abs( vWay.x ) - vWay.y, vSnow.y - 0.25 );
-  float lTwo = smoothstep( 0.2, -0.04, abs( lSide - lRutAt ) - 0.13 + 0.16 * lRagged );
-  float lTrod = smoothstep( 0.16, -0.2, lOut + 0.4 * lRagged );
-  lPacked = lTrod * max( mix( smoothstep( 0.22, -0.08, lOut + vWay.y * 0.3 + 0.25 * lRagged ), lTwo, vWay.z ), 0.34 );
-  float lSwell = lNoise( lp * 0.47 + 60.0 );
-  float lDrift = lNoise( vec2( lp.x * 0.86 + lp.y * 0.5, ( lp.y * 0.86 - lp.x * 0.5 ) * 1.9 ) * 1.25 + 14.0 );
-  lLies = ( 0.13 * lSwell + 0.045 * lDrift ) * ( 1.0 - 0.8 * lPacked ) + 0.012 * lFine * lNear - 0.05 * lPacked;
-  // Pushed up a little along its edge.
-  lLies += 0.016 * exp( - lOut * lOut * 60.0 );
-  vec3 lFell = uKind[ 9 ] * ( 0.9 + 0.1 * lSwell + 0.06 * ( lDrift - 0.5 ) );
-  land += lW * mix( lFell, uKindToo[ 9 ] * ( 0.9 + 0.16 * lFine ), 0.85 * lPacked );
-}
-#endif
-// Bare earth and roots where a bank is too steep for grass. Snow lies on steeper ones.
-land = mix( land, uKindToo[ 2 ] * mix( 1.0, lGrain, 0.8 ) * 0.8, lSteep * ( 1.0 - lB.x ) * 0.85 * ( 1.0 - lW * smoothstep( 0.35, 0.6, lUp.y + 0.3 * ( lFine - 0.5 ) ) ) );
-land *= 1.0 - 0.45 * vKindsB.w;
-#ifdef LAND_PEAT
-  // And what grows down to it is darker at its foot.
-  land *= 1.0 - 0.35 * ( 1.0 - lP ) * smoothstep( 0.5, 1.0, lLow );
-#endif
-diffuseColor.rgb = land;
-`;
-
-const ROUGHNESS = /* glsl */ `
-float roughnessFactor = roughness;
-roughnessFactor = mix( 0.95, 0.72, lA.w * 0.8 + 0.4 * lRut );
-roughnessFactor = mix( roughnessFactor, 0.6, vKindsB.w * 0.8 );
-`;
-
-/**
- * Peat takes the light and gives none back as a shine, and nor does what grows right by the water. Any
- * shine there is as strong as a low moon's light and as blue, so that dark ground looks like silver.
- */
-const NO_SHINE = /* glsl */ `
-#ifdef LAND_PEAT
-{
-  float shines = 1.0 - 0.95 * max( lP, lLow );
-  material.specularColor *= shines;
-  material.specularF90 *= shines;
-}
-#endif
-#ifdef LAND_SNOW
-material.specularColor *= 1.0 - 0.85 * lW;
-material.specularF90 *= 1.0 - 0.85 * lW;
-#endif
-`;
-
-const NORMAL = /* glsl */ `
-{
-  vec3 tn = texture2D( uLandNormal, lp / 2.4 ).xyz * 2.0 - 1.0;
-  // The photo's own relief, laid on the land's slope: strong on a forest's floor, slight on a road.
-  float strength = ( lA.x * 0.7 + lA.y + lA.z * 0.45 + lA.w * 0.35 + lB.x * 0.2 + lB.z * 0.6 + lC * 0.45 + lP * 0.6 ) * ( 1.0 - lSteep );
-  vec3 bent = normalize( vec3( lUp.x + tn.x * strength, lUp.y, lUp.z + tn.y * strength ) );
-  normal = normalize( ( viewMatrix * vec4( bent, 0.0 ) ).xyz );
-  float h = lB.x * max( lPeb.x * 0.02, lCob * lBig.x * 0.055 );
-  h += lB.y * 0.006 * sin( lp.x * 21.0 + 5.0 * lMid + lp.y * 6.0 );
-  h += lA.z * ( 0.012 * lFine - 0.055 * lRut + 0.009 * lGrit ) + lA.w * 0.014 * lMid + lB.z * 0.02 * lFine + lP * 0.02 * lFine;
-  normal = lBump( - vViewPosition, normal, h * lNear + lW * lLies, faceDirection );
-}
-`;
+const shade = (c: string): N => {
+  const { r, g, b } = new Color(c);
+  return vec3(r, g, b);
+};
+const KIND = LAND_KINDS.map((k) => shade(COLOURS[k][0]));
+const KIND_TOO = LAND_KINDS.map((k) => shade(COLOURS[k][1]));
 
 /** The land's material. Its photos are the game's own, loaded once and shared. Only land with `peat` or `snow` in it pays for drawing that. */
 export function groundMaterial(peat = false, snow = false): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ roughness: 1 });
+  const m = new Lit({ roughness: 1 });
   m.name = "land";
-  if (peat) m.defines = { ...m.defines, LAND_PEAT: "" };
-  if (snow) m.defines = { ...m.defines, LAND_SNOW: "" };
-  const uniforms = {
-    uLandMap: { value: photoMaps("forrest_ground_03").map },
-    uLandNormal: { value: photoMaps("forrest_ground_03").normal },
-    uLandStone: { value: photoMaps("lichen_rock").map },
-    uKind: { value: LAND_KINDS.map((k) => new Color(COLOURS[k][0])) },
-    uKindToo: { value: LAND_KINDS.map((k) => new Color(COLOURS[k][1])) },
-  };
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${VERTEX_COMMON}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${FRAGMENT_COMMON}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\n${COLOUR}`)
-      .replace("#include <roughnessmap_fragment>", ROUGHNESS)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`)
-      .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${NO_SHINE}`);
-  };
-  m.customProgramCacheKey = () => "land-5";
-  return canBeCalm(m);
+  const photo = texture(photoMaps("forrest_ground_03").map) as N;
+  const relief = texture(photoMaps("forrest_ground_03").normal) as N;
+  const stone = texture(photoMaps("lichen_rock").map) as N;
+  const at: N = positionGeometry;
+  const lp: N = at.xz;
+  const [kindsA, kindsB, way]: N[] = [attribute("kindsA", "vec4"), attribute("kindsB", "vec4"), attribute("way", "vec4")];
+  const [peaty, snowy]: N[] = [peat ? attribute("peat", "vec2") : vec2(0), snow ? attribute("snow", "vec2") : vec2(0)];
+  // Worked out with the colour, which comes first, and read by the roughness, the shine and the bumps.
+  const kept = (type: string, name: string): N => property(type, name);
+  const [lA, lB] = [kept("vec4", "landA"), kept("vec3", "landB")];
+  const [lC, lP, lW] = [kept("float", "landMoss"), kept("float", "landPeat"), kept("float", "landSnow")];
+  const [lMid, lFine, lNear] = [kept("float", "landMid"), kept("float", "landFine"), kept("float", "landNear")];
+  const [lRut, lGrit, lSteep, lCob] = [kept("float", "landRut"), kept("float", "landGrit"), kept("float", "landSteep"), kept("float", "landCob")];
+  const [lPeb, lBig, lLies, lUp] = [kept("vec2", "landPebble"), kept("vec2", "landBig"), kept("float", "landLies"), kept("vec3", "landUp")];
+  const lLow: N = peaty.y;
+
+  m.colorNode = Fn(() => {
+    const noise = (scale: number, by = 0): N => readNoise(lp.mul(scale).add(by));
+    const lWide: N = noise(0.19, 3.1).toVar();
+    lMid.assign(noise(0.83, -5.7).mul(0.6).add(noise(2.1, 1.9).mul(0.4)));
+    lFine.assign(noise(6.3).mul(0.6).add(noise(14.7, 9.1).mul(0.4)));
+    lNear.assign(ease(14, 34, length(positionView)).oneMinus());
+
+    // What is where, its edges broken up: each kind stands out by a pattern of its own where two meet.
+    // The kinds add up to one, so the moss is what the others leave.
+    lC.assign(ease(0.03, 0.97, float(1).sub(dot(kindsA, vec4(1))).sub(dot(kindsB.xyz, vec3(1))).sub(peaty.x).sub(snowy.x)));
+    const edge: N = lMid.mul(0.55).add(lFine.mul(0.45)).toVar();
+    const stands = (much: N, by: N, zero: N): N => pow(max(zero, much.mul(by.mul(1.1).add(0.45))), zero.add(3));
+    lA.assign(stands(kindsA, vec4(edge, lMid.oneMinus(), edge.oneMinus(), lMid), vec4(0)));
+    lB.assign(stands(kindsB.xyz, vec3(edge.oneMinus(), edge, lFine.oneMinus()), vec3(0)));
+    lC.assign(stands(lC, lMid, float(0)));
+    lP.assign(peat ? stands(peaty.x, edge.oneMinus(), float(0)) : 0);
+    lW.assign(snow ? stands(snowy.x, lMid.mul(0.3).add(lFine.mul(0.7)), float(0)) : 0);
+
+    // The road's two ruts, wandering a little and never as wide for long, and the grass that stands
+    // between them, as wide as it has been left. A footpath is one rut.
+    const ragged: N = lMid.sub(0.5).mul(0.55).add(lFine.sub(0.5).mul(0.45)).toVar();
+    const side: N = abs(way.x.add(way.z.mul(0.2).mul(noise(0.31, 17).sub(0.5)))).toVar();
+    const rutAt: N = min(way.y.mul(0.55), 0.7).toVar();
+    const left: N = rutAt.mul(noise(0.36, 9).mul(0.56).add(0.12)).toVar();
+    const grown: N = ease(0.12, 0.62, way.w.add(ragged.mul(0.7))).toVar();
+    const strip: N = way.z.mul(grown).mul(ease(0.13, -0.1, side.sub(left).add(ragged.mul(0.42)))).toVar();
+    const wheels = ease(-0.06, 0.14, side.sub(left.mul(mix(0.35, 1, grown))).add(ragged.mul(0.34))).mul(ease(0.2, -0.16, side.sub(rutAt).sub(0.24).add(ragged.mul(0.55))));
+    const feet = ease(0.22, -0.12, abs(way.x).sub(way.y.mul(0.6)).add(ragged.mul(0.3)));
+    // The two are no twins: one is worn deeper here and the other there.
+    lRut.assign(mix(feet, wheels.mul(readNoise(lp.mul(0.27).add(select(way.x.lessThan(0), float(5), float(37)))).mul(0.5).add(0.62)), way.z));
+    lA.x.addAssign(strip.mul(lA.z).mul(1.7));
+    lA.z.mulAssign(strip.mul(0.85).oneMinus());
+    const all: N = dot(lA, vec4(1)).add(dot(lB, vec3(1))).add(lC).add(lP).add(lW).add(1e-5).toVar();
+    for (const part of [lA, lB, lC, lP, lW]) part.divAssign(all);
+
+    // The photo at two sizes, turned, so that it is never seen to repeat, and down the side of a bank.
+    lUp.assign(normalize(normalGeometry));
+    lSteep.assign(ease(0.82, 0.6, lUp.y));
+    const turned = vec2(lp.x.mul(0.8).sub(lp.y.mul(0.6)), lp.x.mul(0.6).add(lp.y.mul(0.8))).div(5.7);
+    const wall = vec2(at.x.add(at.z), at.y.mul(1.3)).div(1.9);
+    const floorOf: N = mix(mix(photo.sample(lp.div(2.4)).rgb, photo.sample(turned).rgb, ease(0.35, 0.65, lWide).mul(0.5).add(0.25)), photo.sample(wall).rgb, lSteep).toVar();
+    // The photo's grain about its middle, for the kinds that take its grain and not its colour.
+    const grain: N = dot(floorOf, vec3(0.35, 0.45, 0.2)).div(0.115).clamp(0.25, 2.2).toVar();
+    const stoneGrey: N = dot(stone.sample(lp.div(1.7)).rgb, vec3(0.33)).toVar();
+    const grained = (by: number): N => mix(1, grain, by);
+
+    // Turned and pushed about, so that they lie in no rows, with silt between them here and there.
+    const strewn: N = vec2(lp.x.mul(0.81).sub(lp.y.mul(0.59)), lp.x.mul(0.59).add(lp.y.mul(0.81))).add(vec2(noise(1.3), noise(1.3, 31)).mul(0.5)).toVar();
+    lPeb.assign(vec2(0));
+    lBig.assign(vec2(0));
+    lCob.assign(0);
+    const patch: N = ease(0.35, 0.7, lWide.mul(0.6).add(lMid.mul(0.4))).toVar();
+    const kind = (i: number): N => mix(KIND[i], KIND_TOO[i], patch);
+    const land: N = lA.x.mul(kind(0)).mul(grained(0.75)).mul(lFine.mul(0.5).add(0.7)).toVar();
+    // Low moss among the grass between the ruts.
+    land.assign(mix(land, lA.x.mul(vec3(0.135, 0.16, 0.038)).mul(lFine.mul(0.6).add(0.65)), strip.mul(0.8).mul(ease(0.42, 0.62, noise(0.6, 70).add(ragged.mul(0.4))))));
+    land.addAssign(lA.y.mul(floorOf).mul(kind(1)).mul(lMid.mul(0.35).add(0.85)));
+    lGrit.assign(0);
+    If(kindsA.z.greaterThan(0.01), () => {
+      // Fine gravel in the ruts and by them, with a larger stone here and there.
+      const fineGravel: N = readPebbles(strewn.mul(27)).toVar();
+      const small: N = readPebbles(strewn.yx.mul(11).add(2)).toVar();
+      const stony: N = ease(0.46, 0.7, noise(0.55, 40).mul(0.75).add(lFine.mul(0.25))).toVar();
+      const gravelly: N = ease(0.72, 0.9, fineGravel.y.add(stony.mul(0.42))).mul(ease(0.05, 0.4, fineGravel.x)).mul(lNear).toVar();
+      const stoneBy: N = step(float(0.94).sub(stony.mul(0.08)), small.y).mul(ease(0.05, 0.3, small.x)).mul(mix(0.6, 1, lNear)).toVar();
+      lGrit.assign(max(gravelly.mul(0.5), stoneBy));
+      // The sand: palest where the wheels have ground it finest, darker where it holds the damp.
+      const damp = ease(0.52, 0.8, lWide.mul(0.75).add(lMid.mul(0.35)));
+      const sand = KIND[2].mul(lFine.mul(0.34).add(0.78)).mul(noise(0.9, 60).mul(0.2).add(0.9)).mul(damp.mul(0.32).oneMinus());
+      const dirt = KIND_TOO[2].mul(grained(0.6)).mul(lFine.mul(0.4).add(0.75));
+      const road: N = mix(dirt, sand, lRut.mul(lMid.mul(0.75).add(0.62)).clamp(0, 1)).toVar();
+      road.assign(mix(road, mix(KIND[2], vec3(stoneGrey), 0.5).mul(hash2(floor(strewn.mul(27))).mul(0.55).add(0.55)), gravelly.mul(0.5).add(stoneBy).clamp(0, 1)));
+      // Needles and other litter, most by the edges and the grass, swept off where the wheels run.
+      const litter = lNeedles(lp).mul(ease(0.3, 0.6, noise(0.8, 23).mul(0.6).add(lMid.mul(0.4)))).mul(lRut.mul(0.75).oneMinus()).mul(lNear);
+      road.assign(mix(road, vec3(0.13, 0.066, 0.034), litter.mul(0.75)));
+      land.addAssign(lA.z.mul(road));
+    });
+    land.addAssign(lA.w.mul(kind(3)).mul(grained(0.3)).mul(lFine.mul(0.25).add(0.85)));
+    // Only a stream's bed has pebbles and cobbles.
+    If(lB.x.greaterThan(0.002), () => {
+      lPeb.assign(readPebbles(strewn.mul(8)));
+      lPeb.x.mulAssign(ease(0.22, 0.5, lMid.mul(0.7).add(lFine.mul(0.3))));
+      lBig.assign(readPebbles(strewn.yx.mul(3.1).add(4)));
+      lCob.assign(step(0.62, lBig.y).mul(step(0.08, lBig.x)));
+      const stones = max(lPeb.x.mul(0.6), lCob.mul(lBig.x.add(0.5)));
+      const gravel = kind(4).mul(lFine.mul(0.3).add(0.62));
+      const one = mix(KIND[4], vec3(stoneGrey).mul(1.15), 0.45).mul(mix(lPeb.y, lBig.y, lCob).mul(0.75).add(0.65));
+      land.addAssign(lB.x.mul(mix(gravel, one, ease(0.05, 0.3, stones).mul(mix(0.6, 1, lNear)))));
+    });
+    land.addAssign(lB.y.mul(kind(5)).mul(lFine.mul(0.24).add(0.86)));
+    land.addAssign(lB.z.mul(mix(KIND[6], KIND_TOO[6], step(0.72, noise(21)).mul(0.8))).mul(lFine.mul(0.6).add(0.6)));
+    // Moss in low cushions, and between them here and there the needles that lie on a wood's floor.
+    If(lC.greaterThan(0.01), () => {
+      const cushion: N = noise(2.3, 50).mul(0.6).add(noise(5.1, 8).mul(0.4)).toVar();
+      const mossy = mix(KIND_TOO[7], KIND[7], ease(0.25, 0.72, cushion)).mul(lFine.mul(0.5).add(0.72)).mul(grained(0.35));
+      const litter = ease(0.52, 0.68, noise(0.47, 90).mul(0.7).add(lMid.mul(0.3))).mul(cushion.mul(0.6).oneMinus());
+      land.addAssign(lC.mul(mix(mossy, floorOf.mul(KIND[1]).mul(0.9), litter)));
+    });
+    if (peat)
+      If(lP.greaterThan(0.004), () => {
+        // Brown sand, with black soil showing through it, more of it the nearer the water.
+        const black = ease(0.4, 0.6, noise(0.62, 12).mul(0.5).add(lMid.mul(0.3)).add(lFine.mul(0.2)).add(lLow.sub(0.55).mul(0.45)));
+        const bank: N = mix(KIND[8].mul(lFine.mul(0.55).add(0.7)), KIND_TOO[8].mul(lFine.mul(0.8).add(0.6)), black).mul(grained(0.6)).toVar();
+        // Needles and bits: strewn over the dry of it, and washed up in lines where the water stood.
+        const line = (wide: number, where: number): N => ease(wide, 0, abs(lLow.sub(where).add(lMid.sub(0.5).mul(0.3))));
+        const washed = line(0.09, 0.62).add(line(0.07, 0.36).mul(0.7));
+        const strewnToo = ease(0.42, 0.7, noise(0.9, 27)).mul(lLow.oneMinus());
+        bank.assign(mix(bank, vec3(0.055, 0.038, 0.016), lNeedles(lp).mul(0.8).mul(min(1, washed.add(strewnToo))).mul(mix(0.5, 1, lNear))));
+        // Black and wet along the water.
+        land.addAssign(lP.mul(bank).mul(ease(0.6, 1, lLow).mul(0.45).oneMinus()));
+      });
+    // Snow: how far it is packed, and how high it lies. Its swells are wide and low, so that it is never flat
+    // and never grainy. A lane in it is two ruts, or a footpath's one, trodden lightly between and beside them.
+    lLies.assign(0);
+    if (snow)
+      If(lW.greaterThan(0.004), () => {
+        // Its slopes are so slight that the noise is worked out for them: read from a picture it has steps, which its shading would show.
+        // Its side is exact along one road, and runs through nothing where the nearer of two changes: how far out it is says which.
+        const out: N = max(abs(way.x).sub(way.y), snowy.y.sub(0.25)).toVar();
+        const two = ease(0.2, -0.04, abs(side.sub(rutAt)).sub(0.13).add(ragged.mul(0.16)));
+        const trod = ease(0.16, -0.2, out.add(ragged.mul(0.4)));
+        const packed: N = trod.mul(max(mix(ease(0.22, -0.08, out.add(way.y.mul(0.3)).add(ragged.mul(0.25))), two, way.z), 0.34)).toVar();
+        const swell: N = noise2(lp.mul(0.47).add(60)).toVar();
+        const drift: N = noise2(vec2(lp.x.mul(0.86).add(lp.y.mul(0.5)), lp.y.mul(0.86).sub(lp.x.mul(0.5)).mul(1.9)).mul(1.25).add(14)).toVar();
+        lLies.assign(swell.mul(0.13).add(drift.mul(0.045)).mul(packed.mul(0.8).oneMinus()).add(lFine.mul(0.012).mul(lNear)).sub(packed.mul(0.05)));
+        // Pushed up a little along its edge.
+        lLies.addAssign(exp(out.mul(out).mul(-60)).mul(0.016));
+        const fell = KIND[9].mul(swell.mul(0.1).add(0.9).add(drift.sub(0.5).mul(0.06)));
+        land.addAssign(lW.mul(mix(fell, KIND_TOO[9].mul(lFine.mul(0.16).add(0.9)), packed.mul(0.85))));
+      });
+    // Bare earth and roots where a bank is too steep for grass. Snow lies on steeper ones.
+    const holds = lW.mul(ease(0.35, 0.6, lUp.y.add(lFine.sub(0.5).mul(0.3)))).oneMinus();
+    land.assign(mix(land, KIND_TOO[2].mul(grained(0.8)).mul(0.8), lSteep.mul(lB.x.oneMinus()).mul(0.85).mul(holds)));
+    land.mulAssign(kindsB.w.mul(0.45).oneMinus());
+    // And what grows down to peat is darker at its foot.
+    if (peat) land.mulAssign(lP.oneMinus().mul(0.35).mul(ease(0.5, 1, lLow)).oneMinus());
+    return vec4(land, 1);
+  })();
+
+  m.roughnessNode = mix(mix(0.95, 0.72, lA.w.mul(0.8).add(lRut.mul(0.4))), 0.6, kindsB.w.mul(0.8));
+
+  // Peat takes the light and gives none back as a shine, and nor does what grows right by the water. Any
+  // shine there is as strong as a low moon's light and as blue, so that dark ground looks like silver.
+  if (peat || snow) m.shineNode = (peat ? max(lP, lLow).mul(0.95).oneMinus() : float(1)).mul(snow ? lW.mul(0.85).oneMinus() : float(1));
+
+  m.normalNode = Fn(() => {
+    const tn: N = relief.sample(lp.div(2.4)).xyz.mul(2).sub(1).toVar();
+    // The photo's own relief, laid on the land's slope: strong on a forest's floor, slight on a road.
+    const strength: N = dot(lA, vec4(0.7, 1, 0.45, 0.35)).add(lB.x.mul(0.2)).add(lB.z.mul(0.6)).add(lC.mul(0.45)).add(lP.mul(0.6)).mul(lSteep.oneMinus()).toVar();
+    const bent = normalize(vec3(lUp.x.add(tn.x.mul(strength)), lUp.y, lUp.z.add(tn.y.mul(strength))));
+    const h: N = lB.x.mul(max(lPeb.x.mul(0.02), lCob.mul(lBig.x).mul(0.055))).toVar();
+    h.addAssign(lB.y.mul(0.006).mul(sin(lp.x.mul(21).add(lMid.mul(5)).add(lp.y.mul(6)))));
+    h.addAssign(lA.z.mul(lFine.mul(0.012).sub(lRut.mul(0.055)).add(lGrit.mul(0.009))));
+    h.addAssign(lA.w.mul(lMid).mul(0.014).add(lB.z.mul(lFine).mul(0.02)).add(lP.mul(lFine).mul(0.02)));
+    return bumped(normalize(cameraViewMatrix.mul(vec4(bent, 0)).xyz), h.mul(lNear).add(lW.mul(lLies)));
+  })();
+  return m as unknown as MeshStandardMaterial;
 }
