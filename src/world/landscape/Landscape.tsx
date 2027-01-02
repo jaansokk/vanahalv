@@ -7,6 +7,7 @@ import type { Look } from "../../lib/level/landscape/looks";
 import { landPieces, waterSheets } from "../../lib/level/landscape/mesh";
 import { bordersOf } from "../../lib/level/landscape/borders";
 import { fringeOf, isInSnow, isUndergrowth, plantsOf, roadStonesOf, standingOf, TUFT, tuftsOf, type Fringe, type Plant } from "../../lib/level/landscape/planting";
+import { onceFor } from "../../lib/once";
 import { Lit } from "../gpu/lit";
 import { ease, noise2, tsl, type N } from "../gpu/tsl";
 import { glance, glitters } from "../water";
@@ -26,10 +27,19 @@ const TUFTS_PIECE = 15;
 /** Tall grass and what grows under trees are so thick that what is out of view costs more than the pieces. */
 const GRASS_PIECE = 20;
 
+// A level's models are still loading when its country is first asked for, and then it is asked for again.
+const piecesOf = onceFor(landPieces);
+const sheetsOf = onceFor(waterSheets);
+const plantedIn = onceFor((module: LevelModule): readonly Plant[] => {
+  const land = landOf(module)!;
+  return [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
+});
+const grassIn = onceFor((module: LevelModule) => tuftsOf(module, landOf(module)!));
+
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 function LandMesh({ land }: { land: Land }) {
-  const pieces = useMemo(() => landPieces(land), [land]);
+  const pieces = piecesOf(land);
   const peaty = pieces.some((p) => p.peat !== null);
   const snowy = pieces.some((p) => p.snow !== null);
   const material = useMemo(() => groundMaterial(peaty, snowy), [peaty, snowy]);
@@ -100,7 +110,7 @@ function LandWater({ land }: { land: Land }) {
   const materials = useMemo(() => ({ clear: waterMaterial("clear"), dark: waterMaterial("dark") }), []);
   const geometries = useMemo(
     () =>
-      waterSheets(land).map((w) => {
+      sheetsOf(land).map((w) => {
         const g = new BufferGeometry();
         g.setAttribute("position", new BufferAttribute(w.positions, 3));
         g.setAttribute("normal", new BufferAttribute(new Float32Array(w.positions.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -169,10 +179,9 @@ function place(p: Plant, o: Object3D): void {
   o.scale.set(...p.size);
 }
 
-function Plants({ module, land, plants, winter }: { module: LevelModule; land: Land; plants: Nursery; winter: WinterNursery }) {
+function Plants({ module, plants, winter }: { module: LevelModule; plants: Nursery; winter: WinterNursery }) {
   const meshes = useMemo(() => {
-    const all = [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
-    return groups(all, (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || p.id === "dry-stalks" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) => {
+    return groups(plantedIn(module), (p) => `${p.id}|${p.far}|${p.mossy}|${Math.floor(p.x / (p.id === "tall-grass" || p.id === "dry-stalks" || isUndergrowth(p.id) ? GRASS_PIECE : PLANTS_PIECE))}`).flatMap((here) => {
       const { id, far, mossy } = here[0]!;
       return (isInSnow(id) ? winter.parts(id, far) : plants.parts(id, far, mossy)).map((part) =>
         instanced(part.geometry, part.material, here.length, part.shadow, (i, o) => {
@@ -181,13 +190,13 @@ function Plants({ module, land, plants, winter }: { module: LevelModule; land: L
         }),
       );
     });
-  }, [module, land, plants, winter]);
+  }, [module, plants, winter]);
   return <Meshes meshes={meshes} />;
 }
 
-function ShortGrass({ module, land, plants }: { module: LevelModule; land: Land; plants: Nursery }) {
+function ShortGrass({ module, plants }: { module: LevelModule; plants: Nursery }) {
   const meshes = useMemo(() => {
-    const { data, count } = tuftsOf(module, land);
+    const { data, count } = grassIn(module);
     const { geometry, material } = plants.tuft;
     const at = Array.from({ length: count }, (_, i) => i * TUFT);
     return groups(at, (i) => `${Math.floor(data[i]! / TUFTS_PIECE)}|${Math.floor(data[i + 2]! / TUFTS_PIECE)}`).map((here) =>
@@ -199,7 +208,7 @@ function ShortGrass({ module, land, plants }: { module: LevelModule; land: Land;
         return data[i + 5]!;
       }),
     );
-  }, [module, land, plants]);
+  }, [module, plants]);
   return <Meshes meshes={meshes} />;
 }
 
@@ -260,8 +269,8 @@ function Country({ module, land, look }: { module: LevelModule; land: Land; look
     <>
       <LandMesh land={land} />
       <LandWater land={land} />
-      <Plants module={module} land={land} plants={plants} winter={winter} />
-      <ShortGrass module={module} land={land} plants={plants} />
+      <Plants module={module} plants={plants} winter={winter} />
+      <ShortGrass module={module} plants={plants} />
       {fringes.map((f) => (
         <SideFringe key={f.id} fringe={f.fringe} location={f.id} look={look} plants={plants} />
       ))}
