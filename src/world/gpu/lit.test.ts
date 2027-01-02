@@ -35,6 +35,12 @@ it("keeps highlights to a little over white once every light has fallen, and han
   inOrder(main(new Lit({})), "directDiffuse = ( directDiffuse", `directSpecular = softLight( directSpecular, ${HIGHLIGHT.knee}, ${HIGHLIGHT.most} );`, "outgoingLight = ", `vec3<f32>( ${HIGHLIGHT.frame}.0, ${HIGHLIGHT.frame}.0, ${HIGHLIGHT.frame}.0 )`, "exp(");
 });
 
+it("takes no number at all for no light, by the order that was tried, and not for the most there may be", () => {
+  // What falls under none goes first: the other way round, both browsers' engines gave the most.
+  expect(main(new Lit({}))).toMatch(new RegExp(`min\\( max\\( .{1,200}, vec3<f32>\\( 0\\.0, 0\\.0, 0\\.0 \\) \\), vec3<f32>\\( ${HIGHLIGHT.frame}\\.0`));
+  expect(shader(new Lit({}))).not.toMatch(/max\( min\( .{1,200}, vec3<f32>\( 0\.0, 0\.0, 0\.0 \) \)/);
+});
+
 it("keeps sun and sky out of a room before its own light is added, and looks only at the sources of the room it lights", () => {
   const all = shader(new Lit({}));
   expect(all).toContain(`array< vec4<f32>, ${PLACES} >`);
