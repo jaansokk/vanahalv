@@ -22,6 +22,12 @@ function laid(t: DataTexture): DataTexture {
 const cells = once(() => laid(new DataTexture(Uint16Array.from(cellNumbers(), DataUtils.toHalfFloat), CELLS, CELLS, RedFormat, HalfFloatType)));
 const pebbles = once(() => laid(new DataTexture(pebblePicture(), CELLS * POINTS, CELLS * POINTS, RGFormat, UnsignedByteType)));
 
+/** Makes them now, before the land's shader asks. */
+export function makePatterns(): void {
+  cells();
+  pebbles();
+}
+
 /** Smooth noise over a plane, from 0 to 1: `noise2` of ../gpu/tsl.ts, in steps too fine to see but in the slope of a wide swell. */
 export const readNoise = (at: N): N => {
   const p: N = at.toVar();

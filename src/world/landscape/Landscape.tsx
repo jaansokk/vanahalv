@@ -12,6 +12,7 @@ import { Lit } from "../gpu/lit";
 import { ease, noise2, tsl, type N } from "../gpu/tsl";
 import { glance, glitters } from "../water";
 import { groundMaterial } from "./groundMaterial";
+import { makePatterns } from "./patterns";
 import { blow, fringeParts, nursery, toneOf, type Nursery } from "./plants";
 import { winterNursery, type WinterNursery } from "./winterPlants";
 
@@ -27,7 +28,7 @@ const TUFTS_PIECE = 15;
 /** Tall grass and what grows under trees are so thick that what is out of view costs more than the pieces. */
 const GRASS_PIECE = 20;
 
-// A level's models are still loading when its country is first asked for, and then it is asked for again.
+// Worked out while a level's models load (../LoadModels.tsx), and kept for when its country is made.
 const piecesOf = onceFor(landPieces);
 const sheetsOf = onceFor(waterSheets);
 const plantedIn = onceFor((module: LevelModule): readonly Plant[] => {
@@ -35,6 +36,12 @@ const plantedIn = onceFor((module: LevelModule): readonly Plant[] => {
   return [...plantsOf(module, land), ...bordersOf(module, land), ...standingOf(module, land), ...roadStonesOf(land)];
 });
 const grassIn = onceFor((module: LevelModule) => tuftsOf(module, landOf(module)!));
+
+/** Works out all that the country of `module` is made of, one thing at a time, for what is made of it later. */
+export function countryOf(module: LevelModule): (() => void)[] {
+  const land = landOf(module);
+  return land ? [() => piecesOf(land), () => sheetsOf(land), () => plantedIn(module), () => grassIn(module), makePatterns] : [];
+}
 
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
