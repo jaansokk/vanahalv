@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 import { live, type Preset } from "../lib/atmosphere";
-import { graphicsLost } from "../lost";
+import { graphicsLost, isLost } from "../lost";
 import { BENCH } from "./bench/mode";
 import { Finish, drawn, grade } from "./gpu/finish";
 import { play } from "./gpu/pace";
@@ -54,6 +54,7 @@ export function Effects({ preset, plays }: { preset?: Preset; plays?: boolean })
       drawn: () => drawn(gl),
       show: () => finish.show(),
       work: (seconds) => {
+        if (isLost()) return;
         const state = get();
         state.advance(state.clock.elapsedTime + seconds);
       },

@@ -14,6 +14,19 @@ export const RELOADED_KEY = "vanahalv:graphics-lost";
  */
 export const SOON_MS = 120_000;
 
+/**
+ * How soon after the browser shows a page again that it had kept, in ms, a loss is one from while it was kept. The
+ * page finds out only then, and another page of the game may have loaded itself again for the same loss.
+ */
+export const BACK_MS = 5000;
+
+/** How the page stands as it finds its graphics gone. */
+export interface Standing {
+  online: boolean;
+  /** How long ago the browser showed it again as it had kept it, in ms, or null if it didn't. */
+  back: number | null;
+}
+
 /** Keeps that the page is loaded again at `now`. Says whether the storage took it. */
 export function keepReload(visit: () => VisitStore, now: number): boolean {
   try {
@@ -26,10 +39,15 @@ export function keepReload(visit: () => VisitStore, now: number): boolean {
 
 /**
  * Whether the page loads itself again now that the graphics are gone, or the player is asked. It does so only if it
- * can tell the next time that it did, and never offline, where there would be no page at all.
+ * can tell the next time that it did, and never offline, where there would be no page at all. One that the browser
+ * had kept always does: somebody has gone back to it, and it isn't a kept one after that, so this can't go round.
  */
-export function afterLoss(visit: () => VisitStore, now: number, online: boolean): "reload" | "ask" {
+export function afterLoss(visit: () => VisitStore, now: number, { online, back }: Standing): "reload" | "ask" {
   if (!online) return "ask";
+  if (back !== null && back < BACK_MS) {
+    keepReload(visit, now);
+    return "reload";
+  }
   try {
     const last = visit().getItem(RELOADED_KEY);
     // A clock that was set back counts as soon too.

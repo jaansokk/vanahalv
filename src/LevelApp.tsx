@@ -102,6 +102,7 @@ import { body as inPlay, paced, sized } from "./lib/traversal/body";
 import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { phoneUpright, wantsTouch } from "./lib/touch";
+import { leaveFor } from "./lost";
 import { AskFirst } from "./ui/AskFirst";
 import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
@@ -283,7 +284,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
 }
 
 /** From a level played in a dream back to the camp, which loads anew. */
-const toCamp = () => window.location.assign(campAddress(window.location));
+const toCamp = () => leaveFor(campAddress(window.location));
 
 interface LevelPlayProps {
   module: LevelModule;
