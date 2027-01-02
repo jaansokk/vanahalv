@@ -1,16 +1,17 @@
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useRef } from "react";
-import type { PointLight } from "three";
+import { PointLight } from "three";
 
 /** A neutral placeholder item, left on the ground by the tent: something to look at. */
 export const LANTERN_POSITION: [number, number, number] = [-2.1, 0, -1.4];
 
+// The same one each time the camp is come back to, as the fire's is (./Fire.tsx).
+const light = new PointLight();
+
 export function Lantern() {
-  const light = useRef<PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    if (light.current) light.current.intensity = 1.6 + Math.sin(t * 7.3) * 0.12 + Math.sin(t * 13.1) * 0.08;
+    light.intensity = 1.6 + Math.sin(t * 7.3) * 0.12 + Math.sin(t * 13.1) * 0.08;
   });
   const metal = <meshStandardMaterial color="#1d1915" roughness={0.55} metalness={0.6} />;
   return (
@@ -46,7 +47,7 @@ export function Lantern() {
         <sphereGeometry args={[0.022, 10, 8]} />
         <meshBasicMaterial color="#ffe2a8" toneMapped={false} />
       </mesh>
-      <pointLight ref={light} position={[0, 0.16, 0]} color="#ffb46a" intensity={1.6} distance={4} decay={2} />
+      <primitive object={light} position={[0, 0.16, 0]} color="#ffb46a" intensity={1.6} distance={4} decay={2} />
     </RigidBody>
   );
 }

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { AdditiveBlending, Box3, Color, FogExp2, InstancedBufferAttribute, InstancedBufferGeometry, NormalBlending, PlaneGeometry, PointLight, type Blending, type Scene } from "three";
 import { NodeMaterial } from "three/webgpu";
 import { live } from "../lib/atmosphere";
@@ -161,8 +161,21 @@ export function Particles(p: ParticleProps) {
 
 const hdr = (hex: string, k: number) => new Color(hex).multiplyScalar(k);
 
+/**
+ * The same one each time the camp is come back to. Three knows a light by its number, and for a new one it writes
+ * the shader of every lit thing with the light's values in another place, so the chip would have to make it again.
+ */
+const light = new PointLight();
+
 export function Fire() {
-  const light = useRef<PointLight>(null);
+  // Its shadows are the most of what the camp holds on the chip, and are drawn anew when it is back. Only once it
+  // has left the world: in development React tries this out while it burns, and what stands still isn't told of a new map.
+  useEffect(
+    () => () => {
+      if (!light.parent) light.shadow.map?.dispose();
+    },
+    [],
+  );
   const colors = useMemo(
     () => ({
       flame0: hdr("#ffcf7a", 2.6),
@@ -177,19 +190,18 @@ export function Fire() {
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    if (!light.current) return;
     const flicker =
       0.82 + 0.1 * Math.sin(t * 11.0) + 0.06 * Math.sin(t * 23.0 + 1.3) + 0.05 * Math.sin(t * 5.3 + 0.4);
     // Only the intensity flickers. A light that moves makes shadow edges crawl
     // across the stones, which read as faces popping in and out.
-    light.current.intensity = live.fireIntensity * flicker;
-    light.current.color.copy(live.fireColor);
+    light.intensity = live.fireIntensity * flicker;
+    light.color.copy(live.fireColor);
   });
 
   return (
     <>
-      <pointLight
-        ref={light}
+      <primitive
+        object={light}
         position={[FIRE_POSITION[0], 0.6, FIRE_POSITION[2]]}
         castShadow
         decay={2}

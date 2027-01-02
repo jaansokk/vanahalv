@@ -500,7 +500,8 @@ export function App() {
           <CameraRig mode={mode} view={view} settling={settling} />
           <Effects plays={!paused} />
           <WorldClock redraw={menu !== null} />
-          <Opening key={built} onOpen={onOpen} />
+          {/* The menu leads back to the camp with no veil, so its shaders stay made from the first time on. */}
+          <Opening of={built} keeps={mode === "dream"} onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
         {BENCH && <BENCH.Probe />}
