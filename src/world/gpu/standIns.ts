@@ -18,6 +18,19 @@ type Attribute = BufferAttribute | InterleavedBufferAttribute;
 
 const isDrawn = (o: Object3D): o is Drawn => (o as Mesh).isMesh === true || (o as Points).isPoints === true;
 
+/**
+ * Has whole numbers of 8 and 16 bits in 32, as three does itself when it takes them to the chip. It looks a shader
+ * up by how they are laid out, so the one made before they went there wasn't found for what came after.
+ */
+function widen(geometry: BufferGeometry): void {
+  for (const a of Object.values(geometry.attributes) as Attribute[]) {
+    if (a.normalized || (a as InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+    const { array } = a;
+    if (array instanceof Uint8Array || array instanceof Uint16Array) Object.assign(a, { array: new Uint32Array(array) });
+    else if (array instanceof Int8Array || array instanceof Int16Array) Object.assign(a, { array: new Int32Array(array) });
+  }
+}
+
 /** Three points in one spot, or for what is drawn many times one of it, laid out in memory as in `of`: the shader is made for that too. */
 function noSize(of: BufferGeometry): BufferGeometry {
   const many = (of as InstancedBufferGeometry).isInstancedBufferGeometry === true;
@@ -46,8 +59,8 @@ function kindOf(o: Drawn): string {
   return [o.type, ...attributes.sort(), many, (o as SkinnedMesh).skeleton?.bones.length, o.receiveShadow, o.castShadow].join("|");
 }
 
-/** One that is otherwise made as `o`, in `material`, and never seen. */
-function standIn(o: Drawn, geometry: BufferGeometry, material: Material): Object3D {
+/** One that is otherwise made as `o`, in `material`, and never seen. What `changes` in play casts a shadow here in any case: it may be gone for now, and its shadow with it. */
+function standIn(o: Drawn, geometry: BufferGeometry, material: Material, changes: boolean): Object3D {
   let stand: Drawn;
   if ((o as SkinnedMesh).isSkinnedMesh) {
     const { bindMode, bindMatrix, skeleton } = o as SkinnedMesh;
@@ -59,7 +72,7 @@ function standIn(o: Drawn, geometry: BufferGeometry, material: Material): Object
     const { instanceMatrix, instanceColor } = o as InstancedMesh;
     stand = Object.assign(new InstancedMesh(geometry, material, 0), { instanceMatrix, instanceColor, count: 1 });
   } else stand = (o as Points).isPoints ? new Points(geometry, material) : new Mesh(geometry, material);
-  return Object.assign(stand, { receiveShadow: o.receiveShadow, castShadow: o.castShadow, frustumCulled: false });
+  return Object.assign(stand, { receiveShadow: o.receiveShadow, castShadow: o.castShadow || changes, frustumCulled: false });
 }
 
 /**
@@ -76,25 +89,26 @@ export function standIns(scene: Object3D, coming: readonly Object3D[] = []): Obj
   const shapes = new Map<string, BufferGeometry>();
   const drawn = new Map<Material, Material>();
   const asked = new Map<Another, Set<string>>();
-  const add = (o: Drawn, kind: string, material: Material): void => {
+  const add = (o: Drawn, kind: string, material: Material, changes: boolean): void => {
     const kinds = has.get(material) ?? has.set(material, new Set()).get(material)!;
     if (kinds.has(kind)) return;
     kinds.add(kind);
     const shape = shapes.get(kind) ?? shapes.set(kind, noSize(o.geometry)).get(kind)!;
     if (!material.visible && !drawn.has(material)) drawn.set(material, Object.assign(material.clone(), { visible: true }));
-    stands.push(standIn(o, shape, drawn.get(material) ?? material));
+    stands.push(standIn(o, shape, drawn.get(material) ?? material, changes));
   };
   const visit = (o: Object3D, others: readonly Another[]): void => {
     const all = [...others, ...(later.get(o) ?? [])];
     if (isDrawn(o)) {
+      widen(o.geometry);
       const kind = kindOf(o);
       for (const worn of [o.material].flat()) {
-        add(o, kind, worn);
+        add(o, kind, worn, all.length > 0);
         for (const to of all) {
           // It may make a new one each time, so only the first of a kind asks.
           const of = `${worn.uuid} ${kind}`;
           const before = asked.get(to) ?? asked.set(to, new Set()).get(to)!;
-          if (!before.has(of)) add(o, kind, to(worn));
+          if (!before.has(of)) add(o, kind, to(worn), true);
           before.add(of);
         }
       }

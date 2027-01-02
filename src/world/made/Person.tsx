@@ -1,7 +1,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Bone, DoubleSide, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type AnimationClip, type Box3, type Material, type MeshStandardMaterial, type Object3D } from "three";
+import { Bone, DoubleSide, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type AnimationClip, type Box3, type MeshStandardMaterial, type Object3D } from "three";
 import bodyUrl from "../../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../../assets/elli/elli-clips.glb?url";
 import { Bearing, type Palms } from "../../lib/figures/borne";
@@ -24,6 +24,7 @@ import type { Look } from "../GalleryPane";
 import { willWear } from "../gpu/standIns";
 import { Icing } from "../ice";
 import { MUTED } from "../libraryModel";
+import { seeThrough, showsBy } from "../seeThrough";
 import { materialOf } from "./materials";
 
 // A made person: a mesh built in code from a description (../../lib/figures/person.ts), on a skeleton
@@ -165,8 +166,6 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
-const fadedOf = <M extends Material>(m: M): M => Object.assign(m.clone(), { transparent: true });
-
 function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
@@ -185,18 +184,14 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
   useEffect(() => () => copy.skeleton.dispose(), [copy]);
   useEffect(() => ahead(...movementsOf(person)), [person]);
 
-  // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
+  // Its own surfaces, or the game's one tone.
   const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);
-  const fading = useRef<MeshStandardMaterial[] | null>(null);
+  const faded = useMemo(() => (Array.isArray(material) ? material.map(seeThrough) : seeThrough(material)), [material]);
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => {
     copy.mesh.material = material;
-    willWear(copy.mesh, fadedOf);
-    return () => {
-      icing.step(null, () => null);
-      for (const m of fading.current ?? []) m.dispose();
-      fading.current = null;
-    };
+    willWear(copy.mesh, seeThrough);
+    return () => void icing.step(null, () => null);
   }, [copy, icing, material]);
 
   useFrame((_, rawDt) => {
@@ -220,9 +215,8 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
       return;
     }
     if (shown < 1) {
-      fading.current ??= [material].flat().map(fadedOf);
-      for (const m of fading.current) m.opacity = shown;
-      mesh.material = Array.isArray(material) ? fading.current : fading.current[0]!;
+      showsBy(mesh, shown);
+      mesh.material = faded;
     } else mesh.material = material;
     // Half gone, it casts no shadow.
     mesh.castShadow = shown > 0.5;
