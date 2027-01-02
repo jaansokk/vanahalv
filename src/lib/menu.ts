@@ -144,3 +144,25 @@ export function moveFocus(key: string, current: number, count: number, shift = f
   if (key === "End") return count - 1;
   return null;
 }
+
+/** Where a button is drawn. */
+export type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+/**
+ * Which of the buttons drawn at `boxes` the left and right arrows move the focus to from `current`: the
+ * one most nearly level with it on that side, as in the other column of a long list on a low screen, or
+ * beside it. Null where there is none, and for any other key.
+ */
+export function focusAcross(key: string, current: number, boxes: readonly Box[]): number | null {
+  const from = boxes[current];
+  if (!from || (key !== "ArrowLeft" && key !== "ArrowRight")) return null;
+  const middle = (b: Box) => (b.top + b.bottom) / 2;
+  const gap = (b: Box) => (key === "ArrowRight" ? b.left - from.right : from.left - b.right);
+  let best: number | null = null;
+  const off = (i: number) => Math.round(Math.abs(middle(boxes[i]!) - middle(from)));
+  boxes.forEach((b, i) => {
+    if (gap(b) < 0) return;
+    if (best === null || off(i) < off(best) || (off(i) === off(best) && gap(b) < gap(boxes[best]!))) best = i;
+  });
+  return best;
+}

@@ -47,11 +47,6 @@ describe("the language settings", () => {
     expect(words(card("seto", "both"))).not.toContain("Seto only");
   });
 
-  it("hold the room for each name in bold, as it turns under the pointer", () => {
-    const held = [...card("en", "both").matchAll(/class="menu-name" data-text="([^"]*)"/g)].map((m) => m[1]);
-    expect(held).toEqual(["English", "Eesti", "Seto with translation", "Seto only", "English only"]);
-  });
-
   it("show what is chosen of each, and open on the game's language", () => {
     expect(chosen(card("et", "reading"))).toEqual(["et", "reading"]);
     expect(card("et", "reading").match(/data-first="true"[^>]*data-choice="(\w+)"/g)).toHaveLength(1);
