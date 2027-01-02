@@ -18,12 +18,15 @@
 | `&joined` | With everyone who goes with Elli in the level already beside her. |
 | `&sharp=1.5` | The same, with the picture drawn at that many points to each of the page's own, and not at the game's 2. To compare. |
 | `&cap=30` | The same, with no more than that many pictures a second. A phone that works less warms less, so it may keep its pace for longer. To compare. |
+| `&cold` | The same, as on a first visit: no shader is used that the device made before. In WebGPU only. To see how long a first visit takes to open. |
+| `&pages=2` | The same, with that many hidden pages making shaders in Safari while the world opens, from 0 to 8, and not the game's own number ([sideBySide.ts](../gpu/sideBySide.ts)). To compare, with `&cold`. |
 | `?walk&bench` | The regular game, which is the search walk. Add `&fixtures&mode=scene` for an invented scene without the service. |
 
 A name the level doesn't have shows the ones it has. A player's save is read and never changed. What is played with `?bench` in the address isn't kept.
 
 ## Reading the report
 
+- **Open after** is how long the world took to open, from the page's beginning. It also shows beside the buttons, before anything is timed.
 - **Finished pictures a second** counts only what has reached the screen, in every ten seconds, so a slowdown shows as it happens.
 - **The game's work while the chip draws** is play, the physics and the handing over of the picture after, all done while the graphics chip draws the one before ([pace.ts](../gpu/pace.ts)).
 - **The chip draws on after that** is how long the chip alone holds the picture up. Where it is near 0, the game's work takes the longest, and drawing less won't help.

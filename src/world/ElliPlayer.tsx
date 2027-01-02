@@ -75,6 +75,11 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
   const icing = useMemo(() => new Icing(), []);
   useEffect(() => () => icing.step(null, () => null), [icing]);
   useEffect(() => (melts ? mayMelt(() => turn.current) : undefined), [melts]);
+  // In development React's strict mode makes her body anew, and pictures may be drawn before it does: she is put there again.
+  const put = useRef<typeof playerState.teleport>(null);
+  useEffect(() => {
+    playerState.teleport ??= put.current;
+  }, []);
 
   useEffect(() => {
     const b = body.current;
@@ -106,6 +111,7 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
       b.setLinvel({ x: 0, y: 0, z: 0 }, true);
       // In degrees. `?face` is for looking at her from a side.
       if (yaw !== undefined && !params.has("face")) a.yaw = (yaw * Math.PI) / 180;
+      put.current = playerState.teleport;
       playerState.teleport = null;
       traversal?.reset();
     }

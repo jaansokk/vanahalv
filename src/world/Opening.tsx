@@ -5,7 +5,9 @@ import type { WebGPURenderer } from "three/webgpu";
 import { PLATE_WAIT_MS } from "../lib/readiness";
 import { getAhead } from "./ahead";
 import { allHere } from "./Awaited";
+import { BENCH } from "./bench/mode";
 import { goesFirst, keepShaders } from "./gpu/keep";
+import { sideBySide, type SideBySide } from "./gpu/sideBySide";
 import { discard, drawnInTurn, standIns } from "./gpu/standIns";
 import { picturesHere } from "./surface";
 
@@ -64,12 +66,26 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
     },
     [],
   );
+  const making = useRef<SideBySide | null>(null);
+  /** For a scene of the search walk too, so that its shaders are made before the veil over it lifts. */
+  const makeAnew = () => {
+    making.current?.end();
+    const renderer = gl as unknown as WebGPURenderer;
+    making.current = sideBySide(renderer, BENCH?.opening(renderer));
+  };
+  // Before the first picture, which has many made already.
+  useLayoutEffect(() => {
+    makeAnew();
+    return () => making.current?.end();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl]);
   useFrame((_, dt) => {
     if (world.current.of !== of) {
       world.current = { of, drawn: 0, waited: 0, all: null };
       const { now, before } = stands.current;
       for (const s of now) s.parent?.removeFromParent();
       stands.current = { now: [], before: [...before, ...now] };
+      makeAnew();
     }
     const w = world.current;
     w.waited += dt;
@@ -83,8 +99,10 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
     }
     // Until they are all made, its frames don't count.
     const ready = getAhead(AHEAD_MS);
-    if (!w.all() || !ready) w.drawn = Math.min(w.drawn, FRAMES - 1);
+    // What was asked for side by side isn't drawn until it is made, so one whole picture is drawn after that.
+    if (!w.all() || !ready || !making.current?.all()) w.drawn = Math.min(w.drawn, FRAMES - 2);
     else if (w.drawn === FRAMES) {
+      making.current.end();
       discard(stands.current.before);
       stands.current.before = [];
       if (keeps) keepShaders(gl as unknown as WebGPURenderer);

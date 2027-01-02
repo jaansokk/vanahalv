@@ -2,13 +2,14 @@ import { useThree, type RootState } from "@react-three/fiber";
 import { useAfterPhysicsStep, useBeforePhysicsStep } from "@react-three/rapier";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { headed, type Device } from "../../lib/bench/figures";
+import { headed, openedIn, type Device } from "../../lib/bench/figures";
 import { playReport, type Timed } from "../../lib/bench/play";
 import { codeSpeed } from "../../lib/bench/speed";
 import { trail } from "../../lib/bench/trail";
 import { SLOTS, SLOT_MS, WEIGHS_MS, weighReport, type Weighed } from "../../lib/bench/weigh";
 import { taken } from "../gpu/finish";
 import { watchPictures } from "../gpu/pace";
+import { needsHelpers } from "../gpu/sideBySide";
 import "./bench.css";
 import { BENCH } from "./mode";
 import { without } from "./without";
@@ -100,6 +101,16 @@ function isVeiled(): boolean {
   return veil !== null && Number(getComputedStyle(veil).opacity) > 0.9;
 }
 
+/** When the world was first there to be seen, in ms from the page's beginning. */
+let openAt: number | null = null;
+/** That, and what the address asked for about it, as far as it does anything here. */
+function opened(): Device["opened"] {
+  if (openAt === null) return undefined;
+  const { cold, pages } = BENCH!.options;
+  const webgpu = drawnBy() === "WebGPU";
+  return { ms: openAt, cold: cold && webgpu, pages: webgpu && needsHelpers() ? pages : null };
+}
+
 const drawnBy = (): string => ((canvas.state!().gl as unknown as { backend: { isWebGPUBackend?: boolean } }).backend.isWebGPUBackend ? "WebGPU" : "WebGL 2");
 
 /** Where Elli is, as the page says it. */
@@ -116,6 +127,7 @@ function deviceNow(): Device {
     game: params.get("level") ?? "the regular game",
     // As index-BTXsn_Vy.js, or main.tsx on the dev server.
     build: document.querySelector<HTMLScriptElement>("script[type=module][src]")?.src.split("/").at(-1)?.replace(/[.?].*$/, "") ?? "unknown",
+    opened: opened(),
   };
 }
 
@@ -134,6 +146,7 @@ export function Panel() {
     const timer = window.setInterval(() => {
       if (!canvas.state || !isOpen()) return;
       window.clearInterval(timer);
+      openAt = performance.now();
       steps.mark("the level was open");
       setNow({ at: "ready" });
     }, 50);
@@ -199,6 +212,7 @@ export function Panel() {
   return createPortal(
     <div className="bench" data-bench data-at={now.at}>
       {now.at === "ready" && steps.before && <p>The load before this one was cut off. It had come to this: {steps.before}</p>}
+      {now.at === "ready" && opened() && <p>{openedIn(opened()!)}</p>}
       {now.at !== "done" && (
         <div className="bench-plans">
           <output>{rate ?? "–"} a second</output>

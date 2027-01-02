@@ -87,6 +87,9 @@ export function photoMaps(id: string) {
   };
 }
 
+/** Asks for the photos that every country has, its ground's, its stones' and its trees', before any of it is made. */
+export const askForPhotos = (): void => ["forrest_ground_03", "lichen_rock", "pine_bark"].forEach(photoMaps);
+
 /** The picture of straw's mean colour: what stands out from it is laid over the surface's own. */
 const STRAW_MEAN = [0.234, 0.177, 0.123] as const;
 /** The two greens of the land's moss (./landscape/groundMaterial.ts). */

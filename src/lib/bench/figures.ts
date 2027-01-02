@@ -99,7 +99,13 @@ export interface Device {
   game: string;
   /** The build's own name for its code, which changes with it. */
   build: string;
+  /** How long the world took to open, in ms from the page's beginning, and what the address asked for about it. */
+  opened?: { ms: number; cold: boolean; pages: number | null };
 }
+
+/** How long the world took to open, in words. */
+export const openedIn = ({ ms, cold, pages }: NonNullable<Device["opened"]>): string =>
+  `Open after ${(ms / 1000).toFixed(1)} s${cold ? ", with no shader from an earlier visit" : ""}${pages === null ? "" : `, by ${pages} hidden ${pages === 1 ? "page" : "pages"}`}.`;
 
 /** How fast the browser runs code, from `codeSpeed`. Safari leaves its fast compilers off on plain http pages, which makes every other figure useless. */
 export function codeWord(ms: number): string {
@@ -176,6 +182,7 @@ export function headed(device: Device, parts: readonly string[]): string {
     `Vanahalv bench: ${device.game}, build ${device.build}, ${device.when}`,
     `${device.agent}`,
     `Screen ${device.screen}, ${device.scheme}. Code runs in ${ms(device.code)} ms: ${codeWord(device.code)}.`,
+    ...(device.opened ? [openedIn(device.opened)] : []),
     "Times are in ms.",
     ...parts.map((p) => `\n${p}`),
   ].join("\n");
