@@ -2,13 +2,14 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierCollider, type RapierRigidBody } from "@react-three/rapier";
 import { SIDE_PLANE_Z, moveDirection, readInput, type View } from "../lib/controls";
 import { playerState, useKeys } from "./input";
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from "react";
 import type { Group, Mesh } from "three";
 import { SPEED } from "../lib/locomotion";
 import type { LookTarget } from "../lib/look";
 import { body as inPlay, paced, sized } from "../lib/traversal/body";
 import { Elli, type ElliHandle } from "./Elli";
 import { glowWith } from "./glow";
+import { restAt } from "./hangOnArm";
 import { Icing, mayMelt } from "./ice";
 import { traverseFrame, type TraversalSetup } from "./traverse";
 
@@ -80,6 +81,13 @@ export function ElliPlayer({ view, active, paused, targets, debug, traversal, he
   useEffect(() => {
     playerState.teleport ??= put.current;
   }, []);
+
+  // The basket she takes up is drawn before her arm is first worked out with it: where it stood until now.
+  const hangs = basket !== undefined;
+  useLayoutEffect(() => {
+    const [g, from] = [hung.current, traversal?.gesture];
+    if (g?.parent && from?.kind === "reach" && from.hands?.basket) restAt(g, from.hands.thing, from.hands.yaw);
+  }, [hangs, traversal]);
 
   useEffect(() => {
     const b = body.current;

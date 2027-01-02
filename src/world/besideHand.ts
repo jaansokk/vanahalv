@@ -20,6 +20,7 @@ const ONE = new Vector3(1, 1, 1);
 const place = new Vector3();
 const turn = new Quaternion();
 const rests = new Quaternion();
+/** Where the tool was last laid, in the world. */
 const world = new Matrix4();
 
 /** Hangs `g`, which draws `tool`, from her right hand and lays it there. False where her hand isn't there to hang it from yet. */
@@ -42,4 +43,12 @@ export function layInHand(g: Group, bones: ReadonlyMap<string, Object3D>, tool: 
   g.matrix.copy(bone.matrixWorld).invert().multiply(world.compose(place, turn, ONE));
   g.matrixWorldNeedsUpdate = true;
   return true;
+}
+
+/** Keeps `g` where it was last laid, if it hangs from her hand, which goes on without it. */
+export function leaveThere(g: Group): void {
+  if (g.matrixAutoUpdate || !g.parent) return;
+  g.parent.updateWorldMatrix(true, false);
+  g.matrix.copy(g.parent.matrixWorld).invert().multiply(world);
+  g.matrixWorldNeedsUpdate = true;
 }

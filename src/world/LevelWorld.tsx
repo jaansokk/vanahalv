@@ -34,7 +34,7 @@ import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
-import { layInHand } from "./besideHand";
+import { layInHand, leaveThere } from "./besideHand";
 import { useDetail } from "./detail";
 import { faderOf, faders, fadeTo, unfade } from "./faders";
 import { glides } from "./glides";
@@ -438,7 +438,10 @@ export function carry(g: Group, placed: boolean): boolean {
   if (playerState.beside && elliBody.bones && layInHand(g, elliBody.bones, playerState.beside.tool, playerState.beside.handing)) return true;
   // Put down, her hands are empty a frame or two before the world draws it where it rests: it
   // stays where her hand left it.
-  if (!playerState.held && placed) return true;
+  if (!playerState.held && placed) {
+    leaveThere(g);
+    return true;
+  }
   const p = playerState.position;
   const h = playerState.held ?? heldAt({ x: p.x, y: p.y - inPlay.center, z: p.z }, playerState.yaw, 0);
   g.position.set(h.x, h.y, h.z);
@@ -476,7 +479,7 @@ function DoorLeaf({ def, state }: { def: ObjectDef; state: string }) {
 function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; children: ReactNode }) {
   const ref = useRef<Group>(null);
   const gone = useRef<Object3D | null>(null);
-  useFrame(() => {
+  const lay = () => {
     const now = glides.get(id);
     const goes = now && ref.current ? (now.part === undefined ? ref.current : (ref.current.getObjectByName(now.part) ?? null)) : null;
     if (gone.current && gone.current !== goes) gone.current.position.set(0, 0, 0), gone.current.quaternion.identity();
@@ -493,7 +496,10 @@ function Gliding({ id, at, yaw, children }: { id: Id; at: Vec3; yaw: number; chi
       goes.quaternion.premultiply(turn);
       goes.position.sub(tilted.set(at.x, at.y, at.z)).applyQuaternion(turn);
     }
-  });
+  };
+  // Also as the world puts it elsewhere, as at the end of its way: it is drawn so before the next frame.
+  useLayoutEffect(lay);
+  useFrame(lay);
   return <group ref={ref}>{children}</group>;
 }
 /** Draws what is in it with its end between Elli's palms while she hoists that, turned about its pin, and from them on its way to where it lies once she lets go: all of it, or the parts that go (../lib/level/hoisting.ts). */

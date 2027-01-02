@@ -17,6 +17,8 @@ vi.mock("./input", async () => {
 vi.hoisted(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { location: { search: "" }, navigator: { userAgent: "" } } }));
 
 const { Appearing } = await import("./Appearing");
+const { glides } = await import("./glides");
+const { HandedThings } = await import("./HandedThings");
 const { LevelObjects } = await import("./LevelWorld");
 
 extend({ BoxGeometry, Group, Mesh, MeshStandardMaterial });
@@ -80,5 +82,30 @@ describe("what comes into the world in play", () => {
       await show(yard(4));
       expect(meshes(scene()).map(at)).toEqual([[4, 0, 0]]);
     }
+  });
+
+  it("stands where it was left at the end of its way, before the next frame", async () => {
+    const module = level({ objects: [{ ...box, id: "stool", name: "stool" }], moments: [{ id: "out", beats: [{ seconds: 1, glides: { stool: { to: yard(6) } } }] }] });
+    const { put, scene, frame } = await world();
+    await put(<LevelObjects module={module} world={has("stool", yard(4))} />);
+    glides.set("stool", { x: 6, y: 0, z: 0 });
+    await frame(1);
+    expect(meshes(scene()).map(at)).toEqual([[6, 0, 0]]);
+    glides.clear();
+    await put(<LevelObjects module={module} world={has("stool", yard(6))} />);
+    expect(meshes(scene()).map(at)).toEqual([[6, 0, 0]]);
+  });
+
+  it("shows what companions also bear as soon as the world has it lie there", async () => {
+    const module = level({ objects: [{ ...box, id: "bowl", name: "bowl", hiddenIn: ["none"] }], companions: [{ id: "him", bears: [{ object: "bowl", held: { held: "carry" } }] }] });
+    const { put, scene } = await world();
+    const seen = () => meshes(scene()).filter((m) => m.parent!.visible && m.parent!.parent!.visible).map(at);
+    await put(<HandedThings module={module} world={has("bowl", yard(4), "none")} />);
+    expect(seen()).toEqual([]);
+    await put(<HandedThings module={module} world={has("bowl", yard(4), "full")} />);
+    expect(seen()).toEqual([[4, 0, 0]]);
+    playerState.held = new Vector3(5, 0.8, 1);
+    await put(<HandedThings module={module} world={has("bowl", "carried", "full")} />);
+    expect(seen()).toEqual([[5, 0.8, 1]]);
   });
 });
