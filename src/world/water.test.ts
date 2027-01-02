@@ -36,13 +36,13 @@ describe("the glitter on open water", () => {
     expect(made()).not.toMatch(/EmissiveColor = .*\+/);
   });
 
-  it("keeps what the material was taught before, and leaves one alone that isn't lit as the game's are", () => {
+  it("keeps what the material was taught before, and can't be asked of one that would forget it", () => {
     const m = new Lit({});
     const seen: string[] = [];
     m.after.push(() => void seen.push("before"));
     built(glitters(m));
     expect(seen).toEqual(["before"]);
-    const other = new MeshStandardMaterial();
-    expect(glitters(other, 1)).toBe(other);
+    // @ts-expect-error Three's own lit material is drawn as a new `Lit`, which was taught nothing.
+    expect(() => glitters(new MeshStandardMaterial())).toThrow();
   });
 });

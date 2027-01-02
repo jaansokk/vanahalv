@@ -15,7 +15,7 @@ import { HeritageProps } from "./HeritageProps";
 import { prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Ledges } from "./Props";
-import { glitters } from "./water";
+import { stageWater } from "./water";
 
 // A stage's scenery, as src/lib/stages.ts places it: models of the asset library's setting kits, the
 // heritage buildings and household props in the farmyard, the clearing's ledges and open water. The
@@ -83,7 +83,7 @@ const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v))
 
 // Still water mirrors the sky low down: its colour follows the horizon's, darkened, and glows with a
 // little of it, so it reads in the dusk and the fog. *Claude's choice, to revisit.*
-const waterMaterial = glitters(new MeshStandardMaterial({ color: "#2a3640", roughness: 0.25, metalness: 0, transparent: true, opacity: 0.95 }));
+const waterMaterial = stageWater();
 const WATER_SHADE = new Color("#16202a");
 
 /** Open water: a still surface a little below the ground, which Elli can't walk into. */

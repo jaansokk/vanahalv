@@ -24,6 +24,7 @@ import { mistMaterial } from "../Mist";
 import { rainMaterial } from "../Rain";
 import { starMaterial } from "../Stars";
 import { surfaces } from "../surface";
+import { boxWater, stageWater } from "../water";
 import { built, complaints, type Extra } from "./building";
 import { roundShadow } from "./roundShadow";
 import { tsl, type N } from "./tsl";
@@ -75,6 +76,11 @@ describe("the materials of a level, built for WebGPU", () => {
       // Its slope, at two lengths of ripple, is worked out once for its clearness, the sky in it and the sun's path.
       expect(calls(fragment, "gRipple")).toBe(2);
     }
+  });
+
+  it("the water of the walk's stages, and a level's plain boxes of it", () => {
+    // The ripples for its path of glitter, at two lengths.
+    for (const m of [stageWater(), boxWater()]) expect(calls(sound(m).fragment, "gRipple")).toBe(2);
   });
 
   it("plants", () => {

@@ -5,7 +5,7 @@
 // landscape's (./landscape/Landscape.tsx), a level's plain boxes of it (./LevelWorld.tsx), the regular
 // game's stages' (./StageScenery.tsx) and that of a thing built in code (./made/materials.ts).
 
-import { Color, type Material } from "three";
+import { Color } from "three";
 import { live, type Preset } from "../lib/atmosphere";
 import { Lit, type Fallen } from "./gpu/lit";
 import { ease, fn, noise2, tsl, type N } from "./gpu/tsl";
@@ -123,10 +123,8 @@ function path({ reflectedLight, sun }: Fallen): void {
   });
 }
 
-/** Teaches a lit material of open water the glitter, and to give back `sky` of the sky, from 0, none, to 1, keeping what it was already taught. */
-export function glitters<M extends Material>(m: M, sky = 0): M {
-  // The regular game's water isn't moved to ./gpu/lit.ts yet.
-  if (!(m instanceof Lit)) return m;
+/** Teaches open water the glitter, and to give back `sky` of the sky, from 0, none, to 1, keeping what it was already taught. Only a `Lit` can learn it: what three's own lit material is told is lost, without a word. */
+export function glitters(m: Lit, sky = 0): Lit {
   const colour: N = m.colorNode ?? materialColor;
   m.colorNode = Fn(() => {
     here.assign(lookedAt());
@@ -137,3 +135,11 @@ export function glitters<M extends Material>(m: M, sky = 0): M {
   if (sky > 0) m.emissiveNode = vec3(m.emissiveNode ?? materialEmissive).add(glitterSky.mul(glance().mul(SKY.along).add(SKY.above)).mul(sky).mul(step(0.9, normalWorld.y)));
   return m;
 }
+
+// By the start of their names the measuring mode knows them (./bench/without.ts).
+
+/** What a level's plain box of water is drawn in. */
+export const boxWater = (colour = "#3f5a66"): Lit => glitters(new Lit({ name: "land-water box", color: colour, roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false }));
+
+/** What the open water of the regular game's stages is drawn in. Its colour and its glow follow the sky. */
+export const stageWater = (): Lit => glitters(new Lit({ name: "land-water stage", color: "#2a3640", roughness: 0.25, metalness: 0, transparent: true, opacity: 0.95 }));

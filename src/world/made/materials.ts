@@ -48,7 +48,7 @@ export function materialOf(id: SurfaceId, worn = false, scale = 1): MeshStandard
     (m as unknown as Lit).emissiveNode = materialEmissive.mul(mix(0.12, 1, ease(0.34, 0.6, mid))).mul(accent.mul(0.8).oneMinus());
   }
   if (water) teachWater(m, water);
-  if (open > 0) glitters(m, open);
+  if (open > 0) glitters(m as unknown as Lit, open);
   made.set(key, m);
   return m;
 }
