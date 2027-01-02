@@ -13,7 +13,9 @@ const soon = () => new Promise((done) => setTimeout(done));
 /** A page whose chip makes what it is asked for once `finish` is called. */
 function page(name: string, log: string[]) {
   const asked: (() => void)[] = [];
+  let lose = () => {};
   const chip = {
+    lost: new Promise<void>((done) => (lose = done)),
     features: new Set<string>(),
     createShaderModule: ({ code }: { code: string }) => code,
     createBindGroupLayout: ({ entries }: { entries: unknown }) => entries,
@@ -24,10 +26,10 @@ function page(name: string, log: string[]) {
     },
     createRenderPipelineAsync: () => Promise.resolve({}),
     pushErrorScope: () => {},
-    popErrorScope: () => new Promise<void>((done) => asked.push(done)),
+    popErrorScope: () => new Promise<null>((done) => asked.push(() => done(null))),
     destroy: () => void log.push(`${name} gone`),
   };
-  return { chip, finish: () => asked.splice(0).forEach((done) => done()), gpu: { requestAdapter: () => Promise.resolve({ requestDevice: () => Promise.resolve(chip) }) }, close: () => void log.push(`${name} closed`) };
+  return { chip, lose: () => lose(), finish: () => asked.splice(0).forEach((done) => done()), gpu: { requestAdapter: () => Promise.resolve({ requestDevice: () => Promise.resolve(chip) }) }, close: () => void log.push(`${name} closed`) };
 }
 const recipe = (text: string): Recipe => ({ asked: { layout: null, vertex: { module: null }, fragment: { module: null }, multisample: {} }, vertex: text, fragment: `${text} too`, reads: [["a light"]] });
 
@@ -63,6 +65,23 @@ describe("the hidden pages that make shaders for Safari", () => {
     // Nor is one asked again that couldn't.
     await helpers.make(recipe("b"));
     expect(log).toEqual(["one gone"]);
+  });
+
+  it("are given none any more once their chip is lost", async () => {
+    const log: string[] = [];
+    const pages = [page("one", log), page("two", log)];
+    let n = 0;
+    const helpers = new Helpers(new Set(), 2, () => pages[n++]!);
+    await soon();
+    pages[0]!.lose();
+    await soon();
+    const made = Promise.all(["a", "b"].map((text) => helpers.make(recipe(text))));
+    expect(log.map((l) => l.slice(0, 5))).toEqual(["one g", "two a", "two b"]);
+    // With none left, the page makes its own.
+    pages[1]!.lose();
+    await helpers.make(recipe("c"));
+    pages[1]!.finish();
+    await made;
   });
 
   it("aren't waited for for ever, and only once", async () => {
@@ -126,14 +145,19 @@ describe("a world that opens", () => {
     const gone = vi.fn();
     vi.stubGlobal("document", { createElement: () => ({ contentWindow: { navigator: {} }, remove: gone }), body: { append: () => {} } });
     const made: unknown[] = [];
-    const device = { features: new Set<string>(), createRenderPipeline: (of: { label: string }) => void made.push(of.label), createRenderPipelineAsync: () => Promise.reject(new Error("not aside")) };
+    let wrong: { message: string } | null = null;
+    const device = {
+      features: new Set<string>(), pushErrorScope: () => {}, popErrorScope: () => Promise.resolve(wrong),
+      createRenderPipeline: (of: { label: string }) => (made.push(of.label), of.label), createRenderPipelineAsync: () => Promise.reject(new Error("not aside")),
+    };
     const shared = { label: "", multisample: {} };
+    const told: unknown[] = [];
     const backend = {
       isWebGPUBackend: true, device, bindingUtils: { _createLayoutEntries: () => [] },
       createRenderPipeline(drawn: { label: string }, promises: Promise<unknown>[]) {
         // As three does it, in one object for all.
         shared.label = drawn.label;
-        promises.push((device.createRenderPipelineAsync as (of: unknown) => Promise<unknown>)(shared));
+        promises.push((device.createRenderPipelineAsync as (of: unknown) => Promise<unknown>)(shared).then((p) => told.push(p), (e: Error) => told.push(e.message)));
         shared.label = "";
       },
     };
@@ -143,7 +167,13 @@ describe("a world that opens", () => {
     expect([making.all(), made]).toEqual([false, []]);
     await soon();
     await soon();
-    expect([making.all(), made]).toEqual([true, ["fire", "lake"]]);
+    expect([making.all(), made, told]).toEqual([true, ["fire", "lake"], ["fire", "lake"]]);
+    // Three, which makes one that can't be made known and leaves it out, has to be told here.
+    wrong = { message: "it can't be made" };
+    backend.createRenderPipeline(thing("broken"), null as unknown as Promise<unknown>[]);
+    await soon();
+    await soon();
+    expect([making.all(), told.at(-1)]).toEqual([true, "it can't be made"]);
     making.end();
     expect(gone).toHaveBeenCalledTimes(4);
   });

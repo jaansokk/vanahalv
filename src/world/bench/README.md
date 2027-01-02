@@ -18,7 +18,7 @@
 | `&joined` | With everyone who goes with Elli in the level already beside her. |
 | `&sharp=1.5` | The same, with the picture drawn at that many points to each of the page's own, and not at the game's 2. To compare. |
 | `&cap=30` | The same, with no more than that many pictures a second. A phone that works less warms less, so it may keep its pace for longer. To compare. |
-| `&cold` | The same, as on a first visit: no shader is used that the device made before. To see how long a first visit takes to open. |
+| `&cold` | The same, as on a first visit: no shader is used that the device made before. In WebGPU only. To see how long a first visit takes to open. |
 | `&pages=2` | The same, with that many hidden pages making shaders in Safari while the world opens, from 0 to 8, and not the game's own number ([sideBySide.ts](../gpu/sideBySide.ts)). To compare, with `&cold`. |
 | `?walk&bench` | The regular game, which is the search walk. Add `&fixtures&mode=scene` for an invented scene without the service. |
 

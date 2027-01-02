@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MeshStandardNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { built } from "../gpu/building";
 import { forgetShaders, renumbered } from "./cold";
@@ -12,23 +12,24 @@ describe("a level that opens as on a first visit", () => {
     }
   });
 
-  it("gives every shader of a load the same one, before the chip has it", () => {
+  it("gives the chip the same one for every shader of a load, and leaves three its own text", () => {
     const code = "\toutput.color = a;\n\treturn output;";
     const made: string[] = [];
-    const backend = { isWebGPUBackend: true, createProgram: (p: { code: string }) => void made.push(p.code) };
-    forgetShaders({ backend } as unknown as WebGPURenderer);
-    const programs = [{ code }, { code }];
-    for (const p of programs) backend.createProgram(p);
+    const backend = { isWebGPUBackend: true, device: { createShaderModule: (of: { code: string }) => void made.push(of.code) } };
+    const renderer = { backend } as unknown as WebGPURenderer;
+    const text = forgetShaders(renderer);
+    // As React does on the dev server.
+    forgetShaders(renderer);
+    const of = { code, label: "fragment" };
+    backend.device.createShaderModule(of);
+    backend.device.createShaderModule(of);
+    expect(of.code).toBe(code);
+    // The hidden pages are given it too (../gpu/sideBySide.ts).
+    expect(made).toEqual([text(code), text(code)]);
     expect(made[0]).not.toBe(code);
-    expect(made[0]).toBe(made[1]);
-    // The hidden pages read it from here (../gpu/sideBySide.ts).
-    expect(programs[0]!.code).toBe(made[0]);
   });
 
   it("leaves WebGL alone", () => {
-    const createProgram = vi.fn();
-    const backend = { createProgram };
-    forgetShaders({ backend } as unknown as WebGPURenderer);
-    expect(backend.createProgram).toBe(createProgram);
+    expect(forgetShaders({ backend: {} } as unknown as WebGPURenderer)("a text")).toBe("a text");
   });
 });

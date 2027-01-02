@@ -9,6 +9,7 @@ import { trail } from "../../lib/bench/trail";
 import { SLOTS, SLOT_MS, WEIGHS_MS, weighReport, type Weighed } from "../../lib/bench/weigh";
 import { taken } from "../gpu/finish";
 import { watchPictures } from "../gpu/pace";
+import { needsHelpers } from "../gpu/sideBySide";
 import "./bench.css";
 import { BENCH } from "./mode";
 import { without } from "./without";
@@ -102,7 +103,13 @@ function isVeiled(): boolean {
 
 /** When the world was first there to be seen, in ms from the page's beginning. */
 let openAt: number | null = null;
-const opened = (): Device["opened"] => (openAt === null ? undefined : { ms: openAt, cold: BENCH!.options.cold, pages: BENCH!.options.pages });
+/** That, and what the address asked for about it, as far as it does anything here. */
+function opened(): Device["opened"] {
+  if (openAt === null) return undefined;
+  const { cold, pages } = BENCH!.options;
+  const webgpu = drawnBy() === "WebGPU";
+  return { ms: openAt, cold: cold && webgpu, pages: webgpu && needsHelpers() ? pages : null };
+}
 
 const drawnBy = (): string => ((canvas.state!().gl as unknown as { backend: { isWebGPUBackend?: boolean } }).backend.isWebGPUBackend ? "WebGPU" : "WebGL 2");
 

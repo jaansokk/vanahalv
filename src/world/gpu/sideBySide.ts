@@ -20,8 +20,10 @@ interface Chip {
   createRenderPipeline(of: Asked): unknown;
   createRenderPipelineAsync(of: Asked): Promise<unknown>;
   pushErrorScope(filter: string): void;
-  popErrorScope(): Promise<unknown>;
+  popErrorScope(): Promise<{ message: string } | null>;
   destroy(): void;
+  /** Resolves once it can't be used any more. */
+  lost: Promise<unknown>;
 }
 interface Gpu {
   requestAdapter(): Promise<{ requestDevice(of: { requiredFeatures: string[] }): Promise<Chip> } | null>;
@@ -63,6 +65,9 @@ const within = <T>(ms: number, promise: Promise<T>): Promise<T | null> =>
     promise.then(done, () => done(null)).finally(() => clearTimeout(late));
   });
 
+/** Whether the browser is Safari's engine, as every browser on an iPhone is. Others make shaders side by side themselves. */
+export const needsHelpers = (): boolean => navigator.vendor.startsWith("Apple");
+
 /** A page of its own, never seen, with the chip as it has it. */
 function hiddenPage(): { gpu: Gpu | undefined; close(): void } {
   const frame = document.createElement("iframe");
@@ -95,6 +100,10 @@ export class Helpers {
         this.coming--;
         if (chip && !this.gone) {
           this.chips.add(chip);
+          void chip.lost.then(() => {
+            this.letGo(chip);
+            this.handOut();
+          });
           for (let n = 0; n < IN_HAND; n++) this.free.push(chip);
         } else hired.then((late) => late?.destroy(), () => {});
         this.handOut();
@@ -158,6 +167,14 @@ export class Helpers {
   }
 }
 
+/** What the measuring mode may ask for (../bench/mode.tsx). */
+export interface Asking {
+  /** How many hidden pages make them in Safari. */
+  pages?: number;
+  /** The text that the chip is given for the one that three has. */
+  text?: (code: string) => string;
+}
+
 export interface SideBySide {
   /** Whether all that was asked for so far is made. */
   all(): boolean;
@@ -166,16 +183,15 @@ export interface SideBySide {
 }
 
 /**
- * Has every shader that `renderer` needs from now on made side by side, in Safari by `pages` hidden pages. A thing
- * isn't drawn until its own is made.
+ * Has every shader that `renderer` needs from now on made side by side, in Safari by hidden pages. A thing isn't
+ * drawn until its own is made.
  */
-export function sideBySide(renderer: WebGPURenderer, pages = HELPERS): SideBySide {
+export function sideBySide(renderer: WebGPURenderer, { pages = HELPERS, text = (code) => code }: Asking = {}): SideBySide {
   const { backend } = renderer as unknown as { backend: Backend };
   if (!backend.isWebGPUBackend) return { all: () => true, end() {} };
   const { device, createRenderPipeline } = backend;
   const { createRenderPipelineAsync } = device;
-  // Every browser on an iPhone is Safari's engine, and says so here. Others make them side by side themselves.
-  const helpers = navigator.vendor.startsWith("Apple") ? new Helpers(device.features, pages) : null;
+  const helpers = needsHelpers() ? new Helpers(device.features, pages) : null;
   let waiting = 0;
   let over = false;
   const aside: Backend["createRenderPipeline"] = (drawn, promises) => {
@@ -187,8 +203,21 @@ export function sideBySide(renderer: WebGPURenderer, pages = HELPERS): SideBySid
       const asked = { ...of, multisample: { ...of.multisample } };
       const { vertexProgram, fragmentProgram } = drawn.pipeline;
       const reads = drawn.getBindings().map((b) => backend.bindingUtils._createLayoutEntries(b));
-      // Found again at once. Asked for aside, one of many sometimes never came where the helpers had failed.
-      return helpers.make({ asked, vertex: vertexProgram.code, fragment: fragmentProgram.code, reads }).then(() => device.createRenderPipeline(asked));
+      return helpers.make({ asked, vertex: text(vertexProgram.code), fragment: text(fragmentProgram.code), reads }).then(async () => {
+        // Three has stopped listening for what is wrong with it by now, and would draw with one that can't be.
+        device.pushErrorScope("validation");
+        let wrong: Promise<{ message: string } | null>;
+        let made: unknown;
+        try {
+          // Found again at once. Asked for aside, one of many sometimes never came where the helpers had failed.
+          made = device.createRenderPipeline(asked);
+        } finally {
+          wrong = device.popErrorScope();
+        }
+        const error = await wrong;
+        if (error) throw new Error(error.message);
+        return made;
+      });
     };
     try {
       createRenderPipeline.call(backend, drawn, made);

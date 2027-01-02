@@ -69,8 +69,8 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
   const making = useRef<SideBySide | null>(null);
   // Before the first picture, which has many made already.
   useLayoutEffect(() => {
-    BENCH?.forget(gl as unknown as WebGPURenderer);
-    making.current = sideBySide(gl as unknown as WebGPURenderer, BENCH?.pages);
+    const renderer = gl as unknown as WebGPURenderer;
+    making.current = sideBySide(renderer, BENCH?.opening(renderer));
     return () => making.current?.end();
   }, [gl]);
   useFrame((_, dt) => {
