@@ -1,5 +1,6 @@
 # The analytics service of the game, installed as /etc/systemd/system/vanahalv-analytics.service by
-# install.sh. It listens on this host only, and the web server passes /api/analytics on to it.
+# install.sh. It listens on this host only, and the web server passes /api/analytics and /api/notes on
+# to it.
 [Unit]
 Description=Vanahalv analytics
 Documentation=https://github.com/jaansokk/vanahalv/blob/main/_specs/analytics.md
@@ -16,12 +17,13 @@ ExecStart=/usr/bin/python3 -m analytics --port 8010
 Restart=on-failure
 RestartSec=5
 
-# The events are in /var/lib/vanahalv-analytics, apart from every release. Only this user reads them.
-StateDirectory=vanahalv-analytics
+# The events are in /var/lib/vanahalv-analytics and players' notes in /var/lib/vanahalv-notes, apart from
+# each other and from every release. Only this user reads them.
+StateDirectory=vanahalv-analytics vanahalv-notes
 StateDirectoryMode=0700
 UMask=0077
 
-# It needs its own files, its folder of events and calls from this host, and gets nothing else.
+# It needs its own files, its folders of events and of notes, and calls from this host, and gets nothing else.
 MemoryMax=512M
 CapabilityBoundingSet=
 IPAddressAllow=localhost
