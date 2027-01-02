@@ -165,14 +165,17 @@ export interface SideBySide {
   end(): void;
 }
 
-/** Has every shader that `renderer` needs from now on made side by side. A thing isn't drawn until its own is made. */
-export function sideBySide(renderer: WebGPURenderer): SideBySide {
+/**
+ * Has every shader that `renderer` needs from now on made side by side, in Safari by `pages` hidden pages. A thing
+ * isn't drawn until its own is made.
+ */
+export function sideBySide(renderer: WebGPURenderer, pages = HELPERS): SideBySide {
   const { backend } = renderer as unknown as { backend: Backend };
   if (!backend.isWebGPUBackend) return { all: () => true, end() {} };
   const { device, createRenderPipeline } = backend;
   const { createRenderPipelineAsync } = device;
   // Every browser on an iPhone is Safari's engine, and says so here. Others make them side by side themselves.
-  const helpers = navigator.vendor.startsWith("Apple") ? new Helpers(device.features) : null;
+  const helpers = navigator.vendor.startsWith("Apple") ? new Helpers(device.features, pages) : null;
   let waiting = 0;
   let over = false;
   const aside: Backend["createRenderPipeline"] = (drawn, promises) => {

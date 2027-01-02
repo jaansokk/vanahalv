@@ -5,6 +5,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import { PLATE_WAIT_MS } from "../lib/readiness";
 import { getAhead } from "./ahead";
 import { allHere } from "./Awaited";
+import { BENCH } from "./bench/mode";
 import { goesFirst, keepShaders } from "./gpu/keep";
 import { sideBySide, type SideBySide } from "./gpu/sideBySide";
 import { discard, drawnInTurn, standIns } from "./gpu/standIns";
@@ -68,7 +69,8 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
   const making = useRef<SideBySide | null>(null);
   // Before the first picture, which has many made already.
   useLayoutEffect(() => {
-    making.current = sideBySide(gl as unknown as WebGPURenderer);
+    BENCH?.forget(gl as unknown as WebGPURenderer);
+    making.current = sideBySide(gl as unknown as WebGPURenderer, BENCH?.pages);
     return () => making.current?.end();
   }, [gl]);
   useFrame((_, dt) => {

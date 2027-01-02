@@ -4,6 +4,7 @@
 import { Suspense, lazy, type ComponentType } from "react";
 import type { LevelModule } from "../../lib/level/contract";
 import { apartStore, nextPlace, openAtCheckpoint, readBenchOptions, readKept } from "../../lib/bench/options";
+import { forgetShaders } from "./cold";
 
 export const KEPT_KEY = "vanahalv:bench";
 
@@ -30,6 +31,10 @@ function asked() {
     /** The pixel ratio the canvas is to have, or null for the game's own. React sets the canvas's ratio again whenever it draws the page anew, so it has to ask. */
     ratio: { now: options.sharp },
     storage: apartStore,
+    /** How many hidden pages make shaders, where another number than the game's own is asked for. */
+    pages: options.pages ?? undefined,
+    /** Called before the first shader is made. */
+    forget: options.cold ? forgetShaders : () => {},
     open: (module: LevelModule, place: string, choices: Readonly<Record<string, string>>, now: Date, local: string | null) => openAtCheckpoint(module, place, options, choices, now, local),
     /** Goes among the canvas's things. */
     Probe: part("Probe"),
