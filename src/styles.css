@@ -1995,7 +1995,9 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .level-line span,
-  .level-prompt,
+  .level-prompt {
+    animation: none;
+  }
 }
 
 /* The level runtime's touch controls: a stick wherever the thumb comes down on the left, and on the
