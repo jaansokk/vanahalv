@@ -1,4 +1,3 @@
-import { Stars } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
@@ -19,6 +18,7 @@ import type { Mode, View } from "../lib/controls";
 import { easeStep } from "../lib/move";
 import { SHADED_BY } from "./faders";
 import { ease, tsl, type N } from "./gpu/tsl";
+import { Stars } from "./Stars";
 
 const { Fn, dot, max, mix, normalize, positionLocal, pow, uniform, vec4 } = tsl;
 
@@ -107,7 +107,7 @@ export function Sky({ mode }: { mode: Mode }) {
         <sphereGeometry args={[200, 32, 16]} />
       </mesh>
       <group ref={stars}>
-        <Stars radius={150} depth={30} count={7000} factor={6} saturation={0} fade speed={0.4} />
+        <Stars />
       </group>
       {/* The painted backdrop doesn't write depth, so the order of drawing decides which is in front:
           after the dream's night sky, before a scene's treetops. */}

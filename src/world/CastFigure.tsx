@@ -10,7 +10,7 @@ import { bankingOf } from "../lib/banking";
 import { bankOf, bendOf, facing, stand, turnsOf, type Heading } from "../lib/turning";
 import { useDetail } from "./detail";
 import { playerState } from "./input";
-import { mutedFor, prepareModel } from "./libraryModel";
+import { discardCopy, mutedFor, prepareModel } from "./libraryModel";
 
 const DEG = Math.PI / 180;
 const DEBUG = new URLSearchParams(window.location.search).has("debug");
@@ -53,7 +53,13 @@ export function CastFigure({ id, kind, height }: CastFigureProps) {
     return { model, mixer, animal: { turns, carrier, crawls, how, heading: null as Heading | null } };
   }, [gltf, id, kind, height, figure.gaits, detail]);
 
-  useEffect(() => () => void mixer.stopAllAction(), [mixer]);
+  useEffect(
+    () => () => {
+      mixer.stopAllAction();
+      discardCopy(model);
+    },
+    [mixer, model],
+  );
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);

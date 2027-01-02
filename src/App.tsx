@@ -42,6 +42,7 @@ import { BENCH } from "./world/bench/mode";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
 import { Mist } from "./world/Mist";
+import { Opening } from "./world/Opening";
 import { Camp } from "./world/Props";
 import { Rain } from "./world/Rain";
 import { SceneStage, type BarHandle } from "./world/SceneStage";
@@ -178,6 +179,15 @@ export function App() {
     keepLanguage(store, m);
   };
   const paused = gallery || menu !== null;
+  // Whether the world is there to be seen, how often it has been put together anew for another scene,
+  // and what waits for that under the veil.
+  const [open, setOpen] = useState(false);
+  const [built, setBuilt] = useState(0);
+  const opened = useRef(() => {});
+  const onOpen = useCallback(() => {
+    setOpen(true);
+    opened.current();
+  }, []);
   // The dialogue bar, which E at the figure opens, with the scene's way back in, or null while it is
   // closed. It hides under the menu and the gallery, keeping its place among the overlays that Esc
   // closes, and shows again when the game goes on.
@@ -251,6 +261,8 @@ export function App() {
               side: viewFor(next.spec.episode.setting) === "side",
             }
           : null;
+      const stands = m && new Promise<void>((resolve) => (opened.current = resolve));
+      if (m) setBuilt((n) => n + 1);
       setTrouble(null);
       setGame(next);
       setLanding(landed);
@@ -276,6 +288,8 @@ export function App() {
           const shown = await whenShown(backdropImages, image.url, image.painted ? backdropUrl(shows.plate) : null, PLATE_WAIT_MS);
           if (!shown) console.warn(`The backdrop ${image.url} wasn't ready when the veil lifted`);
         }
+        // And for the scene's models and shaders, as the picture would stand still for them in play.
+        await Promise.race([stands, wait(PLATE_WAIT_MS)]);
         await nextFrame();
         await nextFrame();
         endMove(m);
@@ -448,7 +462,7 @@ export function App() {
 
   return (
     <>
-      <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop={paused ? "never" : "always"} camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }}>
+      <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
         <Suspense fallback={null}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />
@@ -484,8 +498,10 @@ export function App() {
           <Mist />
           <Rain />
           <CameraRig mode={mode} view={view} settling={settling} />
-          <Effects />
+          <Effects plays={!paused} />
           <WorldClock redraw={menu !== null} />
+          {/* The menu leads back to the camp with no veil, so its shaders stay made from the first time on. */}
+          <Opening of={built} keeps={mode === "dream"} onOpen={onOpen} />
         </Suspense>
         {showStats && <Stats />}
         {BENCH && <BENCH.Probe />}

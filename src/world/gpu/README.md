@@ -4,19 +4,17 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 
 | File | What it has |
 | --- | --- |
-| [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`. |
+| [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`: `gpu` with the finish below, and `plainGpu` for a page that shows the scene as it is drawn. |
 | [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. |
 | [finish.ts](finish.ts) | Smooth edges, bloom, colours, vignette and grain, and putting the finished picture on the screen. |
 | [lit.ts](lit.ts) | The one lit material, with the rooms' light and the limit on highlights. Models' own materials become it too. |
 | [tsl.ts](tsl.ts) | What the shaders share: noise, soft steps, bumps, and values that each thing has its own of. |
-| [standIns.ts](standIns.ts) | Has every shader of a level made while it opens. |
+| [roundShadow.ts](roundShadow.ts) | How the shadows of a light that shines all round are read, as the camp's fire. |
+| [standIns.ts](standIns.ts) | Has every shader of a level or the camp made while it opens, and of a scene of the search walk under the veil before it. |
+| [keep.ts](keep.ts) | Keeps the camp's shaders while the search walk is elsewhere, as its menu leads back to the camp with no veil. |
 | [building.ts](building.ts) | Builds a material's shader without a graphics chip, for tests. |
 
 Three hands each pass to the chip as it is written. Keeping them back, to hand a whole picture over at once, was tried and taken out: on an iPhone 16 it made play no faster, and Safari refused some pictures (`Validation failure.`). It checks all that is handed over together, and refuses the whole of it if one piece is no longer good.
-
-## Not moved yet
-
-The regular game's fire, forest and stars still have GLSL, which WebGPU can't draw. A `ShaderMaterial` is drawn blank, and three says it "is not compatible". What is taught with `onBeforeCompile` is drawn without it. Everything of the levels is moved.
 
 ## Writing a shader
 
@@ -35,8 +33,14 @@ The regular game's fire, forest and stars still have GLSL, which WebGPU can't dr
 - Use `ease` and not `smoothstep` where the first edge may be the greater: WGSL has no falling `smoothstep`.
 - Put a condition on the normal inside a function made with `fn`. In the open it makes three report a recursion.
 - `positionNode` is applied after a copy's own matrix. Take that matrix from `referenceAttribute("instanceMatrix", "mat4")`.
+- Write shaders in TSL only. WebGPU can't draw GLSL: a `ShaderMaterial` is drawn blank, and three says it "is not compatible". What is taught with `onBeforeCompile` is drawn without it.
 - A point is always one pixel wide in WebGPU, so draw dust as small sheets that face the camera ([Burst.tsx](../Burst.tsx)).
 - Don't name anything by a word WGSL keeps for itself, such as `from`.
 - Give a value that many things share, and that changes from picture to picture, `setGroup(renderGroup)`. Three leaves a thing with a plain material as it was until the material itself changes, so it never hears of a new value of its own.
+- Keep the same lights during play. With one more or one fewer, three puts the shader of every lit thing together anew. A light that comes later is there from the start at no strength, as those of the walk's exits are ([SceneStage.tsx](../SceneStage.tsx)). One that goes and comes back is the same light each time, as the camp's fire is ([Fire.tsx](../Fire.tsx)): for a new one every shader is made again.
+- Use `Lit` for what is taught anything ([lit.ts](lit.ts)). Three's own `MeshStandardMaterial` is drawn as a new `Lit`, which knows nothing of what the other was told. Ask whether light falls on a material by `isMeshStandardMaterial`, which both have, and not by its class.
+- Let go of a model that is put into the world with `<primitive>` as it is taken away, with `discardCopy` ([libraryModel.ts](../libraryModel.ts)). Three keeps what it drew each thing with until the thing says that it is gone, and React Three Fiber says so only for what it makes itself.
+- Give a light that shines all round and casts shadows `shadow-filterNode={roundShadow}`, as three's own way has a loop. Its shadows are drawn to six sides, so leave out what stands beyond their reach: of the camp's forest that was most of the trees ([Forest.tsx](../Forest.tsx)).
+- Smoke lies in many sheets over one another, and each is paid for at every point. Work out at a sheet's corners what is the same all over it, as its colour and its fog, and read its noise (`sFbm2`).
 - Draw what is alike in one material, and give what each has its own of with `ownOf` ([tsl.ts](tsl.ts)), as how far each of five people has turned to ice. A new material has its shader put together anew in play, even where the chip has the very same one already.
 - What shows the picture behind it, bent or blurred (`viewportOpaqueMipTexture`), has the whole picture copied, with all its smaller sizes, and the scene's own pass cut in two: a copy and 11 passes more for a picture 1704 wide, however small the thing is. Draw it before all else that is see-through (`renderOrder`), or that is in the copy too, and only while some of it is seen ([ice.ts](../ice.ts)).

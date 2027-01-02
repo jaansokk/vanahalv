@@ -22,7 +22,7 @@ import type { Water } from "../../lib/level/melting";
 import type { Look } from "../GalleryPane";
 import { willWear } from "../gpu/standIns";
 import { Icing, mayMelt } from "../ice";
-import { MUTED } from "../libraryModel";
+import { discardCopy, MUTED } from "../libraryModel";
 import { materialOf } from "./materials";
 
 // A made person: a mesh built in code from a description (../../lib/figures/person.ts), on a skeleton
@@ -174,7 +174,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, melts = fa
     c.step(0, ask.current(), size);
     return c;
   }, [person]);
-  useEffect(() => () => copy.skeleton.dispose(), [copy]);
+  useEffect(() => () => discardCopy(copy.mesh), [copy]);
 
   // Its own surfaces, or the game's one tone. In a level it fades with a tone of its own, made when it first does.
   const material = useMemo(() => (look === "game" ? mutedCloth(tone) : person.surfaces.map((s) => materialOf(s, true, figure.design.scale))), [look, tone, figure, person]);

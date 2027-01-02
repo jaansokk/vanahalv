@@ -130,9 +130,7 @@ class Spread extends Node {
 
 /** The picture as it was lit, made ready for the screen: `colour` is the scene's own, and `spread` its bloom. */
 const graded = Fn(([colour, spread]: N) => {
-  const glow: N = spread.mul(grade.bloom).toVar();
-  const c: N = soundLight(colour, HIGHLIGHT.frame).toVar();
-  c.assign(c.add(glow).sub(min(c.mul(glow), vec3(1))));
+  const c: N = soundLight(colour, HIGHLIGHT.frame).add(spread.mul(grade.bloom)).toVar();
   c.assign(agxToneMapping(c, float(1)));
   // Saturation, by how far each colour is from their mean.
   const off: N = dot(c, vec3(1 / 3)).sub(c).toVar();

@@ -1,8 +1,8 @@
 import { useGLTF } from "@react-three/drei";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, type MutedTone } from "../lib/casting";
-import { MUTED, prepareModel } from "./libraryModel";
+import { MUTED, discardCopy, prepareModel } from "./libraryModel";
 
 const DEBUG = new URLSearchParams(window.location.search).has("debug");
 
@@ -36,6 +36,7 @@ export function CastProp({ id, size, tone, children }: CastPropProps) {
     }
     return { model, top };
   }, [gltf, id, size, tone]);
+  useEffect(() => () => discardCopy(model), [model]);
 
   return (
     <>
