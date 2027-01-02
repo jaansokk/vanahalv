@@ -113,7 +113,9 @@ function blend(matrices: readonly Matrix4[], shares: ArrayLike<number>, to: Matr
 /** Writes `matrix` times the point at `i` of `from` to the same place in `to`. */
 function place(matrix: Matrix4, from: ArrayLike<number>, to: Float32Array, i: number): void {
   const e = matrix.elements;
-  const [x, y, z] = [from[i]!, from[i + 1]!, from[i + 2]!];
+  const x = from[i]!;
+  const y = from[i + 1]!;
+  const z = from[i + 2]!;
   to[i] = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
   to[i + 1] = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
   to[i + 2] = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
@@ -220,7 +222,9 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
     const u = Math.min(1, Math.max(0, 1 - before / DRAPE.edge));
     const floor = edge.y + DRAPE.lies - high * (1 - u * u * (3 - 2 * u));
     if (u === 0 || point[1]! >= floor) return;
-    const [ax, ay, az] = [array[above]!, array[above + 1]!, array[above + 2]!];
+    const ax = array[above]!;
+    const ay = array[above + 1]!;
+    const az = array[above + 2]!;
     const reached = ay > floor ? (ay - floor) / (ay - point[1]!) : 0;
     const left = long * (1 - reached) * DRAPE.spread;
     point[0] = ax + (point[0]! - ax) * reached + way[i]! * left;
@@ -230,7 +234,12 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
 
   /** How far along its way out the point at `i` must go to be beyond every limb: 0 where none is in its way. */
   function beyond(i: number): number {
-    const [px, py, pz, dx, dy, dz] = [base[i]!, base[i + 1]!, base[i + 2]!, way[i]!, way[i + 1]!, way[i + 2]!];
+    const px = base[i]!;
+    const py = base[i + 1]!;
+    const pz = base[i + 2]!;
+    const dx = way[i]!;
+    const dy = way[i + 1]!;
+    const dz = way[i + 2]!;
     let most = 0;
     for (let l = 0; l < limbs.length; l++) {
       const limb = limbs[l]!;
@@ -243,7 +252,9 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
       const v = e[1]! * dx + e[5]! * dy + e[9]! * dz;
       const w = e[2]! * dx + e[6]! * dy + e[10]! * dz;
       // Where its way out is within the sphere that holds the limb, if anywhere.
-      const [fx, fy, fz] = [x - limb.centre.x, y - limb.centre.y, z - limb.centre.z];
+      const fx = x - limb.centre.x;
+      const fy = y - limb.centre.y;
+      const fz = z - limb.centre.z;
       const reach = limb.reach + DRAPE.margin;
       const a = u * u + v * v + w * w;
       const b = fx * u + fy * v + fz * w;
@@ -257,7 +268,8 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
       for (let s = last; s > first - DRAPE.step; s -= DRAPE.step) {
         const at = Math.max(s, first);
         if (!insideLimb(limb, x + u * at, y + v * at, z + w * at, DRAPE.margin)) continue;
-        let [low, high] = [at, Math.min(last, at + DRAPE.step)];
+        let low = at;
+        let high = Math.min(last, at + DRAPE.step);
         if (at === last) low = high;
         for (let n = 0; n < 3 && high > low; n++) {
           const mid = (low + high) / 2;
@@ -344,11 +356,17 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
       for (let c = 0; c < 3; c++) point[c] = base[i + c]! + way[i + c]! * far;
       if (p >= AROUND) {
         const above = i - AROUND * 3;
-        const [ax, ay, az] = [array[above]!, array[above + 1]!, array[above + 2]!];
-        let [dx, dy, dz] = [point[0]! - ax, point[1]! - ay, point[2]! - az];
+        const ax = array[above]!;
+        const ay = array[above + 1]!;
+        const az = array[above + 2]!;
+        let dx = point[0]! - ax;
+        let dy = point[1]! - ay;
+        let dz = point[2]! - az;
         const gap = Math.hypot(dx, dy, dz) || 1e-9;
         const long = Math.min(gap, length[p]! * (1 + DRAPE.give));
-        [dx, dy, dz] = [(dx * long) / gap, (dy * long) / gap, (dz * long) / gap];
+        dx = (dx * long) / gap;
+        dy = (dy * long) / gap;
+        dz = (dz * long) / gap;
         point[0] = ax + dx;
         point[1] = ay + dy;
         point[2] = az + dz;
@@ -389,7 +407,8 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
   function fall(i: number): void {
     const above = i - AROUND * 3;
     const level = Math.hypot(way[i]!, way[i + 2]!) || 1;
-    const [dx, dz] = [way[i]! / level, way[i + 2]! / level];
+    const dx = way[i]! / level;
+    const dz = way[i + 2]! / level;
     const short = (base[above]! - base[i]!) * dx + (base[above + 2]! - base[i + 2]!) * dz;
     if (short <= 0) return;
     base[i] = base[i]! + dx * short;
@@ -464,8 +483,11 @@ export function skirt(mesh: SkinnedMesh, cut: SkirtCut): Skirt | null {
           rise[r * 3 + 1] = e[5]! / tall;
           rise[r * 3 + 2] = e[6]! / tall;
         }
-        const [ox, oz] = [out[i]!, out[i + 2]!];
-        const [wx, wy, wz] = [e[0]! * ox + e[8]! * oz, e[1]! * ox + e[9]! * oz, e[2]! * ox + e[10]! * oz];
+        const ox = out[i]!;
+        const oz = out[i + 2]!;
+        const wx = e[0]! * ox + e[8]! * oz;
+        const wy = e[1]! * ox + e[9]! * oz;
+        const wz = e[2]! * ox + e[10]! * oz;
         const long = Math.hypot(wx, wy, wz) || 1;
         way[i] = wx / long;
         way[i + 1] = wy / long;
