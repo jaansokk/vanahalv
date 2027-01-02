@@ -55,6 +55,29 @@ describe("traversal terrain", () => {
     expect(slopeAt(t, { x: -3, y: 3, z: 0 })).toBeNull();
   });
 
+  it("finds the same ground by squares as by going through every solid", () => {
+    const shapes = Array.from({ length: 40 }, (_, i) => ({
+      id: `s${i}`,
+      // Some end just at a square's edge, some are longer than one, and every third is a slope.
+      at: [((i * 7) % 12) - 6 + (i % 2) / 2, (i % 5) / 2, ((i * 5) % 12) - 6] as [number, number, number],
+      size: [1 + (i % 4), 0.4, 1 + (i % 3) / 2] as [number, number, number],
+      ...(i % 3 === 0 ? { slope: { down: (["+x", "-x", "+z", "-z"] as const)[i % 4]!, degrees: 10 + i } } : {}),
+    }));
+    const t = terrainOf(levelWith(shapes));
+    // Turned ones too, as an object's boxes are.
+    const turned = { ...t, solids: t.solids.map((s, i) => (i % 3 === 1 ? { ...s, ry: i / 5 } : s)) };
+    for (const { solids, ...rest } of [t, turned]) {
+      for (let x = -9; x <= 9; x += 0.25) {
+        for (let z = -9; z <= 9; z += 0.25) {
+          for (const from of [0.3, 1.1, 9]) {
+            const tops = solids.map((s) => topAt(s, x, z)).filter((y) => y !== null && y <= from + 0.05) as number[];
+            if (groundBelow({ ...rest, solids }, x, z, from) !== Math.max(-Infinity, ...tops)) throw new Error(`Another ground at ${x}, ${z} from ${from}`);
+          }
+        }
+      }
+    }
+  });
+
   it("measures water from its surface down to the ground under it", () => {
     const t = terrainOf(
       levelWith([

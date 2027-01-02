@@ -35,6 +35,8 @@ describe("what stands in for a level's things while it opens", () => {
     const burst = sampleBurst();
     const stands = standIns(scene(hidden), [burst]) as Mesh[];
     expect(stands.map((s) => [s.visible, s.material])).toEqual([[true, (hidden.children[0] as Mesh).material], [true, burst.material]]);
+    // Every burst wears the same, so that the one made here is the one that comes.
+    expect(sampleBurst().material).toBe(burst.material);
     expect(stands[1]!.geometry).toMatchObject({ isInstancedBufferGeometry: true, instanceCount: 1 });
     expect(stands[1]!.geometry.attributes.aFrom).toMatchObject({ isInstancedBufferAttribute: true, count: 1 });
   });
@@ -45,6 +47,12 @@ describe("what stands in for a level's things while it opens", () => {
     willWear(figure, (m) => Object.assign(m.clone(), { transparent: true }));
     const see = (standIns(scene(wall, figure)) as Mesh[]).map((s) => s.material as MeshStandardMaterial).map((m) => [m.transparent, m.depthWrite]);
     expect(see).toEqual([[false, true], [true, false], [false, true], [true, true]]);
+  });
+
+  it("casts a shadow where the thing does at times, though it doesn't as the level opens", () => {
+    const [door, flame] = [new Group().add(box()), box()];
+    faderOf(door, "door", true);
+    expect((standIns(scene(door, flame)) as Mesh[]).map((s) => s.castShadow)).toEqual([true, true, false]);
   });
 
   it("asks once for what a kind will wear, however many things are of it, and for each of several", () => {
@@ -78,6 +86,16 @@ describe("what stands in for a level's things while it opens", () => {
     expect((a as SkinnedMesh).skeleton).toBe(skinned.skeleton);
     expect(b).toMatchObject({ instanceMatrix: many.instanceMatrix, count: 1 });
     expect(c).toBeInstanceOf(Points);
+  });
+
+  it("has its whole numbers in 32 bits from the first, as the thing has them from then on", () => {
+    const g = new BoxGeometry().setAttribute("skinIndex", new BufferAttribute(new Uint16Array(96).fill(3), 4));
+    g.setAttribute("tone", new BufferAttribute(new Uint8Array(96), 4, true));
+    const thing = new Mesh(g, new MeshStandardMaterial());
+    const [stand] = standIns(scene(thing)) as Mesh[];
+    expect(layout(stand!)).toEqual(layout(thing));
+    expect(g.attributes.skinIndex!.array).toEqual(new Uint32Array(96).fill(3));
+    expect(g.attributes.tone!.array).toBeInstanceOf(Uint8Array);
   });
 
   it("is laid out in memory as the thing is, where its numbers lie side by side", () => {

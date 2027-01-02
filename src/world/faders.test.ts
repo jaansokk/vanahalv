@@ -1,6 +1,7 @@
 import { BoxGeometry, Group, Layers, Mesh, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { CLEAR, faderOf, faders, fadeTo, SHADED_BY, unfade } from "./faders";
+import { standIns } from "./gpu/standIns";
 
 afterEach(() => faders.clear());
 
@@ -45,6 +46,18 @@ describe("what fades", () => {
     expect(meshes.map(shades)).toEqual([true, true]);
     fadeTo(fader, 0.99);
     expect(meshes.map(seen)).toEqual([true, true]);
+  });
+
+  it("has both its materials known while the level opens, also where it has faded away by then", () => {
+    for (const gone of [0, 1]) {
+      const { wood, meshes, fader } = roof();
+      fadeTo(fader, 0.5);
+      const through = meshes[0]!.material;
+      fadeTo(fader, gone);
+      const known = standIns(meshes[0]!.parent!).map((m) => (m as Mesh).material);
+      expect(new Set(known)).toEqual(new Set([wood, through]));
+      expect(known).toHaveLength(2);
+    }
   });
 
   it("takes a door's shadow with it", () => {

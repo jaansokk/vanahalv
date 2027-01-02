@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Object3D, type Group, type Material, type MeshStandardMaterial } from "three";
 import type { LevelModule } from "../../lib/level/contract";
 import { landOf, type Land } from "../../lib/level/landscape/land";
@@ -249,10 +249,10 @@ function SideFringe({ fringe, location, look, plants }: { fringe: readonly Fring
 }
 
 /** The level's country, or nothing for a level that has none. `look` is what the camera's place looks like now. */
-export function Landscape({ module, look }: { module: LevelModule; look: () => Look }) {
+export const Landscape = memo(function Landscape({ module, look }: { module: LevelModule; look: () => Look }) {
   const land = useMemo(() => landOf(module), [module]);
   return land && <Country module={module} land={land} look={look} />;
-}
+});
 
 function Country({ module, land, look }: { module: LevelModule; land: Land; look: () => Look }) {
   const plants = useMemo(() => nursery(), []);

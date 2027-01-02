@@ -51,6 +51,18 @@ describe("the ground companions walk", () => {
     expect(bare.foot(0.2, 0, 1)).toBeNull();
   });
 
+  it("has room just where nothing at all that is in the way is too near", () => {
+    const posts = Array.from({ length: 24 }, (_, i) => block(`post-${i}`, [((i * 5) % 11) - 5.5, ((i * 5) % 11) - 5.5 + 0.2 + (i % 3) / 2], [((i * 7) % 10) - 4.8, ((i * 7) % 10) - 4.5], 1 + (i % 2)));
+    const g = over({ shapes: posts, objects: [{ id: "one", at: { location: "yard", x: 4.9, z: 0.1 }, carry: true, size: 0.4 }] as unknown as LevelModule["objects"] });
+    for (let x = -6; x <= 6; x += 0.1) {
+      for (let z = -6; z <= 6; z += 0.1) {
+        const y = g.foot(x, z, 0);
+        const free = y !== null && g.gap(x, z, y) >= WALKS.wall;
+        if ((g.room(x, z, 0) !== null) !== free) throw new Error(`${x}, ${z}`);
+      }
+    }
+  });
+
   it("goes under a slope that is over its head", () => {
     const g = over({ shapes: [{ id: "roof", at: [0, 3, 0], size: [6, 0.2, 4], slope: { down: "+x", degrees: 20 } }] });
     expect(g.room(-2, 0, 0)).toBeCloseTo(0);

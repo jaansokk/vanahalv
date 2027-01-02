@@ -11,9 +11,21 @@ const { Fn, attribute, cameraProjectionMatrix, dot, exp, fract, length, max, mix
 // Smoke, dust and crumbs that come once (../lib/level/bursts.ts), all of a burst in one draw call, and
 // in none before it and after it. What glows adds its light, and what doesn't covers what is behind it.
 
-/** The dust's material, and what changes in it each frame. Each grain is a small sheet that faces the camera. */
-export function grainMaterial() {
-  const u = { time: uniform(0) as N, scale: uniform(1) as N, lit: uniform(1) as N, fogged: uniform(0) as N, fogColour: uniform(new Color()) as N, fogDensity: uniform(0) as N };
+/** What changes in a burst each frame, and is its own: how long ago it came, how many points of the picture a metre takes a metre away, and how it is lit and fogged. */
+class Blown {
+  time = 0;
+  scale = 1;
+  lit = 1;
+  fogged = 0;
+  fogColour = new Color();
+  fogDensity = 0;
+}
+
+/** The dust's material, the same for every burst: made for each, its shader was put together anew as the burst came. Each grain is a small sheet that faces the camera. */
+export function grainMaterial(): NodeMaterial {
+  const none = new Blown();
+  const of = (name: keyof Blown): N => (uniform(none[name]) as N).onObjectUpdate(({ object }: { object: Mesh }) => ((object.userData.blown as Blown | undefined) ?? none)[name]);
+  const u = { time: of("time"), scale: of("scale"), lit: of("lit"), fogged: of("fogged"), fogColour: of("fogColour"), fogDensity: of("fogDensity") };
   const starts: N = attribute("aFrom", "vec3");
   // How fast the air stops it, how hard it falls, how low, and when it comes.
   const goes: N = attribute("aGoes", "vec4");
@@ -61,8 +73,11 @@ export function grainMaterial() {
     const seen = mix(lit, u.fogColour, u.fogged.mul(exp(thick.mul(thick).negate()).oneMinus()));
     return vec4(seen.mul(a), a.mul(spark.oneMinus()));
   })();
-  return { m, u };
+  return m;
 }
+
+let grain: NodeMaterial | null = null;
+const grainOnce = (): NodeMaterial => (grain ??= grainMaterial());
 
 /** A sheet for each of `grains`, with what its material is to know of it. */
 function sheetsOf(grains: readonly Grain[]): InstancedBufferGeometry {
@@ -83,7 +98,7 @@ function sheetsOf(grains: readonly Grain[]): InstancedBufferGeometry {
 }
 
 /** One burst that nobody sees, to have its shader made before the first comes (./gpu/standIns.ts). */
-export const sampleBurst = (): Mesh => new Mesh(sheetsOf([]), grainMaterial().m);
+export const sampleBurst = (): Mesh => new Mesh(sheetsOf([]), grainOnce());
 
 /**
  * Plays `grains` once from when it is mounted, `lit` being how bright what doesn't glow is where it
@@ -97,21 +112,20 @@ export function Burst({ grains, lit = 0.6, fogged = 0.2 }: { grains: readonly Gr
   const projection = useThree((s) => s.camera.projectionMatrix);
   const seconds = useMemo(() => lastsFor(grains), [grains]);
   const geometry = useMemo(() => sheetsOf(grains), [grains]);
-  const { m: material, u } = useMemo(grainMaterial, []);
+  const blown = useMemo(() => new Blown(), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(() => () => material.dispose(), [material]);
   useFrame((state, dt) => {
     const points = ref.current;
     if (!points?.visible) return;
     gone.current += Math.min(dt, 1 / 20);
     points.visible = gone.current < seconds;
-    u.time.value = gone.current;
-    u.scale.value = height * 0.5 * projection.elements[5]!;
-    u.lit.value = lit;
-    u.fogged.value = fogged;
+    blown.time = gone.current;
+    blown.scale = height * 0.5 * projection.elements[5]!;
+    blown.lit = lit;
+    blown.fogged = fogged;
     const air = sceneAir(state.scene);
-    (u.fogColour.value as Color).copy(air.colour);
-    u.fogDensity.value = air.density;
+    blown.fogColour.copy(air.colour);
+    blown.fogDensity = air.density;
   });
-  return <mesh ref={ref} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} />;
+  return <mesh ref={ref} geometry={geometry} material={grainOnce()} userData={{ blown }} frustumCulled={false} renderOrder={3} />;
 }

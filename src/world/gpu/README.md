@@ -28,6 +28,9 @@ Three hands each pass to the chip as it is written. Keeping them back, to hand a
   - a thing that will wear another material, as a see-through one while it fades or Elli's glow while she carries it: `willWear`.
   - an object of the level that is away or hidden as it opens: `LevelToCome` in [LevelWorld.tsx](../LevelWorld.tsx) has those.
   - anything else that isn't in the world yet, such as a burst of smoke: `coming` of [Opening.tsx](../Opening.tsx).
+- Share a material between all that wear it. What fades shares one see-through copy of each material ([seeThrough.ts](../seeThrough.ts)), and every burst the one material of its dust: a second copy has the shader of its shadow, or all of it, put together anew, 3 to 5 ms for each surface on a Mac.
+- Do what is worked out once and kept, and takes more than a few ms, while the level opens: `ahead` in [ahead.ts](../ahead.ts). How people make their movements and what hides Elli are done so.
+- Ask for a picture as its material is made, not inside the `Fn` that draws it. A level waits for those asked for ([surface.ts](../surface.ts) `picturesHere`) before it has its shaders made, and the chip takes them then. One that comes later is decoded as it is first seen, 17 ms on a Mac. One that only play asks for goes through [picture.ts](../picture.ts).
 - Look for what was missed with [the measuring mode](../bench/README.md), which names each shader first made during play. A computer keeps the shaders it has made before, so only the first run of a new build shows the wait, and the name shows each time.
 - Don't turn a material from solid to see-through during play. Three puts its shader together anew for that, and play stands still. Give the mesh a second material.
 - Use `ease` and not `smoothstep` where the first edge may be the greater: WGSL has no falling `smoothstep`.
