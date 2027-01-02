@@ -83,6 +83,17 @@ describe("the materials of a level, built for WebGPU", () => {
     for (const m of [stageWater(), boxWater()]) expect(calls(sound(m).fragment, "gRipple")).toBe(2);
   });
 
+  it.each((Object.keys(SURFACES) as SurfaceId[]).filter((id) => SURFACES[id].water))("%s gives back the sky over the bumps of its grain too", (id) => {
+    const { fragment } = sound(materialOf(id), { grain: 4 });
+    const main = fragment.slice(fragment.indexOf("fn main("));
+    expect(calls(fragment, "bentBy")).toBe(1);
+    // The normal it gives back the sky with is there before the sky is, and is made from the bent one.
+    const [bent, calm, sky] = [main.indexOf("bentBy("), main.indexOf("waterCalm ="), main.lastIndexOf("waterCalm")];
+    expect(bent).toBeGreaterThan(0);
+    expect(calm).toBeGreaterThan(bent);
+    expect(sky).toBeGreaterThan(calm + "waterCalm =".length);
+  });
+
   it("plants", () => {
     const card = new DataTexture(new Uint8Array(4), 1, 1) as Texture as CanvasTexture;
     sound(grassMaterial("#888888", 0.1), { color: 3 }, true);
