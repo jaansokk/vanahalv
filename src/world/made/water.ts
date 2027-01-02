@@ -5,7 +5,7 @@ import type { Lit } from "../gpu/lit";
 import { ease, sNoise, tsl, type N } from "../gpu/tsl";
 import { workedOf } from "../surface";
 
-const { Fn, attribute, cameraViewMatrix, dot, faceDirection, materialEmissive, min, mix, normalViewGeometry, normalize, positionViewDirection, pow, property, uniform, vec2, vec3, vec4 } = tsl;
+const { Fn, attribute, cameraViewMatrix, dot, min, mix, normalize, positionViewDirection, pow, property, uniform, vec2, vec3, vec4 } = tsl;
 
 // Water that is part of a made asset, taught what its grain alone doesn't show: it moves, along x of
 // each piece's own grain as fast as its surface says, with ripples that go over it, and it gives back
@@ -58,15 +58,20 @@ export function teachWater(m: MeshStandardMaterial, { runs, chop, broken = 0 }: 
     return vec4(mix(c.rgb, vec3(0.72, 0.77, 0.78), white), c.a);
   })();
   lit.roughnessNode = mix(roughness, 0.8, white);
-  // For the sun they are steeper, so that it glitters here and there, however low it stands.
-  lit.normalNode = normalize(normal.add(leans.mul(chop + 0.75)));
-  const calm = normalize(normalViewGeometry.mul(faceDirection).add(leans.mul(chop)));
+  // The way it faces for the sky it gives back, over the bumps of its grain too.
+  const calm = property("vec3", "waterCalm") as N;
+  lit.normalNode = Fn(() => {
+    const bent: N = normal.toVar();
+    calm.assign(normalize(bent.add(leans.mul(chop))));
+    // For the sun they are steeper, so that it glitters here and there, however low it stands.
+    return normalize(bent.add(leans.mul(chop + 0.75)));
+  })();
   const glance = pow(dot(calm, positionViewDirection).clamp(0, 1).oneMinus(), 2.4);
-  lit.emissiveNode = materialEmissive.add(shared.sky.mul(glance.mul(0.8).add(0.05)));
   // Water is lit from within by little: what light it gives comes off its top.
   lit.after.push(({ reflectedLight }) => {
     reflectedLight.directDiffuse.mulAssign(0.1 + 0.9 * broken);
     reflectedLight.indirectDiffuse.mulAssign(0.4 + 0.6 * broken);
-    reflectedLight.directSpecular.assign(min(reflectedLight.directSpecular.mul(0.4), vec3(3)));
+    // The sky on it is laid on here, and not as light of its own, which three works out before the way it faces.
+    reflectedLight.directSpecular.assign(min(reflectedLight.directSpecular.mul(0.4), vec3(3)).add(shared.sky.mul(glance.mul(0.8).add(0.05))));
   });
 }
