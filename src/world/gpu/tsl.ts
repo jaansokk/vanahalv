@@ -131,8 +131,11 @@ export const fbm2 = fn("fbm2", "float", { x: "vec2" }, (x) => {
   return v;
 });
 
-/** Only sound numbers: less than nothing and no number at all become none, and the greatest `most`. */
-export const soundLight = (light: N, most: number): N => max(min(light, vec3(most)), vec3(0));
+/**
+ * Light from none to `most`, with no number at all made none. WGSL doesn't say what `min` and `max` make of no number.
+ * Tried in Chromium and in Safari's engine on a Mac, this order gives none, and the other way round gives `most`.
+ */
+export const soundLight = (light: N, most: number): N => min(max(light, vec3(0)), vec3(most));
 
 /** As `softened` in ../highlights.ts: light as it is up to `knee`, and then ever nearer to `most`. */
 export const softLight = fn("softLight", "vec3", { light: "vec3", knee: "float", most: "float" }, (light, knee, most) => {

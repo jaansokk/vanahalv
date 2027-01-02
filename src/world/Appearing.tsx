@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Box3, Color, Group, Mesh, Vector3, type Material, type MeshStandardMaterial } from "three";
 import { APPEARS, appearing, puff } from "../lib/level/bursts";
 import type { ObjectDef } from "../lib/level/contract";
@@ -54,8 +54,7 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     }
     ghosts.current = null;
   };
-  useEffect(() => end, []);
-  useFrame((_, dt) => {
+  const step = (dt: number) => {
     const g = ref.current;
     if (due.current) {
       due.current = false;
@@ -63,6 +62,8 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     }
     if (!g || gone.current >= seconds) return;
     if (!ghosts.current) {
+      // As it is mounted nothing has told it yet where it stands.
+      g.updateWorldMatrix(true, false);
       const wide = new Box3().setFromObject(g).getSize(new Vector3());
       setSize(Math.max(wide.x, wide.y, wide.z));
       ghosts.current = [];
@@ -83,7 +84,13 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
         ghost.emissiveIntensity = own.emissiveIntensity * (1 - glows) + 1.1 * glows;
       }
     }
-  });
+  };
+  // It is drawn before its first frame, so it is given its look as it is mounted, or it would show whole for a picture.
+  useLayoutEffect(() => {
+    step(0);
+    return end;
+  }, []);
+  useFrame((_, dt) => step(dt));
   return (
     <>
       <group ref={ref}>{children}</group>

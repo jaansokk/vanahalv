@@ -1,8 +1,9 @@
 import { useFrame } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Euler, Matrix4, Mesh, Quaternion, Vector3, type Group, type Material } from "three";
 import { borneIn, everBorne, HANDS_S } from "../lib/level/bearing";
 import type { Id, LevelModule, ObjectDef, ObjectState, WorldState } from "../lib/level/contract";
+import { findThing, madeId, shownState } from "../lib/made/catalogue";
 import { inGlow } from "./glow";
 import { willWear } from "./gpu/standIns";
 import { bearers, HANDS_LATE, handsNow } from "./inHands";
@@ -40,6 +41,12 @@ function fadeWith(g: Group, shown: number, faded: Map<Mesh, Material>): void {
   }
 }
 
+/** Which of a made thing's own states `def` is drawn in while it is in `state`. */
+const madeIn = (def: ObjectDef, state: string): string | null => {
+  const id = def.asset ? madeId(def.asset) : null;
+  return id === null ? null : shownState(findThing(id)!, state);
+};
+
 const HandedThing = memo(function HandedThing({ module, def, state }: { module: LevelModule; def: ObjectDef; state: ObjectState }) {
   const ref = useRef<Group>(null);
   const home = useRef<Group>(null);
@@ -48,18 +55,19 @@ const HandedThing = memo(function HandedThing({ module, def, state }: { module: 
   const way = useRef({ since: Infinity, at: new Vector3(), turn: new Quaternion() });
   const faded = useRef(new Map<Mesh, Material>());
   const placed = useRef(false);
+  const was = useRef(state.state);
   const by = borneIn(module, def.id, state.state)?.by ?? null;
   useEffect(() => {
-    const [g, own] = [ref.current, faded.current];
+    const [g, own, from] = [ref.current, faded.current, home.current];
     if (g) willWear(g, seeThrough, ...(def.carry ? [inGlow] : []));
     return () => {
       if (g) fadeWith(g, 1, own);
-      // From Elli's hand, where React didn't put it.
-      g?.removeFromParent();
+      // From Elli's hand, where React didn't put it, and back to where it did: strict mode goes on with it.
+      if (g) from?.add(g);
       handsNow.delete(def.id);
     };
   }, [def]);
-  useFrame((_, rawDt) => {
+  const step = (rawDt: number) => {
     const g = ref.current;
     if (!g) return;
     const bearer = by === null ? undefined : bearers.get(by);
@@ -110,6 +118,15 @@ const HandedThing = memo(function HandedThing({ module, def, state }: { module: 
     g.quaternion.copy(turn);
     if (by !== null || goes) handsNow.set(def.id, { x: at.x, y: at.y, z: at.z, yaw: facing.setFromQuaternion(turn, "YXZ").y, shown });
     else handsNow.delete(def.id);
+  };
+  // What the world changes with it is drawn so before the next frame, and so is this. It waits for that frame in a
+  // companion's hands, and where it comes in another state of its own, as its parts go there only then.
+  useLayoutEffect(() => {
+    if (by === null && (had.current !== null || madeIn(def, was.current) === madeIn(def, state.state))) step(0);
+  }, [state, by]);
+  useFrame((_, rawDt) => {
+    was.current = state.state;
+    step(rawDt);
   }, HANDS_LATE);
   return (
     <group ref={home}>
