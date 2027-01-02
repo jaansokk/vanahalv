@@ -77,10 +77,9 @@ describe("the hidden pages that make shaders for Safari", () => {
     await soon();
     const made = Promise.all(["a", "b"].map((text) => helpers.make(recipe(text))));
     expect(log.map((l) => l.slice(0, 5))).toEqual(["one g", "two a", "two b"]);
-    // With none left, the page makes its own.
+    // With none left, the page makes its own, and what the last one had in hand.
     pages[1]!.lose();
     await helpers.make(recipe("c"));
-    pages[1]!.finish();
     await made;
   });
 
