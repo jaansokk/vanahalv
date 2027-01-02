@@ -91,6 +91,15 @@ class NoteStore:
             self.db.execute("DELETE FROM notes WHERE id = ?", (note,))
         return found
 
+    def copy(self, to: Path) -> None:
+        """Writes all notes as they are now into a new file."""
+        made = sqlite3.connect(to)
+        try:
+            with self._lock:
+                self.db.backup(made)
+        finally:
+            made.close()
+
     def notes(self) -> list[dict[str, Any]]:
         """Every note, the newest day first. Within a day their order says nothing."""
         return self._rows("ORDER BY day DESC, id")

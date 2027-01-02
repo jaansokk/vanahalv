@@ -5,8 +5,8 @@
 
 It needs no tales, no index and no model. The settings are in ``analytics.app.Settings`` and
 ``analytics.notes.app.NoteSettings``, and either can be on without the other. Events and notes past
-their days are deleted as it starts and once an hour, also while it takes no new ones. So keep it
-running with ``ANALYTICS_PATH`` and ``NOTES_PATH`` set for as long as there are any.
+their days are deleted as it starts and once an hour, also while it takes no new ones, and the notes
+are copied once a day (``analytics.notes.copies``). So keep it running with ``ANALYTICS_PATH`` and ``NOTES_PATH`` set for as long as there are any.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from uvicorn.config import LOGGING_CONFIG
 from analytics.app import Settings, create_app
 from analytics.events import Levels
 from analytics.notes.app import NoteSettings
+from analytics.notes.copies import CopiedNotes
 from analytics.notes.store import NoteStore
 from analytics.store import Store
 from service.limits import Limits
@@ -39,7 +40,7 @@ def log_config() -> dict[str, Any]:
     return config
 
 
-def keep_purged(store: Store | NoteStore, days: int, stop: threading.Event) -> None:
+def keep_purged(store: Store | CopiedNotes, days: int, stop: threading.Event) -> None:
     while True:
         try:
             store.purge(datetime.now(UTC), days)
@@ -63,7 +64,8 @@ def main(argv: list[str] | None = None) -> None:
     noted = note_settings.path
     notes = NoteStore(noted) if noted and (note_settings.enabled or noted.exists()) else None
     stop = threading.Event()
-    for each, days in ((store, settings.days), (notes, note_settings.days)):
+    copied = CopiedNotes(notes, noted) if notes else None
+    for each, days in ((store, settings.days), (copied, note_settings.days)):
         if each:
             threading.Thread(target=keep_purged, args=(each, days, stop), daemon=True).start()
     kept = "" if settings.enabled or not store else ", and what was collected before is deleted when its days are over"

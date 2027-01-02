@@ -151,7 +151,10 @@ function Pages({ tale, language, choice, onNote, thanked, onClose }: PagesProps)
       return box.scrollHeight <= box.clientHeight + 1 ? article.current!.offsetHeight : null;
     };
     let best: { at: number; high: number } | null = null;
-    if (width >= TURNS.width && height >= TURNS.height && high(0, last) === null) {
+    // Measured as it stands on a page. To scroll, one language alone goes into one column (../ending.css).
+    article.current!.removeAttribute("data-scrolls");
+    const whole = high(0, last) !== null;
+    if (width >= TURNS.width && height >= TURNS.height && !whole) {
       for (let at = 1; at < last; at++) {
         const pages = [high(0, at), high(at, last)];
         if (pages.some((h) => h === null)) continue;
@@ -159,6 +162,7 @@ function Pages({ tale, language, choice, onNote, thanked, onClose }: PagesProps)
         if (!best || most < best.high) best = { at, high: most };
       }
     }
+    article.current!.toggleAttribute("data-scrolls", !whole && !best);
     setTurn(best?.at ?? null);
     if (!best) setSecond(false);
   }, [width, height, last, lettered, show]);

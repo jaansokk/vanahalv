@@ -46,13 +46,12 @@ export function DreamStars({ stars, language, named = true, onReached }: { stars
       ))}
     </svg>
   );
-  if (!onReached) return sky;
   return (
     <div className="dream-sky">
       {sky}
       {stars.map(
         (s, i) =>
-          (s.kind === "done" || s.kind === "reached") && (
+          onReached && (s.kind === "done" || s.kind === "reached") && (
             <button
               key={s.id}
               type="button"

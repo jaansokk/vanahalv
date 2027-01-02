@@ -20,7 +20,7 @@ export interface AskFirstProps {
 }
 
 const KEPT = ["play", "device", "why", "who"] as const;
-const NOTICE = ["what", "not", "where", "who", "stop"] as const;
+const NOTICE = ["what", "not", "where", "who", "stop", "notes"] as const;
 /** Whom a player writes to about their data. */
 const CONTACT = { name: "Jaan Sokk", address: "jaan.sokk@kirmus.ee" } as const;
 

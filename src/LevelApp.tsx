@@ -108,6 +108,7 @@ import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
+import { NoteNews } from "./ui/NoteNews";
 import { overlays } from "./ui/overlay";
 import { serif, watchSerif } from "./ui/serif";
 import { puffPictures } from "./ui/smoke";
@@ -1861,6 +1862,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           onClose={() => (records ? setRecords(false) : putOff())}
         />
       )}
+      <NoteNews language={language} />
       {menu && (
         <Menu
           title={t(module.title)}

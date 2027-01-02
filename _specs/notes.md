@@ -9,7 +9,7 @@ By the owner's decisions of 2 January 2027:
 - They need no consent to the analytics, because the player chooses to send each one.
 - They must never be matchable to anybody's play data. [What is stored](#what-is-stored) says how far that holds.
 
-**Not decided yet:** whether notes are [backed up](#backups). The [form's](game-client.md#a-tales-ending) Estonian is a model's draft.
+Notes are [backed up](#backups). The [form's](game-client.md#a-tales-ending) Estonian is a model's draft, which the owner found good enough for now on 2 January 2027.
 
 ## In the game
 
@@ -17,9 +17,10 @@ The player can leave a note from a tale's ending, from the full tale and from th
 
 - **The form tells the player** that the Estonian Literary Museum and the game's makers can read the note, that it is kept for one year, and that where they were in the game, the language, the game's version and the day go along. Change that text when what is sent or stored changes.
 - **Nothing is sent before Send is pressed.** Until the service has taken a note, its words stay in the tab's session storage under `vanahalv:note`. Any other answer than `ok` or `copy` counts as not sent, and the form says so.
-- **The ID** is made for the note. Sending the same words again keeps it, so a note whose answer got lost is kept once. Changed words get a new one.
+- **The form can be closed while a note is on its way.** Then a line at the top of the screen says for eight seconds whether it arrived, over whatever the player has gone on to. A form opened again meanwhile says it itself. The page can be left too: the note still goes, and its words wait on the next page in case it didn't get there.
+- **The ID** is made for the note, and kept beside its words under `vanahalv:note:sent`. Sending the same words again keeps it, on a later page too, so a note whose answer got lost is kept once. Changed words get a new one.
 
-See [notes.ts](../src/lib/notes/notes.ts) and [NoteForm.tsx](../src/ui/NoteForm.tsx). To try it, start the [service](#settings), and then the game from the repository's root:
+See [notes.ts](../src/lib/notes/notes.ts), [NoteForm.tsx](../src/ui/NoteForm.tsx) and [NoteNews.tsx](../src/ui/NoteNews.tsx). To try it, start the [service](#settings), and then the game from the repository's root:
 
 ```bash
 VITE_NOTES=on npm run dev
@@ -104,7 +105,19 @@ ssh -t www.vanahalv.ee sudo -u vanahalv-analytics /srv/vanahalv-analytics/curren
 
 ## Backups
 
-The notes are in `/var/lib/vanahalv-notes/` on the host, which only the service's user can read. The folder is apart from the events', which no backup may keep, so that it can be backed up without them. The owner hasn't decided whether it is. Until then, leave it out. A backup must not keep a note past its year, nor one that was deleted at somebody's request.
+By the owner's decision of 2 January 2027 notes are backed up. The service copies them itself, once a day, to `copies/notes-YYYY-MM-DD.sqlite` in the folder they are in, and keeps each copy for 30 days. Only the service's user can read that folder.
+
+- **No copy outlives a note's year.** The hourly deletion takes what is past its days out of the copies too.
+- **Nor somebody's request.** `--delete` takes the note out of every copy as well, also where the notes themselves no longer have it.
+- **They are on the same disk.** So they help where the file is damaged or a note is lost by mistake, and not where the whole host is. A copy elsewhere has to follow the same two rules. Whoever backs up the host as a whole should know that it holds `/var/lib/vanahalv-notes/`, and that the events' folder mustn't be kept.
+
+To go back to a copy, stop the service, put the copy in the place of `notes.sqlite` and start it again:
+
+```bash
+ssh -t www.vanahalv.ee 'sudo systemctl stop vanahalv-analytics && sudo -u vanahalv-analytics cp /var/lib/vanahalv-notes/copies/notes-YYYY-MM-DD.sqlite /var/lib/vanahalv-notes/notes.sqlite; sudo systemctl start vanahalv-analytics'
+```
+
+See [copies.py](../backend/analytics/notes/copies.py).
 
 ## On vanahalv.ee
 

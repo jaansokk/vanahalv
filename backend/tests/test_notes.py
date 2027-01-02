@@ -19,6 +19,7 @@ from analytics.app import Settings, create_app
 from analytics.notes.__main__ import as_text, shown
 from analytics.notes.__main__ import main as notes_command
 from analytics.notes.app import MAX_BODY_BYTES, NoteSettings
+from analytics.notes.copies import KEPT, CopiedNotes, copies_of
 from analytics.notes.store import COLUMNS, NoteStore
 from analytics.store import Store
 from service.limits import Limits
@@ -255,6 +256,74 @@ def test_a_file_that_is_held_does_not_end_the_hourly_deletion(capsys):
 
     keep_purged(Held(), 365, stop)
     assert "nothing was deleted this hour: database is locked" in capsys.readouterr().err
+
+
+# The copies
+
+
+def stored(words="The owl by the well was a fright."):
+    return {k: v for k, v in note(words).items() if k != "version"}
+
+
+def words_in(path):
+    copy = NoteStore(path, "ro")
+    try:
+        return [n["words"] for n in copy.notes()]
+    finally:
+        copy.close()
+
+
+def test_the_notes_are_copied_once_a_day_and_a_copy_goes_after_its_days(store, tmp_path):
+    path = tmp_path / "notes" / "notes.sqlite"
+    copied = CopiedNotes(store, path)
+    store.add(stored("One"), NOW, 10)
+    copied.purge(NOW, 365)
+    store.add(stored("Two"), NOW, 10)
+    copied.purge(NOW + timedelta(hours=1), 365)
+    assert [(p.name, words_in(p)) for p in copies_of(path)] == [("notes-2027-01-02.sqlite", ["One"])]
+    for day in range(1, KEPT + 5):
+        copied.purge(NOW + timedelta(days=day), 365)
+    names = [p.name for p in copies_of(path)]
+    assert len(names) == KEPT and names[-1] == "notes-2027-02-05.sqlite"
+    assert sorted(words_in(copies_of(path)[-1])) == ["One", "Two"]
+
+
+def test_no_copy_keeps_a_note_past_its_days(store, tmp_path):
+    path = tmp_path / "notes" / "notes.sqlite"
+    copied = CopiedNotes(store, path)
+    store.add(stored("An old one about the owl"), NOW, 10)
+    for day in (355, 364):
+        copied.purge(NOW + timedelta(days=day), 365)
+    assert [words_in(p) for p in copies_of(path)] == [["An old one about the owl"]] * 2
+    copied.purge(NOW + timedelta(days=365), 365)
+    assert [words_in(p) for p in copies_of(path)] == [[], [], []]
+    assert all(b"the owl" not in p.read_bytes() for p in copies_of(path))
+
+
+def test_a_note_deleted_at_request_goes_from_the_copies_too(store, tmp_path, capsys):
+    path = tmp_path / "notes" / "notes.sqlite"
+    mine, other = stored("Please forget the well"), stored("Keep this.")
+    for each in (mine, other):
+        store.add(each, NOW, 10)
+    copied = CopiedNotes(store, path)
+    copied.purge(NOW, 365)
+    copied.purge(NOW + timedelta(days=1), 365)
+    notes_command(["--db", str(path), "--delete", mine["id"]])
+    assert "Please forget the well" in capsys.readouterr().out
+    assert [words_in(p) for p in [path, *copies_of(path)]] == [["Keep this."]] * 3
+    assert all(b"forget the well" not in p.read_bytes() for p in copies_of(path))
+    # One that is only in a copy any more can be deleted as well.
+    store.delete(other["id"])
+    notes_command(["--db", str(path), "--delete", other["id"]])
+    assert [words_in(p) for p in copies_of(path)] == [[], []]
+
+
+def test_copies_that_can_not_be_made_hold_up_neither_the_notes_nor_their_deletion(store, tmp_path, capsys):
+    path = tmp_path / "notes" / "notes.sqlite"
+    (path.parent / "copies").write_text("In the way.", encoding="utf-8")
+    store.add(stored(), NOW, 10)
+    assert CopiedNotes(store, path).purge(NOW + timedelta(days=365), 365) == 1
+    assert "the notes' copies weren't seen to this hour" in capsys.readouterr().err
 
 
 # The switches

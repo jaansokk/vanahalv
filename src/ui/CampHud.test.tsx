@@ -1,4 +1,5 @@
 // The camp's screens, as React renders them.
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { NOTHING, beginDream, endLevel, enterLevel, nextOf, type Kept } from "../lib/journey/dream";
@@ -66,6 +67,24 @@ describe("the camp", () => {
   it("leads on between the levels, and says when the promised one is next", () => {
     expect(words(shows(kept(1)))).toMatch(/The night isn’t over\..*The keyhole.*1 of 3.*Fall asleep again/);
     expect(words(shows(kept(2)))).toContain("The next tale is the one you hoped for.");
+  });
+
+  it("is built as the stylesheet lays it out on a low screen, where only what lies straight in the camp is moved", () => {
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const named = new Set([...css.matchAll(/\.camp\[data-show="promise"\] > \.([\w-]+)/g)].map((m) => m[1]!));
+    expect(named).toContain("dream-sky");
+    // The classes of what lies straight in the camp's section, counted by how deep each tag is.
+    const html = /<section[^>]*class="dream camp"[^>]*>([\s\S]*)<\/section>/.exec(shows(kept(0)))![1]!;
+    const inside = new Set<string>();
+    let deep = 0;
+    for (const [tag, end, attributes, alone] of html.matchAll(/<(\/?)[a-z][\w-]*((?:\s[^>]*?)?)(\/?)>/gi)) {
+      if (end) deep--;
+      else {
+        if (deep === 0) for (const name of /class="([^"]*)"/.exec(attributes!)?.[1]!.split(" ") ?? []) inside.add(name);
+        if (!alone && !/^<(br|img|input|hr)\b/.test(tag)) deep++;
+      }
+    }
+    for (const name of named) expect(inside, name).toContain(name);
   });
 
   it("has a button over the star of each finished tale, which goes by its title", () => {

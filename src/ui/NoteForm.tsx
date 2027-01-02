@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { MODES, type ModeId } from "../lib/language/modes";
 import { uiPlain } from "../lib/language/text";
 import { MOST, type NoteAbout, type Notes } from "../lib/notes/notes";
@@ -26,30 +26,29 @@ const byTouch = () => window.matchMedia?.("(pointer: coarse)").matches === true;
  */
 export function NoteForm({ notes, about, language, titleId, onSent, onCancel }: NoteFormProps) {
   const [words, setWords] = useState(notes.draft);
-  const [state, setState] = useState<"writing" | "sending" | "failed">("writing");
+  // Of the note and not of the form, which can be closed and opened again while it is on its way.
+  const state = useSyncExternalStore(notes.subscribe, () => notes.state, () => notes.state);
+  const gone = useSyncExternalStore(notes.subscribe, () => notes.gone, () => notes.gone);
   const keptId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const there = useRef(true);
   useEffect(() => {
-    there.current = true;
     (byTouch() ? heading.current : box.current)?.focus();
-    return () => {
-      there.current = false;
-    };
-  }, []);
-  const send = async (e: FormEvent) => {
+    return notes.attend();
+  }, [notes]);
+  const before = useRef({ gone, state });
+  useEffect(() => {
+    const { gone: had, state: was } = before.current;
+    before.current = { gone, state };
+    if (gone > had) onSent();
+    else if (was === "sending" && state === "failed") box.current?.focus();
+  }, [gone, state, onSent]);
+  const send = (e: FormEvent) => {
     e.preventDefault();
-    if (state === "sending" || words.trim() === "") return;
-    setState("sending");
-    const sent = await notes.send(about, language);
-    if (!there.current) return;
-    if (sent) return onSent();
-    setState("failed");
-    box.current?.focus();
+    if (state !== "sending" && words.trim() !== "") void notes.send(about, language);
   };
   return (
-    <form className="menu-card note-card" onSubmit={(e) => void send(e)}>
+    <form className="menu-card note-card" onSubmit={send}>
       <h2 id={titleId} ref={heading} tabIndex={-1}>
         <Ui k="note.question" mode={language} />
       </h2>

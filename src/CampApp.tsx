@@ -31,6 +31,7 @@ import { AskFirst } from "./ui/AskFirst";
 import { CampHud } from "./ui/CampHud";
 import { ControlsCard } from "./ui/FirstControls";
 import { Menu } from "./ui/Menu";
+import { NoteNews } from "./ui/NoteNews";
 import { overlays } from "./ui/overlay";
 import { useScreen } from "./ui/screen";
 import { Words } from "./ui/Words";
@@ -188,6 +189,7 @@ export default function CampApp() {
       <div ref={covered}>
         <CampHud camp={camp} language={language} quotes={quotes} screen={screen} paused={menu !== null} unsaved={unsaved} reached={reached} onPath={onPath} onSleep={sleep} onReached={(id) => setReached(kept.dream && reachedOf(kept.dream, id))} onBack={() => setReached(null)} onAgain={onAgain} onMenu={() => setMenu("list")} />
       </div>
+      <NoteNews language={language} />
       {menu && (
         <Menu
           view={menu}

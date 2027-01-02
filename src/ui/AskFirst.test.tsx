@@ -33,7 +33,8 @@ describe("the question before anything is recorded", () => {
 
   it("is the whole notice from the menu, with the same two answers", () => {
     const html = asked("en", true);
-    expect(html.match(/<dt>/g)).toHaveLength(6);
+    expect(html.match(/<dt>/g)).toHaveLength(7);
+    expect(words(html)).toContain("anything you type, apart from the notes you send us.");
     expect(html).toContain('href="mailto:jaan.sokk@kirmus.ee"');
     expect(html).not.toContain("<code>");
     expect(renderToStaticMarkup(<AskFirst language="en" onLanguage={none} onSettings={none} onAnswer={none} onClose={none} whole answer="yes" session="a-dream" />)).toContain("<code>a-dream</code>");

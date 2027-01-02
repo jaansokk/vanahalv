@@ -312,6 +312,18 @@
   column-rule: 1px solid var(--line);
 }
 
+/* One that scrolls would lead down the one column and back up to the next. */
+.tale article[data-scrolls]:not([data-choice="both"]) {
+  columns: 1;
+  max-width: 36em;
+  margin: 0 auto;
+}
+
+.tale article[data-scrolls]:not([data-choice="both"]) + .tale-source {
+  max-width: 43em;
+  margin: 0 auto;
+}
+
 .tale article[data-choice="both"] section:not([hidden]) {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -432,8 +444,33 @@
   margin-top: 18px;
 }
 
-/* On a narrower screen one language stands under the other. */
-@media (max-width: 900px) {
+/* How a note fared whose form was closed meanwhile, over everything. */
+.note-news {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 60;
+  width: max-content;
+  max-width: min(560px, calc(100% - 140px));
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.note-news > span {
+  display: inline-block;
+  text-wrap: balance;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgb(11 13 20 / 0.92);
+  color: var(--highlight);
+  font: 300 17px/1.35 var(--sans);
+}
+
+/* On a smaller screen one language stands under the other: a phone held sideways can be wider than 900 px. */
+@media (max-width: 899px), (max-height: 539px) {
   .tale article,
   .tale article:not([data-choice="both"]) {
     columns: 1;

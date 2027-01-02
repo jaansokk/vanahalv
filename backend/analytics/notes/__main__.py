@@ -6,7 +6,8 @@ The words come from strangers. So what a terminal would act on, or what would tu
 letters around, is printed as its code, such as ``<U+202E>``. Every line of a note is set in, so that none
 can pass for another note's heading. The JSON is plain ASCII, with everything else escaped.
 
-Printing opens the file only to read it, and makes none where there is none.
+Printing opens the file only to read it, and makes none where there is none. A deletion takes the note
+out of the daily copies too (``analytics.notes.copies``).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from analytics.notes.copies import delete_from_copies
 from analytics.notes.store import NoteStore
 
 INDENT = "    "
@@ -71,6 +73,9 @@ def main(argv: list[str] | None = None) -> None:
             notes = store.delete(args.delete) if deleting else store.notes()
         finally:
             store.close()
+        if deleting:
+            copied = delete_from_copies(args.db, args.delete)
+            notes = notes or copied
     except sqlite3.Error as error:
         raise SystemExit(f"The notes in {args.db} can't be read: {error}") from error
     if deleting and not notes:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_AGAIN_MS, DRAFT_KEY, createNotes, type NoteAbout } from "./notes";
+import { ASK_AGAIN_MS, DRAFT_KEY, SENT_KEY, createNotes, type NoteAbout } from "./notes";
 
 const ABOUT: NoteAbout = { from: "ending", level: "a-level", ending: "an-end", checkpoint: null };
 const says = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -98,7 +98,26 @@ describe("a note", () => {
     const { notes } = pageWith(held, says({ result: "ok" }));
     expect(notes.draft).toBe("Six of them.");
     await notes.send(ABOUT, "en");
-    expect(held.has(DRAFT_KEY)).toBe(false);
+    expect(held.size).toBe(0);
+  });
+
+  it("is the same one on the next page too, where its answer got lost", async () => {
+    const held = new Map<string, string>();
+    const first = pageWith(held, new Error("no answer"));
+    first.notes.draft = "Six of them.";
+    await first.notes.send(ABOUT, "en");
+    const second = pageWith(held, says({ result: "copy" }));
+    await second.notes.send({ ...ABOUT, from: "menu" }, "en");
+    expect([second.body(0).words, second.body(0).id]).toEqual(["Six of them.", first.body(0).id]);
+    expect(held.size).toBe(0);
+  });
+
+  it("gets an ID of its own where the one that was kept can't be read", async () => {
+    for (const kept of ["{", "null", '{"words":"Six"}', '"Six"']) {
+      const { notes, body } = pageWith(new Map([[DRAFT_KEY, "Six"], [SENT_KEY, kept]]), says({ result: "ok" }));
+      expect(await notes.send(ABOUT, "en")).toBe(true);
+      expect(body(0).id).toBe("id-1");
+    }
   });
 
   it("can be written where the browser keeps nothing", async () => {
@@ -117,5 +136,52 @@ describe("a note", () => {
     notes.draft = "One and another";
     expect(await sent).toBe(true);
     expect(notes.draft).toBe("One and another");
+  });
+});
+
+describe("how a note fares", () => {
+  it("is known to a form opened while it is on its way, which says it", async () => {
+    for (const [answer, state, gone, draft] of [
+      [says({ result: "ok" }), "writing", 1, ""],
+      [new Error("offline"), "failed", 0, "Six"],
+    ] as const) {
+      const { notes } = page(answer);
+      const close = notes.attend();
+      notes.draft = "Six";
+      const sent = notes.send(ABOUT, "en");
+      close();
+      expect(notes.state).toBe("sending");
+      notes.attend();
+      await sent;
+      expect([notes.state, notes.gone, notes.draft, notes.news]).toEqual([state, gone, draft, null]);
+    }
+  });
+
+  it("is news where no form is open any more, until somebody has heard it or opens the form", async () => {
+    for (const [answer, news] of [
+      [() => says({ result: "ok" }), "sent"],
+      [() => says({}, 503), "failed"],
+    ] as const)
+      for (const heard of [true, false]) {
+        const { notes } = page(answer());
+        let told = 0;
+        notes.subscribe(() => told++);
+        notes.draft = "Six";
+        const close = notes.attend();
+        const sent = notes.send(ABOUT, "en");
+        close();
+        await sent;
+        expect([notes.news, told]).toEqual([news, 2]);
+        if (heard) notes.heard();
+        else notes.attend();
+        expect([notes.news, told]).toEqual([null, 3]);
+      }
+  });
+
+  it("is one sending, however often Send is pressed", async () => {
+    const { notes, calls } = page(says({ result: "ok" }));
+    notes.draft = "Six";
+    expect(await Promise.all([notes.send(ABOUT, "en"), notes.send(ABOUT, "en")])).toEqual([true, true]);
+    expect(calls).toHaveLength(1);
   });
 });

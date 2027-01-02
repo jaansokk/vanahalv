@@ -3139,9 +3139,13 @@ kbd {
   animation: book-in 1.8s ease-out both;
 }
 
-.dream-stars {
+.dream-sky {
   width: min(420px, 100%);
   margin: 0 auto 8px;
+}
+
+.dream-stars {
+  width: 100%;
 }
 
 .dream-stars text {
@@ -3187,8 +3191,9 @@ kbd {
 }
 
 /* Nor through the menu, which opens over a level still loading when the player looks away from the page, nor
-   where a phone held upright is asked to be turned. */
+   where a phone held upright is asked to be turned, nor through the ending of a level that opens on it. */
 .menu ~ .dream-title,
+:has(.ending-screens) ~ .dream-title,
 .turn-phone ~ .dream-title {
   display: none;
 }
@@ -3223,7 +3228,7 @@ kbd {
     grid-column: 1 / -1;
   }
 
-  .camp[data-show="promise"] > .dream-stars {
+  .camp[data-show="promise"] > .dream-sky {
     width: 340px;
     margin: -8px 0 0;
   }

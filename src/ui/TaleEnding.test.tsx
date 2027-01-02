@@ -14,7 +14,7 @@ vi.stubGlobal("document", { activeElement: null });
 
 const none = () => {};
 const says = (text: string): Words => [{ text, lang: "en", fallback: false }];
-const NOTES: Notes = { taken: true, draft: "", ask: async () => {}, send: async () => true, subscribe: () => none };
+const NOTES: Notes = { taken: true, draft: "", state: "writing", gone: 0, news: null, heard: none, attend: () => none, ask: async () => {}, send: async () => true, subscribe: () => none };
 const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const ending = (more: Partial<Parameters<typeof TaleEnding>[0]> = {}) =>
   renderToStaticMarkup(<TaleEnding level="mjp01100" ending="home" title={says("The keyhole")} closing={says("They came home.")} language="en" quotes="both" onReplay={none} {...more} />);
