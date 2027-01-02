@@ -176,6 +176,9 @@ const graded = Fn(([colour, spread]: N) => {
   return vec4(sRGBTransferOETF(c.clamp(0, 1)), 1);
 }) as N;
 
+/** What three changes in itself as it draws, beside what its `saveRendererAndSceneState` knows of. */
+export const WITHIN = ["_callDepth", "_currentRenderContext", "_currentRenderObjectFunction", "_handleObjectFunction", "_currentRenderBundle", "contextNode"] as const;
+
 /** Draws a scene and finishes the picture of it, out of sight, and puts what is finished on the canvas. */
 export class Finish {
   private readonly seen: N;
@@ -183,8 +186,10 @@ export class Finish {
   private readonly pipeline: RenderPipeline;
   private readonly out = target("finished picture");
   private readonly showing: RenderPipeline;
+  /** How three and the scene stood before the picture under way. */
+  private readonly before: N = {};
 
-  constructor(private readonly renderer: WebGPURenderer, scene: Scene, private readonly camera: Camera) {
+  constructor(private readonly renderer: WebGPURenderer, private readonly scene: Scene, private readonly camera: Camera) {
     renderer.setOpaqueSort(nearFirst as Parameters<WebGPURenderer["setOpaqueSort"]>[0]);
     this.seen = pass(scene, camera, { samples: 4 });
     const colour: N = this.seen.getTextureNode("output");
@@ -206,14 +211,38 @@ export class Finish {
     renderer.setRenderTarget(this.out);
     const { render } = renderer.info;
     const [calls, triangles] = [render.drawCalls, render.triangles];
-    this.pipeline.render();
+    try {
+      this.render(this.pipeline);
+    } finally {
+      renderer.setRenderTarget(null);
+    }
     Object.assign(taken, { calls: render.drawCalls - calls, triangles: render.triangles - triangles });
-    renderer.setRenderTarget(null);
+  }
+
+  /**
+   * Has three draw. It changes itself and the scene as it goes, and puts them back at the end. An error on the way
+   * would leave them so, and every picture after it would be black.
+   */
+  private render(pipeline: RenderPipeline): void {
+    const { scene, before } = this;
+    const renderer = this.renderer as N;
+    const { saveRendererAndSceneState, restoreRendererAndSceneState } = RendererUtils as N;
+    saveRendererAndSceneState(renderer, scene, before);
+    before.moves = scene.matrixWorldAutoUpdate;
+    for (const k of WITHIN) before[k] = renderer[k];
+    try {
+      pipeline.render();
+    } catch (e) {
+      restoreRendererAndSceneState(renderer, scene, before);
+      scene.matrixWorldAutoUpdate = before.moves;
+      for (const k of WITHIN) renderer[k] = before[k];
+      throw e;
+    }
   }
 
   /** Puts the last picture drawn on the canvas. */
   show(): void {
-    this.showing.render();
+    this.render(this.showing);
   }
 
   /** Draws and shows it at once, where nothing waits for the chip to finish. */
@@ -239,7 +268,8 @@ export function drawn(renderer: WebGPURenderer): Promise<unknown> {
   gl.flush();
   return new Promise<void>((done) => {
     const ask = () => {
-      if (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return void setTimeout(ask, 2);
+      // An error gives null, and nothing would come of asking again.
+      if (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return void setTimeout(ask, 2);
       gl.deleteSync(fence);
       done();
     };

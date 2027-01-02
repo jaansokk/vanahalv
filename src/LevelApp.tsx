@@ -102,6 +102,7 @@ import { body as inPlay, paced, sized } from "./lib/traversal/body";
 import { groundBelow } from "./lib/traversal/terrain";
 import { standing as standingNow } from "./lib/traversal/step";
 import { phoneUpright, wantsTouch } from "./lib/touch";
+import { leaveFor } from "./lost";
 import { AskFirst } from "./ui/AskFirst";
 import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
@@ -148,6 +149,7 @@ import { askForPhotos } from "./world/surface";
 import { presses } from "./world/touch";
 import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
 import { Opening } from "./world/Opening";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -282,7 +284,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
 }
 
 /** From a level played in a dream back to the camp, which loads anew. */
-const toCamp = () => window.location.assign(campAddress(window.location));
+const toCamp = () => leaveFor(campAddress(window.location));
 
 interface LevelPlayProps {
   module: LevelModule;
@@ -1679,6 +1681,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
         <LoadModels urls={urls} onFailed={onModelFailed} meanwhile={meanwhile}>
           <GlInfo into={glRef} />
           <DayClock daylight={daylight} settling={shown?.phase === "dark"} onTurned={onTurned} />

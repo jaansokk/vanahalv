@@ -5,7 +5,8 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 | File | What it has |
 | --- | --- |
 | [renderer.ts](renderer.ts) | The renderer, for every canvas's `gl`: `gpu` with the finish below, and `plainGpu` for a page that shows the scene as it is drawn. |
-| [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. |
+| [pace.ts](pace.ts) | The loop of play: hand a picture over, work the next one out while the chip draws, and show a picture only once it is finished. What goes wrong with one picture doesn't end it. |
+| [lost.ts](lost.ts) | Notices when the browser takes the graphics away. |
 | [finish.ts](finish.ts) | Smooth edges, bloom, colours, vignette and grain, and putting the finished picture on the screen. |
 | [lit.ts](lit.ts) | The one lit material, with the rooms' light and the limit on highlights. Models' own materials become it too. |
 | [nearFirst.ts](nearFirst.ts) | The order solid things are drawn in: the nearest first, and what is cut out of a picture after all that is whole. |
@@ -17,6 +18,13 @@ The game draws with three.js's `WebGPURenderer`, and its shaders are written in 
 | [building.ts](building.ts) | Builds a material's shader without a graphics chip, for tests. |
 
 Three hands each pass to the chip as it is written. Keeping them back, to hand a whole picture over at once, was tried and taken out: on an iPhone 16 it made play no faster, and Safari refused some pictures (`Validation failure.`). It checks all that is handed over together, and refuses the whole of it if one piece is no longer good.
+
+## When something goes wrong
+
+- **The browser takes the graphics away,** as when its graphics process ends. Three doesn't make them anew, so the game is put away at once and the page is loaded again, and play goes on from the save ([what the player meets](../../../_specs/game-client.md#when-the-picture-is-gone)). [WatchGraphics.tsx](../WatchGraphics.tsx) stands in each canvas of the game, and the developer pages have none. Safari gives the reason "destroyed" for it, as it does when three lets its own device go, and three says nothing of a loss with that reason. So go by whether the canvas is still in the page: its parts go before React Three Fiber lets the device go. Lead from one page of the game to another with `leaveFor` ([lost.ts](../../lost.ts)): a loss on the way would otherwise load the page that is being left.
+- **Something throws** while a picture is drawn, worked out or shown. It is told in the console, once for each message while play runs, and the next picture comes at the screen's next refresh. Three changes the renderer and the scene as it draws and puts them back only at the end, so an error halfway would leave every later picture black. `Finish` puts them back then ([finish.ts](finish.ts)), by names of three's own, which a test checks.
+- **A picture is never finished.** After 10 s play goes on without it. The longest honest wait known is 1.8 s. After 60 s without one that is finished, the graphics count as taken away, even if the browser hasn't said so.
+- **A hidden page that makes shaders loses its graphics.** It has none of the game's code and does nothing about it. What it had in hand, the game's page makes by itself at once.
 
 ## What a picture costs
 

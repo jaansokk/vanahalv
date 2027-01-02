@@ -128,7 +128,8 @@ export class Helpers {
         continue;
       }
       const chip = this.free.shift()!;
-      void within(PATIENCE.made, this.makeOn(chip, recipe)).then((made) => {
+      // One whose chip is lost meanwhile may never say so of what it has in hand.
+      void within(PATIENCE.made, Promise.race([this.makeOn(chip, recipe), chip.lost.then(() => null)])).then((made) => {
         done();
         if (made && this.chips.has(chip)) this.free.push(chip);
         else this.letGo(chip);

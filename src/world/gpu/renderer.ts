@@ -2,6 +2,7 @@
 
 import type { WebGLRenderer } from "three";
 import { WebGPURenderer } from "three/webgpu";
+import { noGraphics } from "../../lost";
 import { teachLit } from "./lit";
 
 const drawnBy = (antialias: boolean) => async ({ canvas }: { canvas: unknown }): Promise<WebGLRenderer> => {
@@ -13,7 +14,12 @@ const drawnBy = (antialias: boolean) => async ({ canvas }: { canvas: unknown }):
     forceWebGL: new URLSearchParams(window.location.search).has("webgl"),
   });
   teachLit(renderer);
-  await renderer.init();
+  try {
+    await renderer.init();
+  } catch (e) {
+    noGraphics();
+    throw e;
+  }
   // React Three Fiber's types know three's older renderer only.
   return renderer as unknown as WebGLRenderer;
 };

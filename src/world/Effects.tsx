@@ -2,10 +2,13 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { WebGPURenderer } from "three/webgpu";
 import { live, type Preset } from "../lib/atmosphere";
+import { graphicsLost, isLost } from "../lost";
 import { BENCH } from "./bench/mode";
 import { Finish, drawn, grade } from "./gpu/finish";
 import { play } from "./gpu/pace";
 import { ripple } from "./water";
+
+const wrong = (e: unknown) => console.error("A picture went wrong", e);
 
 /**
  * Draws the scene, with bloom for fire and moon, filmic tone mapping, a light grade, vignette and grain
@@ -33,7 +36,15 @@ export function Effects({ preset, plays }: { preset?: Preset; plays?: boolean })
     grade.time.value = state.clock.elapsedTime;
   });
   // After everything has moved. Where play has a pace, the picture is drawn in its own time.
-  useFrame(() => void (pacing.current || finish.now()), 1);
+  useFrame(() => {
+    if (pacing.current) return;
+    try {
+      finish.now();
+    } catch (e) {
+      // While the game stands still, React draws it, and would take the whole page away for an error.
+      wrong(e);
+    }
+  }, 1);
 
   useEffect(() => {
     if (!plays) return;
@@ -43,11 +54,18 @@ export function Effects({ preset, plays }: { preset?: Preset; plays?: boolean })
       drawn: () => drawn(gl),
       show: () => finish.show(),
       work: (seconds) => {
+        if (isLost()) return;
         const state = get();
         state.advance(state.clock.elapsedTime + seconds);
       },
       refresh: () => new Promise(requestAnimationFrame),
       now: () => performance.now(),
+      everySecond: (tick) => {
+        const timer = window.setInterval(tick, 1000);
+        return () => window.clearInterval(timer);
+      },
+      wrong,
+      gone: graphicsLost,
       apart: BENCH?.options.cap ? 1000 / BENCH.options.cap : 0,
     });
     return () => {

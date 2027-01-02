@@ -26,6 +26,7 @@ import type { LookTarget } from "./lib/look";
 import { escapeAction, isMenuKey, type MenuView } from "./lib/menu";
 import { MOVE_FADE_MS } from "./lib/move";
 import { wantsTouch } from "./lib/touch";
+import { leaveFor } from "./lost";
 import { AskFirst } from "./ui/AskFirst";
 import { CampHud } from "./ui/CampHud";
 import { ControlsCard } from "./ui/FirstControls";
@@ -46,6 +47,7 @@ import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Opening } from "./world/Opening";
 import { Camp } from "./world/Props";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -111,7 +113,7 @@ export default function CampApp() {
   // The level's own page loads once the screen is dark.
   useEffect(() => {
     if (!asleep) return;
-    const timer = window.setTimeout(() => window.location.assign(levelAddress(asleep.level, window.location)), MOVE_FADE_MS);
+    const timer = window.setTimeout(() => leaveFor(levelAddress(asleep.level, window.location)), MOVE_FADE_MS);
     return () => window.clearTimeout(timer);
   }, [asleep]);
   // The browser's Back can bring the page back as it was left, asleep and with an older dream.
@@ -157,6 +159,7 @@ export default function CampApp() {
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
         <LoadModels urls={[]}>
           <AtmosphereDriver mode="dream" view="iso" target={DREAM} settling={false} />
           <Sky mode="dream" />
@@ -198,7 +201,7 @@ export default function CampApp() {
                 }
               : undefined
           }
-          onApp={offersApp ? () => window.location.assign(installAddress(window.location)) : undefined}
+          onApp={offersApp ? () => leaveFor(installAddress(window.location)) : undefined}
           quotes={quotes}
           onQuotes={(q) => {
             setQuotes(q);
