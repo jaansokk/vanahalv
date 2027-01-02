@@ -55,8 +55,7 @@ export function mistMaterial() {
     const at: N = uv();
     const own: N = seed.toVarying();
     const falloff = ease(0.15, 1, length(at.sub(0.5).mul(vec2(1, 1.6))).mul(2)).oneMinus();
-    const n = fbm2(at.mul(vec2(3, 1.6)).add(vec2(u.time.mul(0.02).add(own.mul(13)), own.mul(7).sub(u.time.mul(0.01)))));
-    const a: N = falloff.mul(ease(0.3, 0.8, n)).mul(u.opacity).mul(vEdge).toVar();
+    const a: N = falloff.mul(u.opacity).mul(vEdge).toVar();
     // Fade out right in front of the camera, so the mist never fills the frame.
     a.mulAssign(ease(2, 9, vSeen.z.negate()));
     // Thinner where it lies before her, so that a pale coat still shows in pale mist.
@@ -64,6 +63,11 @@ export function mistMaterial() {
     const thin = mix(1, mix(0.25, 1, ease(0.5, 2.6, off)), ease(-0.5, 1, vSeen.z.sub(vHer.z)));
     // A standing sheet thins out towards the ground, or it would end in a hard line where it goes into it.
     a.mulAssign(mix(1, thin.mul(mix(ease(0.1, 1.3, vUp), 1, u.flat)), u.follows));
+    // Its lumps are worked out last, and only where there is any of it: half of each sheet is past its edge.
+    If(a.greaterThanEqual(0.002), () => {
+      const n = fbm2(at.mul(vec2(3, 1.6)).add(vec2(u.time.mul(0.02).add(own.mul(13)), own.mul(7).sub(u.time.mul(0.01)))));
+      a.mulAssign(ease(0.3, 0.8, n));
+    });
     a.lessThan(0.002).discard();
     return vec4(u.colour, a);
   })();

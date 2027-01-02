@@ -1,9 +1,9 @@
 import { Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type MeshStandardMaterial, type Texture } from "three";
 import { strawUrl, textureUrl } from "../lib/assets";
 import { Lit } from "./gpu/lit";
-import { bumped, ease, sFbm, sNoise, tsl, type N } from "./gpu/tsl";
+import { bumped, ease, sFbm, sFbmOver, sNoise, tsl, type N } from "./gpu/tsl";
 
-const { Fn, abs, attribute, cameraViewMatrix, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, length, log2, materialColor, max, min, mix, modelWorldMatrix, normalGeometry, normalView, normalize, positionGeometry, positionLocal, positionWorld, pow, property, referenceAttribute, sqrt, step, texture, uniform, vec2, vec3, vec4 } = tsl;
+const { Fn, If, abs, attribute, cameraViewMatrix, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, length, log2, materialColor, max, min, mix, modelWorldMatrix, normalGeometry, normalView, normalize, positionGeometry, positionLocal, positionWorld, pow, property, referenceAttribute, sqrt, step, texture, uniform, vec2, vec3, vec4 } = tsl;
 
 // Surfaces for the slice, added to the game's lit material (./gpu/lit.ts) so lighting, shadows and fog still work.
 // - Procedural: colour, grain, patches and bump from 3D noise in the shader.
@@ -182,9 +182,12 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
       // Fade fine grain where it would shimmer: when one pixel covers many cycles.
       const width: N = length(fwidth(sp)).toVar();
       const fineShows: N = ease(0.06, 0.2, width).oneMinus().mul(number(o.detail ?? 1)).toVar();
-      mid.assign(mix(0.5, sFbm(sp), ease(0.4, 1.2, width).oneMinus()));
-      fine.assign(mix(0.5, sNoise(sp.mul(5.7)).mul(0.5).add(sNoise(sp.mul(12.3).add(3.1)).mul(0.5)), fineShows));
-      acc.assign((o.accent ?? 0) > 0 ? accentOf(sFbm(at.mul(accentScale).add(vec3(5.2, 1.3, 8.4)))) : 0);
+      const midShows: N = ease(0.4, 1.2, width).oneMinus().toVar();
+      // What is too small to show a grain, as needles from afar, doesn't read it either.
+      mid.assign(0.5);
+      If(midShows.greaterThan(0), () => void mid.assign(mix(0.5, sFbm(sp), midShows)));
+      If(fineShows.greaterThan(0), () => void fine.assign(mix(0.5, sNoise(sp.mul(5.7)).mul(0.5).add(sNoise(sp.mul(12.3).add(3.1)).mul(0.5)), fineShows)));
+      acc.assign((o.accent ?? 0) > 0 ? accentOf(sFbmOver(at.mul(accentScale).add(vec3(5.2, 1.3, 8.4)), float(1).sub(accent))) : 0);
       height.assign(mid.mul(0.75).add(fine.mul(0.25)).add(acc.mul(0.25)));
       if (maps) {
         const w: N = pow(abs(facing), vec3(4)).toVar();
