@@ -1,6 +1,6 @@
 import { useGLTF } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { startTransition, Suspense, useEffect, useState, type ReactNode } from "react";
 import bodyUrl from "../../assets/elli/elli-body.glb?url";
 import clipsUrl from "../../assets/elli/elli-clips.glb?url";
 import hairUrl from "../../assets/elli/elli-hair-buns.glb?url";
@@ -40,7 +40,8 @@ interface LoadModelsProps {
  */
 export function LoadModels({ urls, onFailed, meanwhile, children }: LoadModelsProps) {
   const [here, setHere] = useState(false);
-  const [onHere] = useState(() => () => setHere(true));
+  // In slices, so that the page isn't held up for all of it at once.
+  const [onHere] = useState(() => () => startTransition(() => setHere(true)));
   useEffect(() => {
     if (here) return;
     const works = meanwhile?.() ?? [];
