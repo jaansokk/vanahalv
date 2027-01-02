@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Shining } from "../lib/level/roomLight";
-import { PLACES, ROOMS, SOURCES, shine, uniforms } from "./roomShaders";
+import { PLACES, ROOMS, SOURCES, roomsAre, shine, uniforms } from "./roomShaders";
 
 describe("the rooms' light", () => {
   it("keeps a place for every room's sources", () => {
@@ -17,5 +17,16 @@ describe("the rooms' light", () => {
     shine([]);
     expect(placed()).toEqual([]);
     expect(uRoomSourceAt.value).toHaveLength(PLACES);
+  });
+
+  it("knows the box round all the rooms, and that nothing is in one where there are none", () => {
+    const { uRoomCount, uRoomsLeast, uRoomsMost, uRoomMax } = uniforms;
+    roomsAre([{ min: [1, 0, -4], max: [3, 2, -2] }, { min: [-5, 1, -3], max: [-1, 4, 6] }]);
+    expect(uRoomCount.value).toBe(2);
+    expect(uRoomMax.value[1]!.toArray()).toEqual([-1, 4, 6]);
+    expect([uRoomsLeast.value.toArray(), uRoomsMost.value.toArray()]).toEqual([[-5, 0, -4], [3, 4, 6]]);
+    roomsAre([]);
+    expect(uRoomCount.value).toBe(0);
+    expect(uRoomsLeast.value.x).toBeGreaterThan(uRoomsMost.value.x);
   });
 });

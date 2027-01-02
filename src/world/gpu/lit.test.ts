@@ -47,6 +47,22 @@ it("looks at every room and every source of one without a loop, which costs a br
   expect(all.split("softLight( ( (").length - 1).toBe(SOURCES);
 });
 
+it("looks at the rooms only within the box round them all, and at a lamp only within its reach", () => {
+  const all = main(new Lit({}));
+  const [round, firstRoom] = [all.search(/if \( \( all\( \( v_positionWorld >= render\.nodeUniform\d+ \) \) && all\( \( v_positionWorld < render\.nodeUniform\d+ \) \) \) \)/), all.indexOf("value[ 7u ]")];
+  expect(round).toBeGreaterThan(0);
+  expect(firstRoom).toBeGreaterThan(round);
+  expect(all.match(/if \( \( nodeVar\d+ < nodeVar\d+\.w \) \)/g)).toHaveLength(SOURCES);
+});
+
+it("works out no shine for what is matt", () => {
+  const matt = new Lit({});
+  matt.matt = true;
+  expect(main(new Lit({}))).toContain("exp2(");
+  expect(main(matt)).not.toContain("exp2(");
+  expect(main(matt)).not.toContain(`, ${HIGHLIGHT.knee}, ${HIGHLIGHT.most} )`);
+});
+
 it("hears of the rooms and their lamps with the whole picture, and not with each thing, which three may leave as it was", () => {
   const all = main(new MeshStandardMaterial());
   expect(all).toMatch(/render\.nodeUniform\d+ > 0 \)/);

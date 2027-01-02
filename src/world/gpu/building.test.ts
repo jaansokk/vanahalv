@@ -97,7 +97,10 @@ describe("the materials of a level, built for WebGPU", () => {
   it("plants", () => {
     const card = new DataTexture(new Uint8Array(4), 1, 1) as Texture as CanvasTexture;
     sound(grassMaterial("#888888", 0.1), { color: 3 }, true);
-    sound(leafMaterial(card), { color: 3 }, true);
+    const { fragment } = sound(leafMaterial(card), { color: 3 }, true);
+    // Leaves have no shine, and nothing is worked out for one.
+    expect(calls(fragment, "softLight")).toBe(calls(sound(grassMaterial("#888888", 0), { color: 3 }, true).fragment, "softLight") - 1);
+    expect(fragment).not.toContain("exp2(");
   });
 
   it("Elli's clothes and glow, the sky, the picture behind, mist and dust", () => {
