@@ -15,7 +15,7 @@ const FRAMES = 10;
 /** The one of them from which on the shaders of all there is are made: by then it is all there. */
 const MAKES = 6;
 /** For how many kinds of things in each frame. */
-const EACH = 8;
+const EACH = 16;
 /** For how many ms in each frame what play will ask for is worked out beforehand (./ahead.ts). */
 const AHEAD_MS = 12;
 

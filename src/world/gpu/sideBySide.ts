@@ -1,17 +1,17 @@
 // Has the shaders of a world made side by side while it opens, and not one after another. Three asks the chip
-// for each as it first draws something with it, and the chip's next work waits for that. While a world opens
-// nothing is seen yet, so three may leave out what isn't made yet, and go on.
+// for each as it first draws something with it, and all that is drawn after it waits. While a world opens
+// nobody sees it, so three leaves out what isn't made yet and goes on. Not for play: see ./README.md.
 
 import type { WebGPURenderer } from "three/webgpu";
 
-/** What is asked of the browser for a shader that the chip can draw with. Three uses the same one again for the next. */
+/** What a browser is asked for to have a shader made: with what, and how it is drawn. */
 interface Asked {
-  label?: string;
   layout: unknown;
   vertex: { module: unknown };
   fragment?: { module: unknown };
   multisample: object;
 }
+/** The chip, as one page has it. */
 interface Chip {
   features: ReadonlySet<string>;
   createShaderModule(of: { code: string }): unknown;
@@ -23,7 +23,10 @@ interface Chip {
   popErrorScope(): Promise<unknown>;
   destroy(): void;
 }
-/** What three draws one thing with. */
+interface Gpu {
+  requestAdapter(): Promise<{ requestDevice(of: { requiredFeatures: string[] }): Promise<Chip> } | null>;
+}
+/** What three has of a thing that it draws, and the part of three that hands it to the chip. */
 interface Drawn {
   pipeline: { vertexProgram: { code: string }; fragmentProgram: { code: string } };
   getBindings(): unknown[];
@@ -35,119 +38,152 @@ interface Backend {
   createRenderPipeline(drawn: Drawn, promises: Promise<unknown>[] | null): void;
 }
 
-/** A shader as it can be made on any chip: its text, and what it reads, beside how it is drawn. */
-interface Recipe {
+/** All that it takes to make a shader in any page: its two texts, what they read, and how it is drawn. */
+export interface Recipe {
   asked: Asked;
   vertex: string;
   fragment: string;
   reads: unknown[];
 }
 
-/** How many hidden pages make shaders for Safari, and how many each is given at once, so that none waits while this page is at work. */
+/**
+ * How many hidden pages make shaders for Safari. On a Mac with eight cores the 98 of "Room for six" took 21 s one
+ * after another, 11 s with two, 7.4 with three, 5.8 with four and no less with six.
+ */
 const HELPERS = 4;
-const AT_ONCE = 2;
+/** How many each has in hand, so that it goes on while this page is at work. */
+const IN_HAND = 2;
+/** How long one may take to be there, or to make a shader, in ms, before this page does without. */
+const PATIENCE = { hired: 3000, made: 20_000 };
+
+/** What `promise` brings, or null if it fails or takes longer than `ms`. */
+const within = <T>(ms: number, promise: Promise<T>): Promise<T | null> =>
+  new Promise((done) => {
+    const late = setTimeout(() => done(null), ms);
+    promise.then(done, () => done(null)).finally(() => clearTimeout(late));
+  });
+
+/** A page of its own, never seen, with the chip as it has it. */
+function hiddenPage(): { gpu: Gpu | undefined; close(): void } {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  document.body.append(frame);
+  return { gpu: (frame.contentWindow?.navigator as { gpu?: Gpu } | undefined)?.gpu, close: () => frame.remove() };
+}
 
 /**
- * Safari makes the shaders of a page one after another, also those it is asked to make aside. But those of
- * several pages it makes side by side, and it keeps what it made for whoever asks for the same. So a few
- * hidden pages ask first, and this one is given them ready.
+ * Safari makes the shaders of one page one after another, also those it is asked to make aside. But those of
+ * several pages it makes side by side, and what it has made once it finds again for whoever asks for the same.
+ * So a few hidden pages make them first, and then this one has each at once.
  */
-class Helpers {
-  private readonly frames: HTMLIFrameElement[] = [];
-  private readonly chips: Chip[] = [];
+export class Helpers {
   private readonly due: { recipe: Recipe; done: () => void }[] = [];
+  private readonly pages: { close(): void }[] = [];
+  private readonly chips: Chip[] = [];
+  /** Each as many times as it could take one more in hand. */
+  private readonly free: Chip[] = [];
+  private coming: number;
   private gone = false;
 
-  constructor(features: ReadonlySet<string>) {
-    for (let i = 0; i < HELPERS; i++) void this.hire(features);
+  constructor(features: ReadonlySet<string>, count = HELPERS, open: () => { gpu: Gpu | undefined; close(): void } = hiddenPage) {
+    this.coming = count;
+    for (let i = 0; i < count; i++) {
+      const page = open();
+      this.pages.push(page);
+      const hired = Promise.resolve(page.gpu?.requestAdapter()).then((a) => a?.requestDevice({ requiredFeatures: [...features] }) ?? null);
+      void within(PATIENCE.hired, hired).then((chip) => {
+        this.coming--;
+        if (chip && !this.gone) {
+          this.chips.push(chip);
+          for (let n = 0; n < IN_HAND; n++) this.free.push(chip);
+        } else hired.then((late) => late?.destroy(), () => {});
+        this.handOut();
+      });
+    }
   }
 
-  /** Resolves once one of them has made it, or can't. */
+  /** Resolves once one of them has made it, or none can. */
   make(recipe: Recipe): Promise<void> {
     return new Promise((done) => {
       this.due.push({ recipe, done });
-      for (const chip of this.chips) void this.work(chip);
+      this.handOut();
     });
   }
 
-  private readonly busy = new Map<Chip, number>();
-
-  private async hire(features: ReadonlySet<string>): Promise<void> {
-    const frame = document.createElement("iframe");
-    frame.hidden = true;
-    frame.title = "";
-    document.body.append(frame);
-    this.frames.push(frame);
-    const gpu = (frame.contentWindow as unknown as { navigator: { gpu?: { requestAdapter(): Promise<{ requestDevice(of: object): Promise<Chip> } | null> } } }).navigator.gpu;
-    const adapter = await gpu?.requestAdapter();
-    const chip = await adapter?.requestDevice({ requiredFeatures: [...features] });
-    if (!chip) return;
-    if (this.gone) return chip.destroy();
-    this.chips.push(chip);
-    for (let i = 0; i < AT_ONCE; i++) void this.work(chip);
+  private handOut(): void {
+    const none = this.gone || (this.coming === 0 && this.chips.length === 0);
+    while (this.due.length > 0 && (none || this.free.length > 0)) {
+      const { recipe, done } = this.due.shift()!;
+      if (none) {
+        done();
+        continue;
+      }
+      const chip = this.free.shift()!;
+      void within(PATIENCE.made, this.makeOn(chip, recipe)).then(() => {
+        done();
+        this.free.push(chip);
+        this.handOut();
+      });
+    }
   }
 
-  private async work(chip: Chip): Promise<void> {
-    const busy = this.busy.get(chip) ?? 0;
-    if (busy >= AT_ONCE) return;
-    this.busy.set(chip, busy + 1);
-    for (let next; !this.gone && (next = this.due.shift()); ) {
-      const { asked, vertex, fragment, reads } = next.recipe;
-      chip.pushErrorScope("validation");
+  private async makeOn(chip: Chip, { asked, vertex, fragment, reads }: Recipe): Promise<void> {
+    // What goes wrong here goes wrong in this page too, which reports it.
+    chip.pushErrorScope("validation");
+    try {
       chip.createRenderPipeline({
         ...asked,
         layout: chip.createPipelineLayout({ bindGroupLayouts: reads.map((entries) => chip.createBindGroupLayout({ entries })) }),
         vertex: { ...asked.vertex, module: chip.createShaderModule({ code: vertex }) },
         ...(asked.fragment ? { fragment: { ...asked.fragment, module: chip.createShaderModule({ code: fragment }) } } : {}),
       });
+    } finally {
       await chip.popErrorScope();
-      next.done();
     }
-    this.busy.set(chip, this.busy.get(chip)! - 1);
   }
 
   dismiss(): void {
     this.gone = true;
-    for (const { done } of this.due.splice(0)) done();
+    this.handOut();
     for (const chip of this.chips) chip.destroy();
-    for (const frame of this.frames) frame.remove();
+    for (const page of this.pages) page.close();
   }
 }
 
 export interface SideBySide {
   /** Whether all that was asked for so far is made. */
   all(): boolean;
-  /** From now on each is made as it is needed again. */
+  /** From now on each is made as it is needed again, as play needs it. */
   end(): void;
 }
 
-/** Has what `renderer` needs from now on made side by side. What isn't made yet isn't drawn. */
+/** Has every shader that `renderer` needs from now on made side by side. A thing isn't drawn until its own is made. */
 export function sideBySide(renderer: WebGPURenderer): SideBySide {
-  const backend = (renderer as unknown as { backend: Backend }).backend;
-  let waiting = 0;
+  const { backend } = renderer as unknown as { backend: Backend };
   if (!backend.isWebGPUBackend) return { all: () => true, end() {} };
-  const { device } = backend;
+  const { device, createRenderPipeline } = backend;
+  const { createRenderPipelineAsync } = device;
+  // Every browser on an iPhone is Safari's engine, and says so here. Others make them side by side themselves.
   const helpers = navigator.vendor.startsWith("Apple") ? new Helpers(device.features) : null;
-  const { createRenderPipeline } = backend;
-  const now = device.createRenderPipelineAsync;
+  let waiting = 0;
   backend.createRenderPipeline = (drawn, promises) => {
     const made: Promise<unknown>[] = promises ?? [];
     device.createRenderPipelineAsync = (of) => {
+      if (!helpers) return createRenderPipelineAsync.call(device, of);
+      // Three writes the next one into the same object.
       const asked = { ...of, multisample: { ...of.multisample } };
-      if (!helpers) return now.call(device, asked);
-      const recipe = { asked, vertex: drawn.pipeline.vertexProgram.code, fragment: drawn.pipeline.fragmentProgram.code, reads: drawn.getBindings().map((b) => backend.bindingUtils._createLayoutEntries(b)) };
-      return helpers.make(recipe).then(() => now.call(device, asked));
+      const { vertexProgram, fragmentProgram } = drawn.pipeline;
+      const reads = drawn.getBindings().map((b) => backend.bindingUtils._createLayoutEntries(b));
+      return helpers.make({ asked, vertex: vertexProgram.code, fragment: fragmentProgram.code, reads }).then(() => createRenderPipelineAsync.call(device, asked));
     };
     try {
       createRenderPipeline.call(backend, drawn, made);
     } finally {
-      device.createRenderPipelineAsync = now;
+      device.createRenderPipelineAsync = createRenderPipelineAsync;
     }
     if (promises) return;
-    for (const p of made) {
-      waiting++;
-      void p.finally(() => waiting--);
-    }
+    waiting += made.length;
+    for (const p of made) void p.finally(() => waiting--);
   };
   return {
     all: () => waiting === 0,

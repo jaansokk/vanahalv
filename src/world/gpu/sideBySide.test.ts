@@ -1,0 +1,105 @@
+// Against three's own count of what is made, which ./sideBySide.ts reaches into, and a browser that is made up.
+
+// @ts-expect-error Three has no types for its own parts.
+import Pipelines from "three/src/renderers/common/Pipelines.js";
+import type { WebGPURenderer } from "three/webgpu";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Helpers, sideBySide, type Recipe } from "./sideBySide";
+
+const soon = () => new Promise((done) => setTimeout(done));
+
+/** A page whose chip makes what it is asked for once `finish` is called. */
+function page(name: string, log: string[]) {
+  const asked: (() => void)[] = [];
+  const chip = {
+    features: new Set<string>(),
+    createShaderModule: ({ code }: { code: string }) => code,
+    createBindGroupLayout: ({ entries }: { entries: unknown }) => entries,
+    createPipelineLayout: ({ bindGroupLayouts }: { bindGroupLayouts: unknown[] }) => bindGroupLayouts,
+    createRenderPipeline: (of: { vertex: { module: unknown }; fragment?: { module: unknown }; layout: unknown }) => {
+      if (of.vertex.module === "broken") throw new TypeError("It can't be made");
+      log.push(`${name} ${String(of.vertex.module)} ${String(of.fragment?.module)} ${JSON.stringify(of.layout)}`);
+    },
+    createRenderPipelineAsync: () => Promise.resolve({}),
+    pushErrorScope: () => {},
+    popErrorScope: () => new Promise<void>((done) => asked.push(done)),
+    destroy: () => void log.push(`${name} gone`),
+  };
+  return { chip, finish: () => asked.splice(0).forEach((done) => done()), gpu: { requestAdapter: () => Promise.resolve({ requestDevice: () => Promise.resolve(chip) }) }, close: () => void log.push(`${name} closed`) };
+}
+const recipe = (text: string): Recipe => ({ asked: { layout: null, vertex: { module: null }, fragment: { module: null }, multisample: {} }, vertex: text, fragment: `${text} too`, reads: [["a light"]] });
+
+describe("the hidden pages that make shaders for Safari", () => {
+  it("make several at once, each with two in hand, and the next as soon as one is made", async () => {
+    const log: string[] = [];
+    const pages = [page("one", log), page("two", log)];
+    let n = 0;
+    const helpers = new Helpers(new Set(), 2, () => pages[n++]!);
+    const made: string[] = [];
+    for (const text of ["a", "b", "c", "d", "e"]) void helpers.make(recipe(text)).then(() => made.push(text));
+    await soon();
+    expect(log).toEqual(['one a a too [["a light"]]', 'one b b too [["a light"]]', 'two c c too [["a light"]]', 'two d d too [["a light"]]']);
+    expect(made).toEqual([]);
+    pages[1]!.finish();
+    await soon();
+    expect(made).toEqual(["c", "d"]);
+    expect(log.at(-1)).toMatch(/^two e/);
+    helpers.dismiss();
+    expect(log.slice(-4)).toEqual(["one gone", "two gone", "one closed", "two closed"]);
+  });
+
+  it("leave it to the page itself where there are none, or one can't", async () => {
+    const without = new Helpers(new Set(), 2, () => ({ gpu: undefined, close: () => {} }));
+    await without.make(recipe("a"));
+    const log: string[] = [];
+    const one = page("one", log);
+    const helpers = new Helpers(new Set(), 1, () => one);
+    const made = helpers.make(recipe("broken"));
+    await soon();
+    one.finish();
+    await made;
+    expect(log).toEqual([]);
+  });
+
+  it("hold nothing up once they are dismissed", async () => {
+    const helpers = new Helpers(new Set(), 1, () => page("one", []));
+    const made = helpers.make(recipe("a"));
+    helpers.dismiss();
+    await made;
+    await helpers.make(recipe("b"));
+  });
+});
+
+describe("a world that opens", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("counts what is still being made, draws nothing with it, and lets play make its own again", async () => {
+    vi.stubGlobal("navigator", { vendor: "Google Inc." });
+    const nothing = () => {};
+    const data = new Map<unknown, { pipeline?: unknown }>();
+    const of = (key: unknown) => data.get(key) ?? data.set(key, {}).get(key)!;
+    let finish = nothing;
+    const calls: string[] = [];
+    const device = { features: new Set<string>(), createRenderPipelineAsync: () => new Promise((done) => (finish = () => done("made aside"))) };
+    const backend = {
+      isWebGPUBackend: true, device, get: of, createProgram: nothing, needsRenderUpdate: () => false, getRenderCacheKey: () => "",
+      createRenderPipeline(o: { pipeline: unknown }, promises: Promise<unknown>[] | null) {
+        calls.push(promises ? "aside" : "at once");
+        if (promises) promises.push(device.createRenderPipelineAsync().then((p) => void (of(o.pipeline).pipeline = p)));
+        else of(o.pipeline).pipeline = "made at once";
+      },
+    };
+    const pipelines = new Pipelines(backend, {}, { createProgram: nothing });
+    const thing = (name: string) => ({ material: { name }, getNodeBuilderState: () => ({ vertexShader: name, fragmentShader: name }), getBindings: () => [] });
+    const making = sideBySide({ backend } as unknown as WebGPURenderer);
+    const [fire, lake] = [thing("fire"), thing("lake")];
+    pipelines.updateForRender(fire);
+    expect([making.all(), pipelines.isReady(fire)]).toEqual([false, false]);
+    finish();
+    await soon();
+    expect([making.all(), pipelines.isReady(fire)]).toEqual([true, true]);
+    making.end();
+    pipelines.updateForRender(lake);
+    expect([calls, pipelines.isReady(lake)]).toEqual([["aside", "at once"], true]);
+  });
+});
