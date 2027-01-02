@@ -159,13 +159,13 @@ The runtime checks each level before it plays and refuses a broken one with the 
 
 ## When the picture is gone
 
-A browser can take the graphics away from a page, as a phone may when its memory runs short, and the picture is black from then on. The page then loads itself again, at the camp, in a level, in the walk, and while any of them opens. A page that is out of sight does so once it is looked at again.
+A browser can take the graphics away from a page, as a phone may when its memory runs short, and the picture is black from then on. The game then makes way at once, so that nothing is played or saved that nobody sees, and the page loads itself again, at the camp, in a level, in the walk, and while any of them opens. Meanwhile the screen is dark, as while any page loads, with the tale's name on it in a dream. A page that is out of sight loads itself once it is looked at again. One on its way to another page of the game doesn't, and the other one comes.
 
 - **A level** goes on from its save, as after any reload: from its last checkpoint, with no menu over it, in the same dream. The camp shows the dream as it was.
 - **The walk** isn't kept on the device, so a new one starts.
 - **Fullscreen** ends, as a page can't ask for it by itself.
 
-If it happens again within two minutes of such a reload, the page doesn't load itself once more. The game makes way for a message in the interface's language, with **Try again**, which loads the page. Two minutes are longer than a world has taken to open on a phone, so that one that is too much for a device can't be loaded over and over. The time of the last reload is kept in the tab's session storage. Where that can't be kept, or the device is offline, the message comes at the first loss. It comes too where the browser gives the page no graphics at all, as Chrome does for about a minute and a half after it took them twice.
+If it happens again within two minutes of such a reload, the page doesn't load itself once more. There is a message in the interface's language, with **Try again**, which loads the page. Two minutes are longer than a world has taken to open on a phone, so that one that is too much for a device can't be loaded over and over. The time of the last reload is kept in the tab's session storage. Where that can't be kept, or the device is offline, the message comes at the first loss. It comes too if the page is still there ten seconds after it was to go, as when the player stopped it with Esc, and where the browser gives the page no graphics at all, as Chrome does for about a minute and a half after it took them twice. It doesn't come on a page that the browser had kept and shows again, as by its Back, and that finds its graphics gone: another page may have loaded itself again for the same loss, so this one does too.
 
 See [the rule](../src/lib/lost.ts), [the message](../src/ui/LostPicture.tsx) and [what else can go wrong with a picture](../src/world/gpu/README.md#when-something-goes-wrong).
 
