@@ -1,8 +1,8 @@
 // What a playthrough is doing, as transitions that anything following play can subscribe to, such
 // as guidance: when play begins or resumes, and with what objective; when it is held by the menu, a
-// hidden page, a failure being shown, a staged moment or a book she reads, and released again; when it saves, solves a step, fails,
-// goes back to a checkpoint or ends. It also counts the seconds of active play. It schedules nothing
-// itself. See ./README.md, The playthrough.
+// hidden page, a failure being shown, a staged moment, a book she reads or a level still loading, and
+// released again; when it saves, solves a step, fails, goes back to a checkpoint or ends. It also
+// counts the seconds of active play. It schedules nothing itself. See ./README.md, The playthrough.
 //
 // The order is the promise: a playthrough's `begin` carries its objective, restored from the save on
 // a resume, before any second of play is counted, and a failure carries the objective of the world
@@ -10,8 +10,8 @@
 
 import type { FailureKind, Id } from "./contract";
 
-/** Why play is held: the menu is open or a phone held upright is asked to be turned, the page is hidden, a failure is being shown, a moment is staged, or Elli reads a book. */
-export type HoldReason = "menu" | "hidden" | "presentation" | "moment" | "reading";
+/** Why play is held: the menu is open or a phone held upright is asked to be turned, the page is hidden, a failure is being shown, a moment is staged, Elli reads a book, or the level isn't there to be seen yet. */
+export type HoldReason = "menu" | "hidden" | "presentation" | "moment" | "reading" | "loading";
 
 export type Transition =
   /**
@@ -19,7 +19,7 @@ export type Transition =
    * A completed playthrough resumes with its ending, and play doesn't run.
    */
   | { kind: "begin"; how: "new" | "resumed"; checkpoint: Id; objective: Id | null; ending: Id | null }
-  /** Play stops for a reason: the menu (a pause), a hidden page (the background), a failure being shown, a staged moment or a book. */
+  /** Play stops for a reason: the menu (a pause), a hidden page (the background), a failure being shown, a staged moment, a book, or loading, from the playthrough's beginning until the level is there to be seen. */
   | { kind: "hold"; why: HoldReason }
   /** That reason is gone. Play runs again once no reason is left. */
   | { kind: "release"; why: HoldReason }
@@ -71,13 +71,16 @@ export const staging = (w: Watch): boolean => heldOnlyBy(w, "moment");
 /** Whether a book is being read: it alone holds play, so the menu and a hidden page freeze its words. */
 export const readingNow = (w: Watch): boolean => heldOnlyBy(w, "reading");
 
+/** Whether the level is still loading: nobody sees it yet, whatever else holds play. */
+export const loading = (w: Watch): boolean => w.held.includes("loading");
+
 const heldOnlyBy = (w: Watch, why: HoldReason): boolean => w.begun && !w.ended && w.held.length === 1 && w.held[0] === why;
 
 /** Where play stands after `t`. */
 export function follow(w: Watch, t: Transition): Watch {
   switch (t.kind) {
     case "begin":
-      // A new start or a resume clears everything but what still holds play, as a hidden page.
+      // A new start or a resume clears everything but what still holds play, as a hidden page or a level still loading.
       return { ...w, begun: true, ended: t.ending !== null, objective: t.ending === null ? t.objective : null, step: w.step + 1, active: 0, held: w.held.filter((h) => h !== "presentation" && h !== "moment") };
     case "hold":
       return w.held.includes(t.why) ? w : { ...w, held: [...w.held, t.why] };

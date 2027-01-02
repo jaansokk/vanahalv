@@ -34,7 +34,7 @@ import { eyesOpen, moverParts, restartRounds, roundsAt, type Rounds } from "./li
 import { fairFrom, gripOf, readSweeps, restartSweeps, sweptBy, takes, type Sweeps } from "./lib/level/sweeps";
 import { NO_COMPANY, companyParts, gather, join, standsOf, type Company } from "./lib/level/companions";
 import { setOff, wayOff } from "./lib/level/leaving";
-import { createLifecycle, readingNow, running, staging } from "./lib/level/lifecycle";
+import { createLifecycle, loading, readingNow, running, staging } from "./lib/level/lifecycle";
 import { waterOf, whoMelts } from "./lib/level/melting";
 import { givingWay, sunkBy } from "./lib/level/pulled";
 import { asideFor, awayIn, carriedIn, darkIn, doesIn, glidingIn, heldIn, holdingIn, leavesIn, ontoIn, play, quoteIn, seatIn, settle, shakeIn, shownIn, stage, stagedState, waterIn, watched, type Staging } from "./lib/level/moments";
@@ -1123,7 +1123,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   // page, turns it, and closes the book.
   const gate = useMemo(createPressGate, []);
   const act = useCallback((beside = false): void => {
-    if (pausedRef.current || showingRef.current || moment.current || performance.now() < holdUntil.current) return;
+    if (pausedRef.current || loading(life.watch) || showingRef.current || moment.current || performance.now() < holdUntil.current) return;
     if (reading.current) return takeReading(pressReading(reading.current));
     const mode = traversal.state.mode.kind;
     if (mode === "hang" || mode === "climb" || busy(traversal.gesture)) return;
@@ -1459,8 +1459,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     return watchTurn(onTurn);
   }, [open]);
 
-  // Loading isn't play, though the playthrough has begun: it is told as a stop of its own.
-  useEffect(() => analytics?.tell(open ? "release" : "hold", { why: "loading" }), [open]);
+  // Loading isn't play, though the playthrough has begun: nothing in it goes on before anybody sees it.
+  useEffect(() => {
+    life.emit(open ? { kind: "release", why: "loading" } : { kind: "hold", why: "loading" });
+  }, [life, open]);
 
   // The menu holds play while it is open, and so does the question to turn the phone.
   useEffect(() => {
@@ -1705,7 +1707,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
               view={view}
               active
               paused={ended || paused || shown !== null}
-              held={() => moment.current !== null || reading.current !== null}
+              held={() => moment.current !== null || reading.current !== null || loading(life.watch)}
               targets={targets}
               debug={debug}
               traversal={traversal}
