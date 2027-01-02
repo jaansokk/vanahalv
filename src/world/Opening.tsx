@@ -5,6 +5,7 @@ import type { WebGPURenderer } from "three/webgpu";
 import { PLATE_WAIT_MS } from "../lib/readiness";
 import { allHere } from "./Awaited";
 import { goesFirst, keepShaders } from "./gpu/keep";
+import { sideBySide, type SideBySide } from "./gpu/sideBySide";
 import { discard, drawnInTurn, standIns } from "./gpu/standIns";
 
 /** How many frames the world is drawn unseen first: by then Elli stands in her place, the picture has come to her, and everyone else is in. */
@@ -58,6 +59,12 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
     },
     [],
   );
+  const making = useRef<SideBySide | null>(null);
+  // Before the first picture, which has many made already.
+  useLayoutEffect(() => {
+    making.current = sideBySide(gl as unknown as WebGPURenderer);
+    return () => making.current?.end();
+  }, [gl]);
   useFrame((_, dt) => {
     if (world.current.of !== of) {
       world.current = { of, drawn: 0, waited: 0, all: null };
@@ -76,8 +83,9 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
       w.all = drawnInTurn(scene, stands.current.now, EACH);
     }
     // Until they are all made, its frames don't count.
-    if (!w.all()) w.drawn = Math.min(w.drawn, FRAMES - 1);
+    if (!w.all() || !making.current?.all()) w.drawn = Math.min(w.drawn, FRAMES - 2);
     else if (w.drawn === FRAMES) {
+      making.current.end();
       discard(stands.current.before);
       stands.current.before = [];
       if (keeps) keepShaders(gl as unknown as WebGPURenderer);
