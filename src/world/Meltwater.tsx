@@ -206,6 +206,7 @@ class Stream {
 
   dispose(): void {
     this.group.removeFromParent();
+    for (const drawn of this.group.children) drawn.dispose();
     for (const g of this.geometries) g.dispose();
   }
 }
