@@ -102,7 +102,7 @@ Scene spots share a layout per view, mirrored and offset deterministically per e
 
 The menu and gallery freeze world time and make the underlying page inert. A service answer already in flight can still update the scene. If dialogue was open, it hides until play resumes. The menu offers Resume, Controls, Language settings, Fullscreen where available, and Dream again during a walk. In a phone's browser the camp's menu also offers [Get the app](#on-a-phones-home-screen). Where [what happens in play is recorded](analytics.md), it also offers Your play data, to read the notice and change the answer. Dream again asks for confirmation before ending an active walk.
 
-Menu buttons support arrows, Home, End, Tab, Enter and Space. Focus stays within the menu and returns to the appropriate control or the playing area when it closes. Text fields keep their input keys. First-scene hints show movement and menu controls, then run and jump, and yield to dialogue.
+Menu buttons support arrows, Home, End, Tab, Enter and Space. On a phone held sideways a list of seven items or more stands in two columns. The up and down arrows and Tab go through it down the one and then the other, as it reads, and the left and right arrows go across to the item most nearly level, as they do between any two buttons side by side. Focus stays within the menu and returns to the appropriate control or the playing area when it closes. Text fields keep their input keys. First-scene hints show movement and menu controls, then run and jump, and yield to dialogue.
 
 See [menu rules](../src/lib/menu.ts), [overlay order](../src/lib/overlays.ts) and [hints](../src/lib/hints.ts).
 
@@ -111,7 +111,7 @@ See [menu rules](../src/lib/menu.ts), [overlay order](../src/lib/overlays.ts) an
 The game has three language modes. **English** and **Estonian** are offered, each showing a Seto original with its reading in that language unless the player chooses to see one of them alone. **Entirely Seto** is prepared and not offered: its interface needs a Seto language specialist's advice first. The dev server previews it with `?lang=seto`, and a build never offers it. English is the default, so the game looks the same until a player chooses another.
 
 - **Reach.** The language covers the menu, the hints and everything the level runtime shows. In the walk, the scene text the service composes stays in English, as do its dream's line, the scene panel, the dialogue, the ending and the error messages. A player who switches the walk to Estonian sees an Estonian menu and hints beside English scenes.
-- **Choosing.** The menu's Language settings list the offered modes by their own names, under The game. Choosing one applies at once, including in the middle of a level, and changes nothing else. The card stays open, so that the player sees the change and can go on to the next setting. A bullet stands before what is chosen. Here and in the menu's list, what the pointer or the keyboard is on turns bold, and nothing moves for it. The choice is kept in the browser's local storage under `vanahalv:language`, apart from any save. `?lang=et` overrides it for the page, and goes along from the camp to the levels and back. The landing page's links have it when that page is in Estonian. A language chosen in the game's menu takes its place in the address.
+- **Choosing.** The menu's Language settings list the offered modes by their own names, under The game. Choosing one applies at once, including in the middle of a level, and changes nothing else. The card stays open, so that the player sees the change and can go on to the next setting. A bullet stands before what is chosen. What the pointer or the keyboard is on only [turns white](#type-and-colour). The choice is kept in the browser's local storage under `vanahalv:language`, apart from any save. `?lang=et` overrides it for the page, and goes along from the camp to the levels and back. The landing page's links have it when that page is in Estonian. A language chosen in the game's menu takes its place in the address.
 - **Quotes from the tale.** In a level the same card also asks how the telling's own words appear. By the owner's decision of 29 December 2026 it is one setting with three choices, kept under `vanahalv:quotes` and overridden for the page by `?quotes`:
 
   | Choice | `?quotes` | A quote | A book |
@@ -124,6 +124,33 @@ The game has three language modes. **English** and **Estonian** are offered, eac
 - **Text.** The [interface copy](../src/lib/language/catalogue.ts) holds every string of the menu, the hints and the level runtime, by language and key, with who wrote each language and the keys a person has reviewed. Estonian is a model's draft, every string unreviewed, and the menu marks it "Draft translation, not yet reviewed". A level keeps its own authored text, its original passages and their readings apart from it. See [Text and languages](../src/lib/level/README.md#text-and-languages).
 - **Missing text.** A string a language lacks shows in English with a small "EN" after it. Hovering it, or a screen reader, says it isn't translated yet. Text carries the `lang` of the language it is in, and an original passage Seto's, `et-x-seto`, pending a specialist's advice.
 - **Passages.** A level shows a passage of the tale once Elli has acted out its moment: the original exactly as the source spells it, its reading in the player's language or either alone, and in the menu both, with who made the reading and its review, its source and its credit. Where its permission covers only the reference, it says why the text isn't shown and gives the source and credit. A level can also put passages in a book that Elli finds, picks up and reads: play waits while the originals' words come up out of smoke, a few at a time, all the book on one page in the top two thirds of the screen, and whole lines of it turn into their reading while the player points at them, which they do by themselves, one after another, until the player has turned one ([books](../src/lib/level/README.md#books)). Real passages go only in [levels made from tellings](../src/lib/level/README.md#levels-made-from-tellings). The invented fixtures carry placeholders.
+
+## Type and colour
+
+The game looks as its landing page does: the same two typefaces in the same weights, the same logotype, and neutral colours for everything that lies over the world. The project's owner decided on 2 January 2027, after trying it on the game's own screens.
+
+**Two typefaces.** Sorts Mill Goudy is the serif (`--serif`) and Ysabeau Office the sans (`--sans`). The game serves both itself, 106 KB in all ([files, sources and licences](../assets/fonts/CREDITS.md)).
+
+| | For | Weight |
+| --- | --- | --- |
+| **Serif** | Headings: a tale's name, **Paused** over the menu's list, the titles of the menu's cards and of the questions | 400, its only one |
+| **Serif** | The tellings' own words and their translations: a quote, a book's page, the passage the camp promises, the menu's passages | 400 |
+| **Sans** | What is said large, from 23 pixels up, such as the camp's line | 200 |
+| **Sans** | Everything else | 300 |
+| **Sans** | What has to stand out in small sizes: the key caps, the lead words of the play-data question | 600 |
+
+- There are no italics, no capitals or small capitals for emphasis, no letter-spacing, and no bold or slant that a browser makes up. Nothing gets bolder under the pointer.
+- The sans looks small for its size, so it is set about an eighth larger than another would be.
+- **Seto marks.** The serif sets the acute after a letter, as in "ma´ panõ", too far from it, and draws straight quotation marks as curly closing ones. So ´, ' and " come from the sans in the serif's lines too, where they stand by their letters and look as the source has them. So does any letter the serif lacks.
+
+**Colours.** `--ink` is to read, `--ink-dim` stands back, and `--highlight`, pure white, is for what is highlighted: a choice under the pointer or with the focus, a focus outline, a lit star, what can be done now. There is no orange and no paper tint in the interface. The fire, the lantern and the windows have the warm colours to themselves. The strongest button on a screen is white with dark words.
+
+- A choice under the pointer or with the focus turns white, and nothing else about it changes. With the keyboard it has an outline too.
+- A dot in front marks the option that is chosen, as in the language settings, and nothing else.
+
+**While a typeface is on its way** the words show in one of the device's own, and change as theirs comes. The lines of a book and of the promised passage are broken by how wide their words are as they are drawn ([serif.ts](../src/ui/serif.ts)), so they are set anew then, and stay as they are if it never comes.
+
+[styles.css](../src/styles.css) has the names, and [a test](../src/styles.test.ts) keeps it to these rules. The logotype stands at the top left of the camp and of the walk ([Logo.tsx](../src/ui/Logo.tsx)). The app's icon keeps its slightly warm letters, as the landing page's has them.
 
 ## Levels
 
@@ -201,7 +228,7 @@ These URL options also work without `?dev`.
 
 ## Hosting
 
-The game is served at `/p/` on every site and in local development, and a site's root is left for a landing page. `npm run build` produces a static client for `/p/`, and `VANAHALV_BASE` builds it for another path. A build only works at the path it was built for. The dev server uses `/p/` too, and sends `/` there with its options, so `localhost:5173/?level=ID` works. The build writes the web app manifests, `manifest.json` and `manifest.et.json`, beside the page for that path. Like the page, they must be asked for anew each time. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service. `VANAHALV_BENCH=1` adds the [measuring mode](../src/world/bench/README.md), for a test site. Leave it out of the public site's build.
+The game is served at `/p/` on every site and in local development, and a site's root is left for a landing page. `npm run build` produces a static client for `/p/`, and `VANAHALV_BASE` builds it for another path. A build only works at the path it was built for. The dev server uses `/p/` too, and sends `/` there with its options, so `localhost:5173/?level=ID` works. The build writes the web app manifests, `manifest.json` and `manifest.et.json`, beside the page for that path. Like the page, they must be asked for anew each time. It also puts the typefaces' licences there, `font-licences.txt`, which have to go with them. The hosted client expects the service on the same origin at `/api`. During local development Vite proxies `/api` to `http://127.0.0.1:8000`, or to `VANAHALV_SERVICE` when set, and `/api/analytics` to `http://127.0.0.1:8010`, or to `VANAHALV_ANALYTICS`. `VITE_ANALYTICS=on` builds in the [analytics](analytics.md). Without it the game asks nothing of that service. `VANAHALV_BENCH=1` adds the [measuring mode](../src/world/bench/README.md), for a test site. Leave it out of the public site's build.
 
 The public game is at [www.vanahalv.ee/p/](https://www.vanahalv.ee/p/), built with [analytics](analytics.md), and has no search service there. [`deploy/deploy.sh`](../deploy/deploy.sh) builds a merged commit and puts it there, keeps three releases and goes back to an earlier one. It needs SSH access to the host. The site's root is the landing page, which has a repository of its own.
 
@@ -209,7 +236,7 @@ The test site serves the 3D game at `/p/` and the text client at `/proto/`. It h
 
 ## Examples and assets
 
-Follow [AGENTS.md](../AGENTS.md) for invented examples, restricted material and licence requirements. The [asset library](../assets/library/README.md) documents the manifest, validation and generated credits. The [backdrops guide](../assets/backdrops/README.md) documents plate variants and generation. See the [heritage credits](../assets/heritage/CREDITS.md) for farm buildings, household props and textile sources.
+Follow [AGENTS.md](../AGENTS.md) for invented examples, restricted material and licence requirements. The [asset library](../assets/library/README.md) documents the manifest, validation and generated credits. The [backdrops guide](../assets/backdrops/README.md) documents plate variants and generation. See the [heritage credits](../assets/heritage/CREDITS.md) for farm buildings, household props and textile sources, and the [typefaces' credits](../assets/fonts/CREDITS.md) for where they come from and what letters they have.
 
 Levels can use 13 farm buildings that Elli walks into: two houses, two animal sheds, three granaries, two smoke saunas, two smithies and two hay barns. Each follows its own recorded building, which the gallery and the heritage credits name, with what was changed and guessed. Their lofts and upper floors are seen, not entered. Most suit a level set in the 1930s, and each says what in it is too new for 1900 or 1875. Give every building of one location the same roof covering: thatch, shingle or plank. The smithies take no thatch, and the saunas no shingle. The smithies' chimneys smoke, by day and night. In winter any of their roofs can have snow on it, thick or thin and patchy. See [Buildings in levels](../src/lib/level/README.md#buildings-in-levels). They await folklore review, so never put them on villains' dwellings beyond the exceptions the credits name.
 
