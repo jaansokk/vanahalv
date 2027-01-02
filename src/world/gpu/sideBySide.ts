@@ -184,7 +184,8 @@ export function sideBySide(renderer: WebGPURenderer): SideBySide {
       const asked = { ...of, multisample: { ...of.multisample } };
       const { vertexProgram, fragmentProgram } = drawn.pipeline;
       const reads = drawn.getBindings().map((b) => backend.bindingUtils._createLayoutEntries(b));
-      return helpers.make({ asked, vertex: vertexProgram.code, fragment: fragmentProgram.code, reads }).then(() => createRenderPipelineAsync.call(device, asked));
+      // Found again at once. Asked for aside, one of many sometimes never came where the helpers had failed.
+      return helpers.make({ asked, vertex: vertexProgram.code, fragment: fragmentProgram.code, reads }).then(() => device.createRenderPipeline(asked));
     };
     try {
       createRenderPipeline.call(backend, drawn, made);

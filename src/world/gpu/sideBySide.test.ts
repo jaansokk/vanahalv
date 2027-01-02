@@ -119,6 +119,33 @@ describe("a world that opens", () => {
     expect([calls, pipelines.isReady(lake)]).toEqual([["aside", "at once"], true]);
   });
 
+  it("has each made in Safari's hidden pages first, and by itself where there are none", async () => {
+    vi.stubGlobal("navigator", { vendor: "Apple Computer, Inc." });
+    const gone = vi.fn();
+    vi.stubGlobal("document", { createElement: () => ({ contentWindow: { navigator: {} }, remove: gone }), body: { append: () => {} } });
+    const made: unknown[] = [];
+    const device = { features: new Set<string>(), createRenderPipeline: (of: { label: string }) => void made.push(of.label), createRenderPipelineAsync: () => Promise.reject(new Error("not aside")) };
+    const shared = { label: "", multisample: {} };
+    const backend = {
+      isWebGPUBackend: true, device, bindingUtils: { _createLayoutEntries: () => [] },
+      createRenderPipeline(drawn: { label: string }, promises: Promise<unknown>[]) {
+        // As three does it, in one object for all.
+        shared.label = drawn.label;
+        promises.push((device.createRenderPipelineAsync as (of: unknown) => Promise<unknown>)(shared));
+        shared.label = "";
+      },
+    };
+    const making = sideBySide({ backend } as unknown as WebGPURenderer);
+    const thing = (label: string) => ({ label, pipeline: { vertexProgram: { code: "" }, fragmentProgram: { code: "" } }, getBindings: () => [] });
+    for (const label of ["fire", "lake"]) backend.createRenderPipeline(thing(label), null as unknown as Promise<unknown>[]);
+    expect([making.all(), made]).toEqual([false, []]);
+    await soon();
+    await soon();
+    expect([making.all(), made]).toEqual([true, ["fire", "lake"]]);
+    making.end();
+    expect(gone).toHaveBeenCalledTimes(4);
+  });
+
   it("leaves in place what has been put before it since, as the measuring mode is", () => {
     vi.stubGlobal("navigator", { vendor: "Google Inc." });
     const calls: unknown[] = [];
