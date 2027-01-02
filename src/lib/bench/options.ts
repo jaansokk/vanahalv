@@ -18,21 +18,27 @@ export interface BenchOptions {
   sharp: number | null;
   /** The most pictures a second, from `&cap=30`. Null is as many as the screen shows. */
   cap: number | null;
+  /** How many hidden pages make the shaders in Safari while a world opens, from `&pages=2`. Null is the game's own number. */
+  pages: number | null;
+  /** Whether no shader made on an earlier visit is used, from `&cold`, so the world opens as on a first one. */
+  cold: boolean;
 }
 
 const ids = (list: string | null): string[] => (list ?? "").split(",").map((p) => p.trim()).filter(Boolean);
 
 /** What is asked for, if it can be had, or null for the game's own. */
 const between = (asked: string | null, least: number, most: number): number | null => {
-  const value = Number(asked);
+  const value = asked ? Number(asked) : NaN;
   return value >= least && value <= most ? value : null;
 };
+
+const whole = (value: number | null): number | null => (value === null ? null : Math.floor(value));
 
 /** Reads `?bench` from the page's query string, or null without it. */
 export function readBenchOptions(search: string): BenchOptions | null {
   const params = new URLSearchParams(search);
   if (!params.has("bench")) return null;
-  return { places: ids(params.get("bench")), solved: ids(params.get("solved")), joined: params.has("joined"), sharp: between(params.get("sharp"), 0.5, 3), cap: between(params.get("cap"), 10, 120) };
+  return { places: ids(params.get("bench")), solved: ids(params.get("solved")), joined: params.has("joined"), sharp: between(params.get("sharp"), 0.5, 3), cap: between(params.get("cap"), 10, 120), pages: whole(between(params.get("pages"), 0, 8)), cold: params.has("cold") };
 }
 
 /** What a run over several places has measured so far, kept across the page's reloads for the same address. */

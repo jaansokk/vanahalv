@@ -1,7 +1,7 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DREAM, live, presetFor, stepLive } from "./lib/atmosphere";
 import { backdropUrl } from "./lib/assets";
 import { DEFAULT_PLATE, isPlate, nextPlate, plateImage } from "./lib/backdrops";
@@ -41,6 +41,7 @@ import { Fire } from "./world/Fire";
 import { BENCH } from "./world/bench/mode";
 import { FIRE_POSITION, Foreground, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
+import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Opening } from "./world/Opening";
 import { Camp } from "./world/Props";
@@ -463,7 +464,7 @@ export function App() {
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
-        <Suspense fallback={null}>
+        <LoadModels urls={[]}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />
           <Backdrop mode={mode} plate={plate} time={moment.time} ahead={ahead} settling={settling} />
@@ -502,7 +503,7 @@ export function App() {
           <WorldClock redraw={menu !== null} />
           {/* The menu leads back to the camp with no veil, so its shaders stay made from the first time on. */}
           <Opening of={built} keeps={mode === "dream"} onOpen={onOpen} />
-        </Suspense>
+        </LoadModels>
         {showStats && <Stats />}
         {BENCH && <BENCH.Probe />}
       </Canvas>

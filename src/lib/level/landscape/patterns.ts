@@ -16,7 +16,8 @@ const fract = (v: number): number => v - Math.floor(v);
 
 /** A number from 0 to 1 for each point of a plane: `hash2` of ../../../world/gpu/tsl.ts. */
 export function hash2(x: number, y: number): number {
-  const [a, b] = [fract(x * 0.1031), fract(y * 0.1031)];
+  const a = fract(x * 0.1031);
+  const b = fract(y * 0.1031);
   const d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
   return fract((a + b + 2 * d) * (a + d));
 }
@@ -34,32 +35,45 @@ export function cellNumbers(): Float32Array {
 /**
  * Pebbles, one to a cell, lying out of line and of many sizes: at each point how high the one there stands, and
  * a number of its own. Where two meet the higher is seen. 0 to 255 is a height from `UNDER` the ground to a
- * pebble's top, and a number from 0 to 1.
+ * pebble's top, and a number from 0 to 1. It has four million points, so its loops make no lists on the way.
  */
 export function pebblePicture(): Uint8Array {
   const side = CELLS * POINTS;
-  const [high, own] = [new Float32Array(side * side).fill(-UNDER), new Float32Array(side * side)];
+  const high = new Float32Array(side * side).fill(-UNDER);
+  const own = new Float32Array(side * side);
+  // A point of the picture lies in the middle of its own small square.
+  const first = (middle: number, reach: number) => Math.ceil((middle - reach) * POINTS - 0.5);
+  const last = (middle: number, reach: number) => Math.floor((middle + reach) * POINTS - 0.5);
   for (let j = 0; j < CELLS; j++)
     for (let i = 0; i < CELLS; i++) {
-      const [x, y] = [cellOf(i), cellOf(j)];
+      const x = cellOf(i);
+      const y = cellOf(j);
       const its = hash2(x + 7.3, y + 7.3);
-      const middle = [i + 0.5 + (hash2(x, y) - 0.5) * 0.8, j + 0.5 + (hash2(x + 19.7, y + 19.7) - 0.5) * 0.8] as const;
+      const middleX = i + 0.5 + (hash2(x, y) - 0.5) * 0.8;
+      const middleY = j + 0.5 + (hash2(x + 19.7, y + 19.7) - 0.5) * 0.8;
       const size = its * its * 0.24 + 0.05;
       const narrow = its * 0.6 + 0.7;
-      const wide = Math.sqrt(size * (1 + UNDER));
-      const reach = [wide / narrow, wide] as const;
-      // A point of the picture lies in the middle of its own small square.
-      const first = (k: 0 | 1) => Math.ceil((middle[k] - reach[k]) * POINTS - 0.5);
-      const last = (k: 0 | 1) => Math.floor((middle[k] + reach[k]) * POINTS - 0.5);
-      for (let v = first(1); v <= last(1); v++)
-        for (let u = first(0); u <= last(0); u++) {
-          const [dx, dy] = [((u + 0.5) / POINTS - middle[0]) * narrow, (v + 0.5) / POINTS - middle[1]];
+      const reach = Math.sqrt(size * (1 + UNDER));
+      const toU = last(middleX, reach / narrow);
+      const toV = last(middleY, reach);
+      for (let v = first(middleY, reach); v <= toV; v++) {
+        const row = ((v + side) % side) * side;
+        const dy = (v + 0.5) / POINTS - middleY;
+        for (let u = first(middleX, reach / narrow); u <= toU; u++) {
+          const dx = ((u + 0.5) / POINTS - middleX) * narrow;
           const h = 1 - (dx * dx + dy * dy) / size;
-          const at = ((v + side) % side) * side + ((u + side) % side);
-          if (h > high[at]!) [high[at], own[at]] = [h, its];
+          const at = row + ((u + side) % side);
+          if (h > high[at]!) {
+            high[at] = h;
+            own[at] = its;
+          }
         }
+      }
     }
   const out = new Uint8Array(side * side * 2);
-  for (let k = 0; k < side * side; k++) [out[k * 2], out[k * 2 + 1]] = [Math.round(((high[k]! + UNDER) / (1 + UNDER)) * 255), Math.round(own[k]! * 255)];
+  for (let k = 0; k < side * side; k++) {
+    out[k * 2] = Math.round(((high[k]! + UNDER) / (1 + UNDER)) * 255);
+    out[k * 2 + 1] = Math.round(own[k]! * 255);
+  }
   return out;
 }

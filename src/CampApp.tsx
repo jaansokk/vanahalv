@@ -6,7 +6,7 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { analytics, useAnswer } from "./analytics";
 import { canFullscreen, useAppLanguage, visitor } from "./installing";
 import { offersInstall } from "./lib/app/install";
@@ -42,6 +42,7 @@ import { ElliPlayer } from "./world/ElliPlayer";
 import { Fire } from "./world/Fire";
 import { FIRE_POSITION, Forest, Grass, Ground } from "./world/Forest";
 import { LANTERN_POSITION, Lantern } from "./world/Lantern";
+import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Opening } from "./world/Opening";
 import { Camp } from "./world/Props";
@@ -156,7 +157,7 @@ export default function CampApp() {
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
-        <Suspense fallback={null}>
+        <LoadModels urls={[]}>
           <AtmosphereDriver mode="dream" view="iso" target={DREAM} settling={false} />
           <Sky mode="dream" />
           <Backdrop mode="dream" plate={DEFAULT_PLATE} time="night" ahead={null} settling={false} />
@@ -175,7 +176,7 @@ export default function CampApp() {
           <Effects plays={menu === null} />
           <WorldClock redraw={menu !== null} />
           <Opening onOpen={onOpen} />
-        </Suspense>
+        </LoadModels>
         {showStats && <Stats />}
       </Canvas>
       <div ref={covered}>

@@ -13,7 +13,7 @@ interface Point {
 /** How near one another a smoothed line's points lie, in metres. */
 const STEP = 0.5;
 /** The side of the squares its pieces are sorted into, so that finding the nearest looks at few. */
-const CELL = 8;
+const CELL = 4;
 
 /** The line through `spots` with its corners rounded off (a centripetal Catmull-Rom curve), as points close together. */
 export function smoothLine(spots: readonly Spot[]): Point[] {
@@ -67,15 +67,18 @@ export interface Track {
   near(x: number, z: number): Nearest | null;
 }
 
+/** One whole number for each square, quicker to look up than the two as words. */
+const squareOf = (cx: number, cz: number) => (cx + 0x4000) * 0x8000 + cz + 0x4000;
+
 export function track(spots: readonly Spot[], reach: number): Track {
   const points = smoothLine(spots);
-  const cells = new Map<string, number[]>();
+  const cells = new Map<number, number[]>();
   const put = (i: number, a: Point, b: Point) => {
     const lo = (u: number, v: number) => Math.floor((Math.min(u, v) - reach) / CELL);
     const hi = (u: number, v: number) => Math.floor((Math.max(u, v) + reach) / CELL);
     for (let cx = lo(a.x, b.x); cx <= hi(a.x, b.x); cx++) {
       for (let cz = lo(a.z, b.z); cz <= hi(a.z, b.z); cz++) {
-        const key = `${cx},${cz}`;
+        const key = squareOf(cx, cz);
         const cell = cells.get(key);
         if (cell) cell.push(i);
         else cells.set(key, [i]);
@@ -92,10 +95,12 @@ export function track(spots: readonly Spot[], reach: number): Track {
     points,
     length,
     near(x, z) {
-      const cell = cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+      const cell = cells.get(squareOf(Math.floor(x / CELL), Math.floor(z / CELL)));
       if (!cell) return null;
       let best = reach * reach;
-      let found: Nearest | null = null;
+      let found = false;
+      let side = 0;
+      let y = 0;
       for (const i of cell) {
         const a = points[i]!;
         const b = points[i + 1] ?? a;
@@ -108,10 +113,13 @@ export function track(spots: readonly Spot[], reach: number): Track {
         const d2 = ex * ex + ez * ez;
         if (d2 > best) continue;
         best = d2;
-        const away = Math.sqrt(d2);
-        found = { away, side: dx * ez - dz * ex < 0 ? -away : away, y: a.y + (b.y - a.y) * t };
+        found = true;
+        side = dx * ez - dz * ex;
+        y = a.y + (b.y - a.y) * t;
       }
-      return found;
+      if (!found) return null;
+      const away = Math.sqrt(best);
+      return { away, side: side < 0 ? -away : away, y };
     },
   };
 }
