@@ -50,12 +50,12 @@ const HandedThing = memo(function HandedThing({ module, def, state }: { module: 
   const placed = useRef(false);
   const by = borneIn(module, def.id, state.state)?.by ?? null;
   useEffect(() => {
-    const [g, own] = [ref.current, faded.current];
+    const [g, own, from] = [ref.current, faded.current, home.current];
     if (g) willWear(g, seeThrough, ...(def.carry ? [inGlow] : []));
     return () => {
       if (g) fadeWith(g, 1, own);
-      // From Elli's hand, where React didn't put it.
-      g?.removeFromParent();
+      // From Elli's hand, where React didn't put it, and back to where it did: strict mode goes on with it.
+      if (g) from?.add(g);
       handsNow.delete(def.id);
     };
   }, [def]);

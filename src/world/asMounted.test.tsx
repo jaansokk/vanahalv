@@ -65,7 +65,9 @@ describe("what comes into the world in play", () => {
     const { put, scene, frame } = await world();
     const show = (place: unknown) =>
       put(
-        <LevelObjects module={module} world={has("basket", place)} />,
+        <StrictMode>
+          <LevelObjects module={module} world={has("basket", place)} />
+        </StrictMode>,
       );
     for (const x of [5, 7]) {
       playerState.held = new Vector3(x, 0.8, 1);

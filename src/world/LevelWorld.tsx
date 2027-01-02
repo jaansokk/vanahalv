@@ -419,11 +419,12 @@ function Carried({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   const placed = useRef(false);
   // It is drawn before its first frame, so it is laid in her hands as it is mounted. Hung from her hand, it is no
-  // longer where React put it, so it is taken from there.
+  // longer where React put it, so it goes back there for React to take it away, or to mount it again as strict mode does.
   useLayoutEffect(() => {
     const g = ref.current!;
+    const home = g.parent;
     placed.current = carry(g, false);
-    return () => void g.removeFromParent();
+    return () => void home?.add(g);
   }, []);
   useFrame(() => {
     if (ref.current) placed.current = carry(ref.current, placed.current);
