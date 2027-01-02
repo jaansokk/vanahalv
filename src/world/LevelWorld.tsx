@@ -555,11 +555,12 @@ const wearsLater = (def: ObjectDef) => (g: Group | null) => {
 /**
  * What isn't in the level as it opens and may come into it: the objects that are away or hidden now, and a dead
  * end's stone. Mounted out of sight for as long as the level opens, so that their shaders are made with all the
- * others (./gpu/standIns.ts), and not as Elli first sees them.
+ * others (./gpu/standIns.ts), and not as Elli first sees them. Their materials outlive them: the stand-ins wear
+ * them, and keep the shaders by it.
  */
 export function LevelToCome({ module, world }: { module: LevelModule; world: WorldState }) {
   return (
-    <group visible={false}>
+    <group visible={false} dispose={null}>
       {(module.objects ?? []).map((def) => {
         const state = world.objects[def.id]!;
         return (

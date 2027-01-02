@@ -3,7 +3,7 @@
 // by, so it lasts as long for every player, and a pause freezes it. Pure, so it can be tested.
 // ../../world/Meltwater.tsx and ../../world/ice.ts draw it. See ./README.md, Staged moments.
 
-import type { BeatDef, Spot } from "./contract";
+import type { BeatDef, Id, LevelModule, Spot } from "./contract";
 
 /** The trial values: shares of the time a melting takes, metres, and seconds. */
 export const MELTING = Object.freeze({
@@ -81,6 +81,12 @@ export function elliWater(begun: readonly BeatDef[], at: number): Water | null {
     if (b.elli?.melt && !melt) melt = { seconds: b.seconds, at: into, to: b.elli.melt, clears: clear === undefined };
   });
   return waterOf(clear, melt);
+}
+
+/** Everyone whom a staged moment of the level may turn to water: companions, and "elli". */
+export function whoMelts(module: Pick<LevelModule, "moments">): ReadonlySet<Id> {
+  const beats = (module.moments ?? []).flatMap((m) => m.beats);
+  return new Set(beats.flatMap((b) => [...(b.clear ?? []), ...Object.keys(b.melt ?? {}), ...(b.elli?.clear || b.elli?.melt ? ["elli"] : [])]));
 }
 
 /** A point of the way water runs, on the ground, and half as wide as it is there. */

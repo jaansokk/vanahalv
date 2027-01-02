@@ -1,4 +1,4 @@
-import { Bone, BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshStandardMaterial, Points, PointsMaterial, Scene, Skeleton, SkinnedMesh, type Material, type Object3D } from "three";
+import { Bone, BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshStandardMaterial, Points, PointsMaterial, Scene, Skeleton, SkinnedMesh, type Material, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { sampleBurst } from "../Burst";
 import { faderOf } from "../faders";
@@ -105,6 +105,12 @@ describe("what stands in for a level's things while it opens", () => {
     expect(position!.data).toBe(normal!.data);
     expect(position!.data).toMatchObject({ stride: 8, count: 3 });
     expect([position!.offset, normal!.offset, normal!.normalized, normal!.array.constructor]).toEqual([0, 4, true, Int8Array]);
+  });
+
+  it("has one of what is laid out for each time a thing is drawn, as the prints in snow are", () => {
+    const g = new InstancedBufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(12), 3)).setAttribute("spot", new InterleavedBufferAttribute(new InstancedInterleavedBuffer(new Float32Array(90), 9), 4, 0));
+    const { spot } = (standIns(scene(new Mesh(g, new MeshStandardMaterial())))[0] as Mesh).geometry.attributes as Record<string, InterleavedBufferAttribute>;
+    expect(spot!.data).toMatchObject({ isInstancedInterleavedBuffer: true, stride: 9, count: 1 });
   });
 
   it("is put in a few at a time, and is gone once all have been drawn", () => {

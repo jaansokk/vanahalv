@@ -22,7 +22,7 @@ import type { Water } from "../../lib/level/melting";
 import { ahead } from "../ahead";
 import type { Look } from "../GalleryPane";
 import { willWear } from "../gpu/standIns";
-import { Icing } from "../ice";
+import { Icing, mayMelt } from "../ice";
 import { MUTED } from "../libraryModel";
 import { seeThrough, showsBy } from "../seeThrough";
 import { materialOf } from "./materials";
@@ -70,6 +70,8 @@ export interface PersonProps {
   /** How tall it stands here, in metres. */
   height: number;
   motion: () => PersonMotion;
+  /** Whether it may turn to water here, so that what it wears then is ready. */
+  melts?: boolean;
   /** Told each frame of their bones as they are drawn, whose places `to` takes into the world. */
   drawn?: (bones: ReadonlyMap<string, Object3D>, to: Matrix4) => void;
 }
@@ -166,7 +168,7 @@ export function Person({ id, ...how }: PersonProps) {
   return <Standing figure={figure} {...how} />;
 }
 
-function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
+function Standing({ figure, look, tone = figure.kind, height, motion, melts = false, drawn }: Omit<PersonProps, "id"> & { figure: MadeFigure }) {
   const body = useGLTF(bodyUrl);
   const { animations } = useGLTF(clipsUrl);
   const person = useMemo(() => personOf(figure, body.scene, animations as AnimationClip[]), [figure, body.scene, animations]);
@@ -193,6 +195,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, drawn }: O
     willWear(copy.mesh, seeThrough);
     return () => void icing.step(null, () => null);
   }, [copy, icing, material]);
+  useEffect(() => (melts ? mayMelt(() => copy.mesh) : undefined), [copy, melts]);
 
   useFrame((_, rawDt) => {
     const now = ask.current();
