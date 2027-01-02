@@ -8,7 +8,6 @@ import {
   Mesh,
   MirroredRepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
   type Texture,
 } from "three";
 import { NodeMaterial } from "three/webgpu";
@@ -20,6 +19,7 @@ import { easeStep } from "../lib/move";
 import { backdropImages } from "../lib/readiness";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { ease, tsl, type N } from "./gpu/tsl";
+import { loadPicture } from "./picture";
 
 const { Fn, float, max, mix, texture, uniform, uv, vec2, vec4 } = tsl;
 
@@ -116,14 +116,13 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
     loaded.current = false;
     // The move between scenes waits for the band of the next scene's plate (../lib/readiness).
     backdropImages.loading(url);
-    const map = new TextureLoader().load(
+    const map = loadPicture(
       url,
       () => {
         loaded.current = true;
         backdropImages.settle(url, "loaded");
         onLoaded?.(url);
       },
-      undefined,
       () => {
         backdropImages.settle(url, "failed");
         onFailed(url);
