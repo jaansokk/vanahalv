@@ -1407,7 +1407,8 @@ kbd {
    blurred, and a short list in the game's own serif, like the dream's choices. Over the panels
    and the gallery's place, under the veil of a move. */
 .menu,
-.turn-phone {
+.turn-phone,
+.lost-picture {
   position: fixed;
   inset: 0;
   z-index: 46;
@@ -1425,8 +1426,9 @@ kbd {
 }
 
 /* What a phone held upright shows in its place: the phone and the arrow in the middle, and the words
-   under them. */
-.turn-phone {
+   under them. What stands in the game's place where its picture is gone has the same words and a button. */
+.turn-phone,
+.lost-picture {
   text-align: center;
   text-wrap: balance;
 }
@@ -1441,13 +1443,15 @@ kbd {
   stroke-linejoin: round;
 }
 
-.turn-phone p {
+.turn-phone p,
+.lost-picture p {
   max-width: 300px;
   margin: 22px auto 0;
   font: 26px/1.25 var(--serif);
 }
 
-.turn-phone .turn-phone-locked {
+.turn-phone .turn-phone-locked,
+.lost-picture .lost-picture-note {
   max-width: 260px;
   margin-top: 12px;
   font: 14px/1.45 var(--sans);
@@ -1712,7 +1716,8 @@ kbd {
   margin-top: 18px;
 }
 
-.ask-answers button {
+.ask-answers button,
+.lost-picture button {
   min-height: 48px;
   padding: 10px 14px;
   font: 500 15px/1.25 var(--sans);
@@ -1723,15 +1728,27 @@ kbd {
   cursor: pointer;
 }
 
-.ask-answers .ask-yes {
+.ask-answers .ask-yes,
+.lost-picture button {
   color: #14100a;
   background: var(--ember);
   border-color: var(--ember);
   text-shadow: none;
 }
 
-.ask-answers button:hover {
+.ask-answers button:hover,
+.lost-picture button:hover {
   border-color: var(--ink);
+}
+
+.lost-picture button {
+  margin-top: 26px;
+  padding-inline: 30px;
+}
+
+.lost-picture button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* On a phone held sideways. */
@@ -1779,6 +1796,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .menu,
   .turn-phone,
+  .lost-picture,
   .hints {
     animation: none;
   }

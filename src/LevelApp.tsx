@@ -148,6 +148,7 @@ import { askForPhotos } from "./world/surface";
 import { presses } from "./world/touch";
 import { createTraversal, dropReach, type PoseNote, type TraversalSetup } from "./world/traverse";
 import { Opening } from "./world/Opening";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -1679,6 +1680,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
         <LoadModels urls={urls} onFailed={onModelFailed} meanwhile={meanwhile}>
           <GlInfo into={glRef} />
           <DayClock daylight={daylight} settling={shown?.phase === "dark"} onTurned={onTurned} />

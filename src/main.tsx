@@ -2,8 +2,11 @@ import { StrictMode, Suspense, lazy, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import "./installing";
 import { screenOf, type Screen } from "./lib/journey/address";
+import { localStore, startLanguage } from "./lib/language/preference";
 import { readLevelOptions } from "./lib/level/options";
+import { onAsk, tryAgain } from "./lost";
 import { DreamTitle } from "./ui/DreamTitle";
+import { LostPicture } from "./ui/LostPicture";
 import "./styles.css";
 
 // Each screen loads only when the page's address opens it (./lib/journey/address.ts).
@@ -29,9 +32,15 @@ const SCREENS: Record<Screen, () => ReactElement> = {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
-createRoot(root).render(
+const page = createRoot(root);
+page.render(
   <StrictMode>
     <Suspense fallback={null}>{SCREENS[screenOf(window.location.search)]()}</Suspense>
     {levelOptions.dream && levelOptions.level && <DreamTitle level={levelOptions.level} lang={levelOptions.lang} />}
   </StrictMode>,
 );
+// The whole game makes way, so that nothing of it goes on or asks for the graphics behind the message.
+onAsk(() => {
+  const language = startLanguage(new URLSearchParams(window.location.search).get("lang"), localStore(), import.meta.env.DEV);
+  page.render(<LostPicture mode={language} onAgain={tryAgain} />);
+});

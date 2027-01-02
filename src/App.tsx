@@ -48,6 +48,7 @@ import { Camp } from "./world/Props";
 import { Rain } from "./world/Rain";
 import { SceneStage, type BarHandle } from "./world/SceneStage";
 import { StageScenery } from "./world/StageScenery";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -464,6 +465,7 @@ export function App() {
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={BENCH?.ratio.now ?? [1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
         <LoadModels urls={[]}>
           <AtmosphereDriver mode={mode} view={view} target={mode === "dream" ? DREAM : sceneLight} settling={settling} />
           <Sky mode={mode} />

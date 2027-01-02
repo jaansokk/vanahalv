@@ -46,6 +46,7 @@ import { LoadModels } from "./world/LoadModels";
 import { Mist } from "./world/Mist";
 import { Opening } from "./world/Opening";
 import { Camp } from "./world/Props";
+import { WatchGraphics } from "./world/WatchGraphics";
 import { WorldClock } from "./world/WorldClock";
 
 const params = new URLSearchParams(window.location.search);
@@ -157,6 +158,7 @@ export default function CampApp() {
   return (
     <>
       <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} frameloop="never" camera={{ fov: 36, near: 0.1, far: 400, position: [6, 2, 9] }} className="level-world" data-open={open}>
+        <WatchGraphics />
         <LoadModels urls={[]}>
           <AtmosphereDriver mode="dream" view="iso" target={DREAM} settling={false} />
           <Sky mode="dream" />
