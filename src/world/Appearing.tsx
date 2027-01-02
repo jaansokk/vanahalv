@@ -4,7 +4,6 @@ import { Box3, Color, Group, Mesh, MeshStandardMaterial, Vector3, type Material 
 import { APPEARS, appearing, puff } from "../lib/level/bursts";
 import type { ObjectDef } from "../lib/level/contract";
 import { Burst } from "./Burst";
-import { willWear } from "./gpu/standIns";
 
 // A thing that comes out of a puff of smoke, all light at first (../lib/level/contract.ts
 // `ObjectDef.appears`). Only how it is drawn: for the rules it is there from the first.
@@ -53,7 +52,6 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     ghosts.current = null;
   };
   useEffect(() => end, []);
-  useEffect(() => void (ref.current && willWear(ref.current, ghostOf)), []);
   useFrame((_, dt) => {
     const g = ref.current;
     if (due.current) {

@@ -1,6 +1,6 @@
 // Every material the game draws with in a level can be built into a shader, and does each thing once.
 
-import { DataTexture, Texture, type CanvasTexture, type Material } from "three";
+import { DataTexture, MeshStandardMaterial, Texture, type CanvasTexture, type Material } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
 import { skyMaterial } from "../Atmosphere";
@@ -8,13 +8,22 @@ import { bandMaterial } from "../Backdrop";
 import { grainMaterial } from "../Burst";
 import { clothingMaterial } from "../Elli";
 import { glowMaterial } from "../glow";
+import { iceBelow, ownAbove } from "../ice";
 import { groundMaterial } from "../landscape/groundMaterial";
 import { waterMaterial } from "../landscape/Landscape";
 import { grassMaterial, leafMaterial } from "../landscape/plants";
+import { iceMaterial } from "../LevelIce";
+import { wetMaterial } from "../LevelSweeps";
+import { trackMaterial } from "../LevelTracks";
 import { materialOf, lightMaterial } from "../made/materials";
+import { ringMaterial, runMaterial } from "../Meltwater";
 import { mistMaterial } from "../Mist";
+import { rainMaterial } from "../Rain";
 import { surfaces } from "../surface";
 import { built, complaints, type Extra } from "./building";
+
+// It listens to the page's keys, and there is no page here.
+vi.mock("../input", () => ({ playerState: {} }));
 
 beforeAll(() => {
   // Pictures are only asked for here, and never come.
@@ -75,5 +84,44 @@ describe("the materials of a level, built for WebGPU", () => {
     for (const low of [undefined, "behind-land", "open"] as const) sound(bandMaterial(new DataTexture(new Uint8Array(4), 1, 1), 2, true, low).m);
     sound(mistMaterial().m, { aOffset: 3, aScale: 1, aSeed: 1 });
     sound(grainMaterial().m, { aFrom: 3, aDrifts: 3, aGoes: 4, aIs: 4, aTone: 4 });
+  });
+
+  it("what sweeps, wet and dry", () => {
+    const { m } = wetMaterial({ length: 3.3 });
+    const { fragment } = sound(m, { color: 3 });
+    // Its bumps are read at three spots, and its coat and its glint lie on the surface without them.
+    expect(calls(fragment, "textureSample")).toBe(3);
+    expect(fragment).toContain("discard");
+  });
+
+  it("prints in snow", () => {
+    sound(trackMaterial(), { spot: 4, shape: 3, rises: 2 });
+  });
+
+  it("rain", () => {
+    sound(rainMaterial().m, { aOffset: 3, aSeed: 1 });
+  });
+
+  it.each([[0, false], [2, true], [4, false]])("a sheet of ice that gives back %i sources, with a leaf %s", (mirrors, leaf) => {
+    const sheet = { at: { x: 1, z: 2 }, half: { x: 2, z: 1 }, top: 0, seed: 0.3 } as Parameters<typeof iceMaterial>[0];
+    const { fragment } = sound(iceMaterial(sheet, mirrors, leaf ? { x: 1, z: 2 } : undefined).m, { rim: 1 });
+    // Its noise is read. Only its bubbles are worked out at each point.
+    expect(calls(fragment, "noise2")).toBe(0);
+    expect(calls(fragment, "hash2")).toBe(4);
+  });
+
+  it("whoever turns to water, in any clothes, and the ice of them", () => {
+    for (const worn of [new MeshStandardMaterial(), clothingMaterial().material, materialOf("linen")]) {
+      const { vertex } = sound(ownAbove(worn), { grain: 4 });
+      expect(vertex).toContain("iceAt");
+    }
+    const { fragment } = sound(iceBelow());
+    // Where it ends is worked out once for its colour and for the light in it: two noises, and six for what is in it.
+    expect(calls(fragment, "sNoise")).toBe(8);
+  });
+
+  it("their water and its rings", () => {
+    sound(runMaterial(), { run: 3 });
+    sound(ringMaterial());
   });
 });

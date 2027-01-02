@@ -4,6 +4,7 @@ import { Euler, Matrix4, Mesh, Quaternion, Vector3, type Group, type Material } 
 import { borneIn, everBorne, HANDS_S } from "../lib/level/bearing";
 import type { Id, LevelModule, ObjectDef, ObjectState, WorldState } from "../lib/level/contract";
 import { ghostOf } from "./Appearing";
+import { inGlow } from "./glow";
 import { willWear } from "./gpu/standIns";
 import { bearers, HANDS_LATE, handsNow } from "./inHands";
 import { playerState } from "./input";
@@ -58,14 +59,14 @@ function HandedThing({ module, def, state }: { module: LevelModule; def: ObjectD
   const by = borneIn(module, def.id, state.state)?.by ?? null;
   useEffect(() => {
     const [g, own] = [ref.current, ghosts.current];
-    if (g) willWear(g, ghostOf);
+    if (g) willWear(g, ghostOf, ...(def.carry ? [inGlow] : []));
     return () => {
       if (g) fadeWith(g, 1, own);
       // From Elli's hand, where React didn't put it.
       g?.removeFromParent();
       handsNow.delete(def.id);
     };
-  }, [def.id]);
+  }, [def]);
   useFrame((_, rawDt) => {
     const g = ref.current;
     if (!g) return;

@@ -2,7 +2,7 @@
 // the water, with nothing left over and nothing jumping on the way.
 import { describe, expect, it } from "vitest";
 import type { BeatDef } from "./contract";
-import { MELTING, elliWater, runOf, runnel, startOf, waterOf } from "./melting";
+import { MELTING, elliWater, runOf, runnel, startOf, waterOf, whoMelts } from "./melting";
 
 const POOL = { x: 3, y: -0.1, z: 1 };
 
@@ -55,6 +55,14 @@ describe("someone who turns to water", () => {
     expect(on(3, 1)).toMatchObject({ clear: 1, melt: 0.5, to: POOL });
     expect(on(4, 0.5)).toMatchObject({ melt: 1 });
     expect(on(4, 0.5)!.since).toBeCloseTo(2.5 - 2 * MELTING.reaches);
+  });
+
+  it("is known before play from the level's moments, whoever it is", () => {
+    const moment = (id: string, ...beats: BeatDef[]) => ({ id, beats });
+    expect(whoMelts({})).toEqual(new Set());
+    expect(whoMelts({ moments: [moment("a", { seconds: 1, elli: { face: POOL } })] })).toEqual(new Set());
+    const melts = { moments: [moment("a", { seconds: 1, clear: ["anne"] }, { seconds: 1, melt: { anne: POOL, mart: POOL } }), moment("b", { seconds: 1, elli: { melt: POOL } })] };
+    expect(whoMelts(melts)).toEqual(new Set(["anne", "mart", "elli"]));
   });
 });
 

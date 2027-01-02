@@ -40,6 +40,9 @@ Object.assign(glowMaterial, {
 glowMaterial.fragmentNode = vec4(light.colour, light.strength.mul(mix(light.fill, light.rim, pow(abs(dot(normalViewGeometry, positionViewDirection)).oneMinus(), 2))));
 glowMaterial.visible = false;
 
+/** The glow, as what whatever Elli carries will wear (./gpu/standIns.ts `willWear`). */
+export const inGlow = (): NodeMaterial => glowMaterial;
+
 /** Gives the glow its colour, a CSS colour, and how opaque its fill and its rim are at full strength. */
 export function tuneGlow({ colour, fill, rim }: { colour: string; fill: number; rim: number }) {
   light.colour.value.set(colour);
