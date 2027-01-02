@@ -8,7 +8,7 @@ import type { Enactment, PassageDef } from "@vanahalv/level";
 const REF = "ERA II 173, 126,127/9 (2), 1938";
 const CREDIT = "Told by Marija Sootalu, written down by Anna Tammeorg. Estonian Folklore Archives, Estonian Literary Museum";
 
-const REVIEW = { status: "reviewed", by: "Jaan Sokk", on: "2026-12-31" } as const;
+const REVIEW = { status: "reviewed", by: "Jaan Sokk", on: "2027-01-02" } as const;
 
 const page = (id: string, original: string, en: readonly string[], et: readonly string[], after?: Enactment, longer?: number): PassageDef => {
   const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: REVIEW });
@@ -32,7 +32,7 @@ export const PASSAGES: readonly PassageDef[] = [
   page("i-wont", "no´ ka ma anna´ai.", ["I won’t give you any now either."], ["Nüüd ka ma ei anna."], { solved: "refused" }),
   page("angels", "Vaenõ veli läts mano ja näk´i õt nuu´ olli´ hingli´.", ["The poor brother went closer and saw they were angels."], ["Vaene vend läks lähemale ja nägi, et need olid inglid."], { solved: "asked" }),
   page("one-ember", "angõ hot üts hüdsekenegi", ["give me just one little ember"], ["andke kas või üks söeke"], { solved: "asked" }),
-  page("lift-your-shirt", "võta särgi siil üles, ma´ panõ.", ["Lift your shirt hem. I’ll put them in."], ["Tõsta särgisaba üles, ma panen."], { solved: "asked" }),
+  page("lift-your-shirt", "võta särgi siil üles, ma´ panõ.", ["Lift your shirt hem. I’ll put the embers in."], ["Tõsta särgisaba üles, ma panen söed sinna."], { solved: "asked" }),
   page("scatter-them", "ku´ sa´ kodo läät sis puista hüdse kest põrmadut", ["when you get home, scatter the coals in the middle of the floor"], ["kui sa koju jõuad, puista söed keset põrandat"], { solved: "gift" }),
   page("what-trick", "mis timp sõõ om.", ["What sort of trick is this?"], ["Mis vigur see on?"], { solved: "coals-down" }),
   page("light-a-fire", "hüdsekese pangõ mullõ tuli palama.", ["Little coals, light a fire for me."], ["Söekesed, süüdake mulle tuli."], { solved: "fire-lit" }),

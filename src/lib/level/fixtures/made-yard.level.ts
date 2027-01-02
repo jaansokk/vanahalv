@@ -273,12 +273,12 @@ const PEOPLE: readonly Person[] = [
   ["thumb-man", "the man as big as a thumb", "pöidlapikkune mees", -13.4, 4.6, undefined, 60],
   // The devils stand on the green, by themselves.
   ["devil", "the devil", "vanahalv", 220.5, 4, "sleep", 40],
-  ["devil-small", "the shrunken devil", "kokkutõmbunud vanahalv", 222.3, 3.4, undefined, 40],
-  ["devil-three", "the devil with three heads", "kolme peaga vanahalv", 223, 5.8, "strike", 40],
-  ["devil-six", "the devil with six heads", "kuue peaga vanahalv", 220.4, 8.2, undefined, 40],
-  ["devil-twelve", "the devil with twelve heads", "kaheteistkümne peaga vanahalv", 224.4, 10.4, undefined, 40],
+  ["devil-small", "the shrunken devil", "kokkutõmbunud vanapagan", 222.3, 3.4, undefined, 40],
+  ["devil-three", "the devil with three heads", "kolme peaga vanapagan", 223, 5.8, "strike", 40],
+  ["devil-six", "the devil with six heads", "kuue peaga vanapagan", 220.4, 8.2, undefined, 40],
+  ["devil-twelve", "the devil with twelve heads", "kaheteistkümne peaga vanapagan", 224.4, 10.4, undefined, 40],
   ["stepmother", "the stepmother", "võõrasema", 219.8, -6.5, "reach", 30],
-  ["stepmother-devil", "the devil in the stepmother's clothes", "vanahalv võõrasema riietes", 222, -6.5, undefined, 30],
+  ["stepmother-devil", "the devil in the stepmother's clothes", "vanapagan võõrasema riietes", 222, -6.5, undefined, 30],
 ];
 
 const placed = [

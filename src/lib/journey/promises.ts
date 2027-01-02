@@ -1,13 +1,16 @@
 // The passages the paths promise their last tellings with, chosen by the project's owner on 31 December
 // 2026. Each stops just before its telling's decisive moment. The originals are exactly as the archive's
-// texts spell them. The readings were drafted by a model and no person has reviewed them yet. They are
-// cut where the original's own phrases end, so that the camp's lines turn like a book's.
+// texts spell them. The readings were drafted by a model. Each says whether a person has reviewed it, and one
+// joined from a level's pages is reviewed if the pages are. They are cut where the original's own phrases
+// end, so that the camp's lines turn like a book's.
 
-import type { PassageDef, ReadingDef } from "../level/contract";
+import type { PassageDef, ReadingDef, Review } from "../level/contract";
 import { PASSAGES as ROOM_FOR_SIX } from "../level/tellings/mjp01006/passages";
 import { PASSAGES as THE_KEYHOLE } from "../level/tellings/mjp01100/passages";
 
-const reading = (phrases: readonly string[]): ReadingDef => ({ text: phrases.join(""), phrases, by: "model", review: { status: "unreviewed" } });
+const UNREVIEWED: Review = { status: "unreviewed" };
+const REVIEWED: Review = { status: "reviewed", by: "Jaan Sokk", on: "2027-01-02" };
+const reading = (phrases: readonly string[], review: Review = UNREVIEWED): ReadingDef => ({ text: phrases.join(""), phrases, by: "model", review });
 
 /** Pages that follow one another in a level's book, as the one passage they are in the telling. */
 function joined(id: string, pages: readonly PassageDef[], ids: readonly string[]): PassageDef {
@@ -17,8 +20,13 @@ function joined(id: string, pages: readonly PassageDef[], ids: readonly string[]
     return page;
   });
   const phrases = (lang: "en" | "et") => parts.flatMap((p, i) => (p.readings![lang]!.phrases ?? []).map((text, k, all) => (k === all.length - 1 && i < parts.length - 1 ? `${text} ` : text)));
+  // Reviewed only if every page is.
+  const review = (lang: "en" | "et") => {
+    const reviews = parts.map((p) => p.readings![lang]!.review ?? UNREVIEWED);
+    return reviews.find((r) => r.status === "unreviewed") ?? reviews[0]!;
+  };
   const { ref, credit, permission } = parts[0]!;
-  return { id, original: parts.map((p) => p.original).join(" "), readings: { en: reading(phrases("en")), et: reading(phrases("et")) }, ref, credit, permission };
+  return { id, original: parts.map((p) => p.original).join(" "), readings: { en: reading(phrases("en"), review("en")), et: reading(phrases("et"), review("et")) }, ref, credit, permission };
 }
 
 /** Room for six: the hole in the smithy's wall. */
@@ -44,7 +52,7 @@ export const THE_OVEN: PassageDef = {
       "so that he wouldn’t fit in the oven. ",
       "The boy said to the witch, ",
       "“You lie down, show us.”",
-    ]),
+    ], REVIEWED),
     et: reading([
       "Seekord ei käskinud ta enam sõrme välja pista, ",
       "vaid läks ise sisse vaatama. ",
@@ -59,7 +67,7 @@ export const THE_OVEN: PassageDef = {
       "nii et ei mahtunud ahju. ",
       "Poisike ütles nõiale, ",
       "heida sina pikali, näita meile.",
-    ]),
+    ], REVIEWED),
   },
   ref: THE_KEYHOLE[0]!.ref,
   credit: THE_KEYHOLE[0]!.credit,
@@ -80,7 +88,7 @@ export const THE_FEAST: PassageDef = {
       "The rich brother said, ",
       "“Not long ago you came to my house to ask for fire, and now your fire is even brighter than mine.” ",
       "The poor brother said, “I won’t tell anyone but my rich brother.”",
-    ]),
+    ], REVIEWED),
     et: reading([
       "Joodeti siis vaene vend purju, ",
       "üks andis, ",
@@ -89,7 +97,7 @@ export const THE_FEAST: PassageDef = {
       "Rikas vend ütles, ",
       "et alles sa käisid minu juures tuld küsimas ja nüüd on sul veel heledam tuli kui mul. ",
       "Vaene vend ütles, et ma teistele ei ütle, ainult rikkale vennale.",
-    ]),
+    ], REVIEWED),
   },
   ref: "ERA II 173, 126,127/9 (2), 1938",
   credit: "Told by Marija Sootalu, written down by Anna Tammeorg. Estonian Folklore Archives, Estonian Literary Museum",

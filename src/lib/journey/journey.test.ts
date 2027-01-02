@@ -5,11 +5,13 @@ import { quoteView } from "../level/passages";
 import { phrasesOf } from "../level/reading";
 import { levelSources } from "../level/registry";
 import type { SaveStore } from "../level/saves";
+import { PASSAGES as ROOM_FOR_SIX } from "../level/tellings/mjp01006/passages";
 import { campAddress, installAddress, levelAddress, screenOf, spokenAddress } from "./address";
 import { DREAM_KEY, NOTHING, beginDream, endLevel, enterLevel, leaveDream, nextOf, offeredPaths, playAgain, readKept, writeKept, type Kept } from "./dream";
 import { DREAM_EVENT, commit, dreamId, levelEnds, levelOpens } from "./follow";
 import { campRoom, layoutPromise } from "./page";
 import { COLLECTION, PATHS, TELLINGS, openPaths, tellingOf, type Collection, type Path } from "./paths";
+import { THE_HOLE } from "./promises";
 import { campOf, starsOf } from "./stars";
 
 const memory = (): SaveStore & { held: Map<string, string> } => {
@@ -236,6 +238,12 @@ describe("the page's address", () => {
 });
 
 describe("the promised passage", () => {
+  it("joined from a level's pages is reviewed as they are", () => {
+    const pages = ROOM_FOR_SIX.filter((p) => THE_HOLE.original!.includes(p.original!));
+    expect(pages.length).toBeGreaterThan(1);
+    for (const lang of ["en", "et"] as const) for (const p of pages) expect(THE_HOLE.readings![lang]!.review, p.id).toEqual(p.readings![lang]!.review);
+  });
+
   const SCREENS = { desktop: [1280, 720], large: [1920, 1080], sideways: [852, 393], "sideways round a camera": [852, 393, 45, 21], "small round a camera": [812, 375, 36, 21], "sideways in a browser": [844, 340], "small sideways": [667, 375], upright: [390, 844], "small upright": [375, 667], "upright over a bar": [393, 793, 0, 34] } as const;
 
   it("fits every screen whole, in letters that can be read", () => {
