@@ -5,9 +5,9 @@
 import type { Camera, Scene } from "three";
 import { HalfFloatType, NodeMaterial, NodeUpdateType, QuadMesh, RenderPipeline, RenderTarget, RendererUtils, Node, Vector2, type WebGPURenderer } from "three/webgpu";
 import { HIGHLIGHT } from "../highlights";
-import { ease, soundLight, tsl, type N } from "./tsl";
+import { ease, fn, soundLight, tsl, type N } from "./tsl";
 
-const { Fn, agxToneMapping, dot, float, fract, length, luminance, max, min, mix, mod, pass, passTexture, sRGBTransferEOTF, sRGBTransferOETF, select, sin, step, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
+const { Fn, agxToneMapping, dot, float, floor, fract, ivec2, length, luminance, max, min, mix, mod, pass, passTexture, sRGBTransferEOTF, sRGBTransferOETF, select, sin, step, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
 
 /** What the grade is now, eased with the light (../../lib/atmosphere.ts). */
 export const grade = {
@@ -28,12 +28,28 @@ const [THRESHOLD, SMOOTHING] = [0.85, 0.25];
 const quad = new QuadMesh(new NodeMaterial());
 const size = new Vector2();
 
-/** The sides of one pixel of the picture that is read, and where round a point it is read, with what weight. */
-const DOWN = [
+/** Where round a point a picture twice the size is read, in its pixels, and with what weight. Each place is a corner where four of them meet, so what is read there is their mean. */
+export const DOWN = [
   ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, y]) => [x!, y!, 0.125] as const),
   ...[[-2, 2], [0, 2], [2, 2], [-2, 0], [2, 0], [-2, -2], [0, -2], [2, -2], [0, 0]].map(([x, y]) => [x!, y!, 0.0555555] as const),
 ];
 const UP = [[-1, 1, 1], [0, 1, 2], [1, 1, 1], [-1, 0, 2], [0, 0, 4], [1, 0, 2], [-1, -1, 1], [0, -1, 2], [1, -1, 1]].map(([x, y, w]) => [x!, y!, w! / 16] as const);
+
+/**
+ * The same weights for each of those pixels, by where it begins from the point. The first picture is read by
+ * these, as what is bright in it is picked out pixel by pixel: in a mean of four, a spark or a far window of a
+ * pixel or two would be too dark to glow.
+ */
+export const PIXELS = Array.from({ length: 36 }, (_, i) => [(i % 6) - 3, Math.floor(i / 6) - 3] as const).map(
+  ([x, y]) => [x, y, DOWN.reduce((sum, [a, b, w]) => ((x === a || x === a - 1) && (y === b || y === b - 1) ? sum + w / 4 : sum), 0)] as const,
+);
+
+/** What of a pixel's light is bright enough to glow. */
+const glowing = fn("glowing", "vec3", { light: "vec3" }, (light) => {
+  const c: N = soundLight(light, HIGHLIGHT.frame).toVar();
+  const l: N = (luminance(c) as N).toVar();
+  return c.mul(ease(THRESHOLD, THRESHOLD + SMOOTHING, l).mul(l).clamp(0, 1));
+});
 
 const target = (name: string) => {
   const t = new RenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType });
@@ -72,15 +88,11 @@ class Spread extends Node {
         this.step(into, from, (pixel) =>
           (Fn(() => {
             const sum: N = vec3(0).toVar();
-            for (const [x, y, w] of DOWN) {
-              const at: N = (uv() as N).add(pixel.mul(vec2(x, y))).toVar();
+            const point: N = (from ? uv() : floor((uv() as N).div(pixel).add(0.5)).add(0.5).mul(pixel)).toVar();
+            for (const [x, y, w] of from ? DOWN : PIXELS) {
+              const at: N = point.add(pixel.mul(vec2(x, y))).toVar();
               const inside = step(0, at.x).mul(step(at.x, 1)).mul(step(0, at.y)).mul(step(at.y, 1));
-              let c: N = source.sample(at).rgb;
-              if (!from) {
-                c = soundLight(c, HIGHLIGHT.frame).toVar();
-                const l: N = (luminance(c) as N).toVar();
-                c = c.mul(ease(THRESHOLD, THRESHOLD + SMOOTHING, l).mul(l).clamp(0, 1));
-              }
+              const c: N = from ? source.sample(at).rgb : glowing(source.load(ivec2(at.div(pixel))).rgb);
               sum.addAssign(c.mul(inside).mul(w));
             }
             return vec4(sum, 1);
