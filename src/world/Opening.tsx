@@ -67,11 +67,17 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
     [],
   );
   const making = useRef<SideBySide | null>(null);
-  // Before the first picture, which has many made already.
-  useLayoutEffect(() => {
+  /** For a scene of the search walk too, so that its shaders are made before the veil over it lifts. */
+  const makeAnew = () => {
+    making.current?.end();
     const renderer = gl as unknown as WebGPURenderer;
     making.current = sideBySide(renderer, BENCH?.opening(renderer));
+  };
+  // Before the first picture, which has many made already.
+  useLayoutEffect(() => {
+    makeAnew();
     return () => making.current?.end();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl]);
   useFrame((_, dt) => {
     if (world.current.of !== of) {
@@ -79,6 +85,7 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
       const { now, before } = stands.current;
       for (const s of now) s.parent?.removeFromParent();
       stands.current = { now: [], before: [...before, ...now] };
+      makeAnew();
     }
     const w = world.current;
     w.waited += dt;
