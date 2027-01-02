@@ -7,6 +7,7 @@
 
 import { type ArrivalDef, type AwayDef, type BeatDef, type CompanionChange, type HoldsDef, type LevelContext, type MomentDef, type Outcome, type Place, type Scene } from "@vanahalv/level";
 import { BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, waitsAt } from "./cast";
+import { CLOSINGS } from "./closings";
 import { POOR as HOUSE, SEATS } from "./houses";
 import { BY_HIS_PLACE, COALS, FLOOR, HIS_WAY_IN, ROOM, STOOL_OUT, TABLE } from "./room";
 import { RAISES } from "../../../made/railWay";
@@ -378,7 +379,7 @@ export const feastScene: Scene = {
   text: {
     beckon: ["Beckon them in", "Viipa nad sisse"],
     "pull-stool": ["Pull out his stool", "Tõmba talle järi välja"],
-    "ending-shared-table": ["The end", "Lõpp"],
+    "ending-shared-table": CLOSINGS["shared-table"],
   },
   facts: { "he-is-in": null, "he-sits": null, where: null },
   encounters: [

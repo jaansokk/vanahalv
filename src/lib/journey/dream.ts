@@ -26,8 +26,15 @@ export interface Dream {
    * playthrough under way. Any other starts afresh, whatever an earlier dream left in its save.
    */
   begun: Id | null;
-  /** The telling the player has chosen to play once more, after the end, or null. */
+  /**
+   * The telling whose finished level the player has chosen to play once more, or null. It stands apart
+   * from the level the dream is at, which waits where it was left.
+   */
   again: Id | null;
+  /** Whether the level of `again` has been opened for that, so that opening it once more goes on with it. */
+  againBegun: boolean;
+  /** The ending each finished telling last came to, by the telling's id. An older game kept none. */
+  endings: Readonly<Record<Id, Id>>;
 }
 
 /** What the device keeps. */
@@ -56,11 +63,18 @@ const same = (kept: Kept): Changed => ({ kept, told: [] });
 
 const isIds = (v: unknown): v is Id[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isIdOrNull = (v: unknown): v is Id | null => v === null || typeof v === "string";
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function isDream(v: unknown): v is Dream {
-  if (typeof v !== "object" || v === null) return false;
-  const d = v as Record<string, unknown>;
-  return typeof d.id === "string" && typeof d.path === "string" && isIds(d.order) && isIds(d.done) && isIdOrNull(d.begun) && isIdOrNull(d.again);
+/** The dream as kept, or null where it can't be read. What an older game didn't keep yet is filled in. */
+function dreamFrom(v: unknown): Dream | null {
+  if (!isRecord(v)) return null;
+  const { id, path, order, done, begun, again } = v;
+  if (typeof id !== "string" || typeof path !== "string" || !isIds(order) || !isIds(done) || !isIdOrNull(begun) || !isIdOrNull(again)) return null;
+  // It played one once more only when all had been played, under the one name for what is begun.
+  const older = typeof v.againBegun !== "boolean";
+  const replayed = older && again !== null && begun === again;
+  const endings = isRecord(v.endings) ? Object.fromEntries(Object.entries(v.endings).filter((e): e is [Id, Id] => typeof e[1] === "string")) : {};
+  return { id, path, order, done, begun: replayed ? null : begun, again, againBegun: older ? replayed : v.againBegun === true, endings };
 }
 
 /** What the device keeps, or nothing where it has none, refuses, or holds what this game can't read. */
@@ -71,7 +85,7 @@ export function readKept(store: SaveStore | null): Kept {
     if (typeof data !== "object" || data === null) return NOTHING;
     const { version, dream, seen } = data as Record<string, unknown>;
     if (version !== DREAM_VERSION || !isIds(seen)) return NOTHING;
-    return { version, seen, dream: isDream(dream) ? dream : null };
+    return { version, seen, dream: dreamFrom(dream) };
   } catch {
     return NOTHING;
   }
@@ -103,7 +117,7 @@ export const offeredPaths = (kept: Kept, collection: Collection = COLLECTION): P
 
 /** Begins a dream along `path`, in place of the one before. `id` is its random name. */
 export function beginDream(kept: Kept, path: Path, id: string, collection: Collection = COLLECTION): Changed {
-  const dream: Dream = { id, path: path.id, order: path.order, done: [], begun: null, again: null };
+  const dream: Dream = { id, path: path.id, order: path.order, done: [], begun: null, again: null, againBegun: false, endings: {} };
   return { kept: { ...kept, dream }, told: [...leaveDream(kept, collection).told, { kind: "dream-began", dream: id, path: path.id }] };
 }
 
@@ -115,38 +129,52 @@ export function leaveDream(kept: Kept, collection: Collection = COLLECTION): Cha
   return { kept: { ...kept, dream: null }, told: under ? [{ kind: "dream-left", dream: dream.id, path: dream.path }] : [] };
 }
 
-/** Chooses `telling` to be played once more, from its start, once the dream is over. */
-export function playAgain(kept: Kept, telling: Id, collection: Collection = COLLECTION): Changed {
+/** Chooses `telling`, which has been finished, to be played once more from its start. What the dream is at waits where it was. */
+export function playAgain(kept: Kept, telling: Id): Changed {
   const { dream } = kept;
-  if (!dream || nextOf(dream, collection) !== null || !dream.done.includes(telling)) return same(kept);
-  return same({ ...kept, dream: { ...dream, again: telling, begun: null } });
+  if (!dream?.done.includes(telling)) return same(kept);
+  return same({ ...kept, dream: { ...dream, again: telling, againBegun: false } });
 }
 
-/** The telling the dream is at: the next one, or after its end the one chosen to be played once more. */
-const atOf = (dream: Dream, collection: Collection): Telling | null => nextOf(dream, collection) ?? (dream.again === null ? null : tellingOf(dream.again, collection));
+/** The ending `telling` last came to in the dream, or null where it hasn't, or an older game didn't keep which. */
+export const endingOf = (dream: Dream, telling: Id): Id | null => (dream.done.includes(telling) ? (dream.endings[telling] ?? null) : null);
+
+/** The telling being played once more, or null. */
+const againOf = (dream: Dream, collection: Collection): Telling | null => (dream.again === null ? null : tellingOf(dream.again, collection));
 
 const levelTold = (kind: "level-began" | "level-ended", dream: Dream, { id, level }: Telling): Told => ({ kind, dream: dream.id, path: dream.path, telling: id, level, place: dream.order.indexOf(id) + 1 });
 
 /**
  * `level` opens in the dream. `afresh` says that it starts from its beginning: the first time it is
- * opened for this dream. A reload goes on with it, and so does a level the dream isn't at, as one the
- * browser's Back leads to: that shows what its save holds.
+ * opened for this dream, or to be played once more. A reload goes on with it, and so does a level the
+ * dream isn't at, as one the browser's Back leads to: that shows what its save holds.
  */
 export function enterLevel(kept: Kept, level: Id, collection: Collection = COLLECTION): Changed & { afresh: boolean } {
   const { dream } = kept;
-  const at = dream && atOf(dream, collection);
-  if (!dream || at?.level !== level || dream.begun === at.id) return { ...same(kept), afresh: false };
+  if (!dream) return { ...same(kept), afresh: false };
+  const again = againOf(dream, collection);
+  if (again?.level === level && !dream.againBegun) return { kept: { ...kept, dream: { ...dream, againBegun: true } }, told: [levelTold("level-began", dream, again)], afresh: true };
+  const at = nextOf(dream, collection);
+  if (at?.level !== level || dream.begun === at.id) return { ...same(kept), afresh: false };
   return { kept: { ...kept, dream: { ...dream, begun: at.id } }, told: [levelTold("level-began", dream, at)], afresh: true };
 }
 
-/** `level` has come to its end. Only the one the dream is at, and has opened, counts, and once. */
-export function endLevel(kept: Kept, level: Id, collection: Collection = COLLECTION): Changed {
+/**
+ * `level` has come to its end `ending`. Only the one the dream is at counts, or the one played once
+ * more, once it has been opened, and each only once.
+ */
+export function endLevel(kept: Kept, level: Id, ending: Id, collection: Collection = COLLECTION): Changed {
   const { dream } = kept;
-  const at = dream && atOf(dream, collection);
-  if (!dream || at?.level !== level || dream.begun !== at.id) return same(kept);
-  const next: Dream = { ...dream, begun: null, again: null, done: dream.done.includes(at.id) ? dream.done : [...dream.done, at.id] };
+  if (!dream) return same(kept);
+  const again = againOf(dream, collection);
+  if (again?.level === level && dream.againBegun) {
+    return { kept: { ...kept, dream: { ...dream, again: null, againBegun: false, endings: { ...dream.endings, [again.id]: ending } } }, told: [levelTold("level-ended", dream, again)] };
+  }
+  const at = nextOf(dream, collection);
+  if (at?.level !== level || dream.begun !== at.id) return same(kept);
+  const next: Dream = { ...dream, begun: null, done: [...dream.done, at.id], endings: { ...dream.endings, [at.id]: ending } };
   const seen = kept.seen.includes(level) ? kept.seen : [...kept.seen, level];
-  const over = nextOf(dream, collection) !== null && nextOf(next, collection) === null;
+  const over = nextOf(next, collection) === null;
   return {
     kept: { ...kept, dream: next, seen },
     told: [levelTold("level-ended", dream, at), ...(over ? [{ kind: "dream-ended" as const, dream: dream.id, path: dream.path }] : [])],

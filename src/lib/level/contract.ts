@@ -1106,6 +1106,7 @@ export interface CheckpointDef {
 /** A way the level ends. Reaching one completes the level. */
 export interface EndingDef {
   id: Id;
+  /** The sentence that closes the tale, which its ending shows large, in the game's own voice. */
   text: TextKey;
 }
 
@@ -1162,6 +1163,26 @@ export interface PassageDef {
   longer?: number;
   /** Marks an invented placeholder, which no tale supports. A public fixture's passages all are. */
   invented?: boolean;
+}
+
+/**
+ * A whole telling, to be read once its level has ended: `tellings/ID/full.ts` exports it as `FULL`. The
+ * camp shows it too, so it stands apart from the level.
+ */
+export interface FullTelling {
+  /** What the archive calls it, in its own spelling. */
+  title: string;
+  /** Who told it, and the year it was written down. */
+  teller: string;
+  year: number;
+  /** The source's reference and whom to credit, as a passage has them. */
+  ref: string;
+  credit: string;
+  /** Who made its readings, and whether a person has checked them. */
+  by: ReadingDef["by"];
+  review: Review;
+  /** Its scenes, each a paragraph: lines of the original with their readings in English and in Estonian. */
+  scenes: readonly (readonly (readonly [original: string, en: string, et: string])[])[];
 }
 
 /**

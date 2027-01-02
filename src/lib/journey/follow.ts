@@ -3,7 +3,8 @@
 
 import type { Id } from "../level/contract";
 import type { SaveStore } from "../level/saves";
-import { endLevel, enterLevel, readKept, writeKept, type Changed, type Kept, type Told } from "./dream";
+import { endLevel, enterLevel, playAgain, readKept, writeKept, type Changed, type Kept, type Told } from "./dream";
+import { TELLINGS } from "./paths";
 
 /** The event each of a dream's steps dispatches on `window`, with a `Told` as its detail. */
 export const DREAM_EVENT = "vanahalv:dream";
@@ -25,8 +26,16 @@ export function levelOpens(store: SaveStore | null, level: Id): boolean {
   return change.afresh;
 }
 
-/** `level` has come to its end in the dream. */
-export function levelEnds(store: SaveStore | null, level: Id): void {
-  const change = endLevel(readKept(store), level);
+/** `level`, finished in the dream, starts once more on its own page, from its ending. */
+export function levelAgain(store: SaveStore | null, level: Id): void {
+  const kept = readKept(store);
+  const telling = TELLINGS.find((t) => t.level === level && kept.dream?.done.includes(t.id));
+  if (!telling) return;
+  commit(store, enterLevel(playAgain(kept, telling.id).kept, level));
+}
+
+/** `level` has come to its end `ending` in the dream. */
+export function levelEnds(store: SaveStore | null, level: Id, ending: Id): void {
+  const change = endLevel(readKept(store), level, ending);
   if (change.told.length > 0) commit(store, change);
 }

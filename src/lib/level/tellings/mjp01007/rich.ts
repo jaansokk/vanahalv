@@ -4,6 +4,7 @@
 
 import { bound, flat, placeBuilding, placeMade, type ArrivalDef, type AwayDef, type BeatDef, type InteractionDef, type LevelContext, type MomentDef, type Outcome, type Scene, type ShapeDef } from "@vanahalv/level";
 import { AWAY, BY_THE_FIRE, KEEPING, KEEPS_THE_FIRE, comesTo, FOLLOWS, waitsAt } from "./cast";
+import { CLOSINGS } from "./closings";
 import { COME_BACK, doorIs, doorLightIs, doorStands, RICH_IDS, richHousePlan, windowsAre } from "./houses";
 import { AT_HIS_DOOR } from "../../../figures/houseMoves";
 import { FIRE_FLIES } from "../../../made/things/fire";
@@ -199,7 +200,7 @@ export const richScene: Scene = {
     "smithy-door": ["the smithy’s door", "sepikoja uks"],
     knock: ["Knock", "Koputa"],
     latch: ["Lift the latch", "Tõsta riiv üles"],
-    "ending-own-fire": ["The end", "Lõpp"],
+    "ending-own-fire": CLOSINGS["own-fire"],
   },
   locations: [
     // The fence goes on in it beyond where she can.
