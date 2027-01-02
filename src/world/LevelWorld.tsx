@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, CuboidCollider, RigidBody, type RapierRigidBody } from "@react-three/rapier";
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { Box3, Quaternion, Vector3, type Group, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
 import { libraryUrl } from "../lib/assets";
 import { ASSETS, FIGURES } from "../lib/casting";
@@ -25,9 +25,10 @@ import { glidersOf } from "../lib/level/moments";
 import { movementView, shotAt, type Shot } from "../lib/level/turns";
 import { LOOK, type LookTarget } from "../lib/look";
 import { findThing, madeId } from "../lib/made/catalogue";
-import { madeCover } from "../lib/made/cover";
+import { coversOf, madeCover } from "../lib/made/cover";
 import { body as inPlay, type Vec3 } from "../lib/traversal/body";
 import { isSolid, slopeRotation, type Solid } from "../lib/traversal/terrain";
+import { ahead } from "./ahead";
 import { Appearing, ghostOf, useAppeared } from "./Appearing";
 import { BOX_COLOUR } from "./boxes";
 import { BoxesMesh } from "./BoxesMesh";
@@ -263,6 +264,7 @@ export function Occlusion({ module, shot: shotNow, world, rounds, lost }: Occlus
   const shownWorld = useRef(world);
   shownWorld.current = world;
   const cover = useMemo(() => madeCover(module, world), [module, world]);
+  useEffect(() => ahead(...coversOf(module)), [module]);
   const now = useRef<Concealment>(SEEN);
   const fades = useRef<Fades | null>(null);
   useEffect(() => {
@@ -375,6 +377,16 @@ function EdgeMarks({ shape }: { shape: ShapeDef }) {
  * wade and swim in it. Of it all, only the snow on a building's roofs goes by `world`.
  */
 export function LevelShapes({ module, location, world }: { module: LevelModule; location: Id; world: WorldState }) {
+  return (
+    <>
+      <StillShapes module={module} location={location} />
+      {module.buildings && <LevelBuildings module={module} world={world} />}
+    </>
+  );
+}
+
+/** What of it `world` never changes. Kept, as all that is in a level is, unless it is given something new: a level has hundreds of shapes and objects, and whatever changes on the screen asks for the whole of it again. */
+const StillShapes = memo(function StillShapes({ module, location }: { module: LevelModule; location: Id }) {
   const shapes = module.shapes ?? [];
   const land = landShapes(module);
   return (
@@ -392,10 +404,9 @@ export function LevelShapes({ module, location, world }: { module: LevelModule; 
         <LedgeMarks key={s.id} shape={s} />
       ))}
       <LevelIce module={module} />
-      {module.buildings && <LevelBuildings module={module} world={world} />}
     </>
   );
-}
+});
 
 /**
  * What Elli carries, in her hands in front of her, turned with her so its front stays in front of
@@ -522,7 +533,7 @@ const pinned = new Vector3();
 const tilted = new Vector3();
 const facesNow = new Quaternion();
 
-function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
+const LevelObject = memo(function LevelObject({ def, state, stands, door, glides, handed }: { def: ObjectDef; state: ObjectState; stands: ObjectState; door: boolean; glides: boolean; handed: boolean }) {
   const shown = handed ? null : <ObjectShown def={def} state={state} door={door} />;
   const at = typeof state.place === "object" ? { x: state.place.x, y: state.place.y ?? 0, z: state.place.z } : null;
   return (
@@ -531,7 +542,7 @@ function LevelObject({ def, state, stands, door, glides, handed }: { def: Object
       <ObjectSolid def={def} state={stands} />
     </>
   );
-}
+});
 
 /** Whether an object isn't to be seen now: it is away, or hidden in its state. */
 const isAway = (def: ObjectDef, { place, state }: ObjectState): boolean => place === "gone" || def.hiddenIn?.includes(state) === true;
@@ -693,7 +704,7 @@ function LevelMover({ module, def, rounds }: { module: LevelModule; def: MoverDe
 }
 
 /** The level's movers, each where its rounds have taken it since play last restarted. Inside the physics, as bodies. */
-export function LevelMovers({ module, rounds }: { module: LevelModule; rounds: MutableRefObject<Rounds> }) {
+export const LevelMovers = memo(function LevelMovers({ module, rounds }: { module: LevelModule; rounds: MutableRefObject<Rounds> }) {
   return (
     <>
       {(module.movers ?? []).map((def) => (
@@ -701,7 +712,7 @@ export function LevelMovers({ module, rounds }: { module: LevelModule; rounds: M
       ))}
     </>
   );
-}
+});
 
 /**
  * Each frame that play runs, takes the movers on round their ways (../lib/level/movers.ts
@@ -792,7 +803,7 @@ function MadeActor({ def, id }: { def: ActorDef; id: string }) {
 }
 
 /** The level's figures, each turning to face Elli. */
-export function LevelActors({ module }: { module: LevelModule }) {
+export const LevelActors = memo(function LevelActors({ module }: { module: LevelModule }) {
   return (
     <>
       {(module.actors ?? []).map((a) => {
@@ -804,7 +815,7 @@ export function LevelActors({ module }: { module: LevelModule }) {
       })}
     </>
   );
-}
+});
 
 /**
  * Where Elli's feet are, in the location that holds them, or `fallback` outside them all, the

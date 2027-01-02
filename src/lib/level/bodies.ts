@@ -130,6 +130,11 @@ export function heights(p: Part): [number, number] {
   return [p.center.y - p.half.y, p.center.y + p.half.y];
 }
 
+/** How far a part reaches on the ground, along x and z. */
+export function extent(p: Part): { min: { x: number; z: number }; max: { x: number; z: number } } {
+  return isPost(p) ? { min: { x: p.x - p.r, z: p.z - p.r }, max: { x: p.x + p.r, z: p.z + p.r } } : bounds(p);
+}
+
 /** A box seen from above: its middle, half its width and depth, and its turn in radians. */
 interface Flat {
   x: number;

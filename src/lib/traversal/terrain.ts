@@ -201,10 +201,62 @@ export function topAt(s: Solid, x: number, z: number): number | null {
   return inside ? y : null;
 }
 
+/** How far something reaches on the ground. */
+interface Extent {
+  min: Flat;
+  max: Flat;
+}
+
+/** Keeps what `make` finds for each square of ground, `size` metres wide, from its corner at (x, z). */
+function squares<T>(size: number, make: (x: number, z: number) => T): (x: number, z: number) => T {
+  const known = new Map<number, T>();
+  let [lastX, lastZ] = [NaN, NaN];
+  let last: T;
+  return (x, z) => {
+    const ix = Math.floor(x / size);
+    const iz = Math.floor(z / size);
+    // Mostly asked about the same square again.
+    if (ix === lastX && iz === lastZ) return last;
+    const key = (ix + 0x4000) * 0x8000 + iz + 0x4000;
+    let here = known.get(key);
+    if (here === undefined) known.set(key, (here = make(ix * size, iz * size)));
+    [lastX, lastZ, last] = [ix, iz, here];
+    return here;
+  };
+}
+
+/**
+ * Finds which of `all` lie within `reach` of a spot on the ground, in their own order, and a few a
+ * little further off. They are sorted out once for each square metre that is asked about, from those
+ * about a wider square: a search for a way asks at thousands of spots, and a level has hundreds of
+ * solids. `all` must never change.
+ */
+export function bySquares<T>(all: readonly T[], extentOf: (one: T) => Extent, reach = 0): (x: number, z: number) => readonly T[] {
+  // A hair more, so that no rounding leaves out one that ends just there.
+  const more = reach + 1e-6;
+  const each = all.map((one) => ({ one, ...extentOf(one) }));
+  const among = (some: typeof each, size: number, x: number, z: number) => some.filter((e) => e.min.x <= x + size + more && e.max.x >= x - more && e.min.z <= z + size + more && e.max.z >= z - more);
+  const wide = squares(8, (x, z) => among(each, 8, x, z));
+  return squares(1, (x, z) => among(wide(x, z), 1, x, z).map((e) => e.one));
+}
+
+type Find<T> = (x: number, z: number) => readonly T[];
+const tops = new WeakMap<readonly Solid[], Find<Solid>>();
+const faces = new WeakMap<readonly SlopeFace[], Find<SlopeFace>>();
+
+/** `list` by its squares of ground, sorted once. */
+function sorted<T>(known: WeakMap<readonly T[], Find<T>>, list: readonly T[], extentOf: (one: T) => Extent): Find<T> {
+  let find = known.get(list);
+  if (!find) known.set(list, (find = bySquares(list, extentOf)));
+  return find;
+}
+
+const faceExtent = (f: SlopeFace): Extent => bounds(f.solid);
+
 /** The highest solid top at (x, z) no higher than `from` and a little, or -Infinity where there is none. */
 export function groundBelow(t: Terrain, x: number, z: number, from: number): number {
   let best = -Infinity;
-  for (const s of t.solids) {
+  for (const s of sorted(tops, t.solids, bounds)(x, z)) {
     const y = topAt(s, x, z);
     if (y !== null && y <= from + 0.05 && y > best) best = y;
   }
@@ -232,7 +284,7 @@ export function waterAt(t: Terrain, feet: Vec3): WaterHere | null {
 
 /** The slope under feet at `feet`, within `tolerance` of its top, or null. */
 export function slopeAt(t: Terrain, feet: Vec3, tolerance = 0.2): SlopeFace | null {
-  for (const f of t.slopes) {
+  for (const f of sorted(faces, t.slopes, faceExtent)(feet.x, feet.z)) {
     const y = topAt(f.solid, feet.x, feet.z);
     if (y !== null && Math.abs(y - feet.y) <= tolerance) return f;
   }

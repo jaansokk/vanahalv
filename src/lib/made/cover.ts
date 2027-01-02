@@ -173,6 +173,13 @@ function through(reach: Float32Array, at: number, from: Vector3, to: Vector3): b
 
 const UP = new Vector3(0, 1, 0);
 
+/** Works out the covers of all that is made in `module`, one thing at a time, for what comes into the level later too. */
+export const coversOf = (module: LevelModule): (() => void)[] =>
+  [...new Set((module.objects ?? []).flatMap((o) => (o.asset ? [madeId(o.asset)] : [])))].map((id) => () => {
+    const thing = id === null ? null : findThing(id);
+    if (thing) coverOf(thing);
+  });
+
 /** What the made things of `module` hide in `world`, each where it stands, as its state has it. Not what she carries, nor what is gone or hidden, nor what goes with a wall, which hides her itself while both are there. */
 export function madeCover(module: LevelModule, world: WorldState): Sight {
   const parts = (module.objects ?? []).flatMap((o) => {

@@ -13,7 +13,8 @@
 // hem, as a man takes up the front of his shirt to carry something in it: it runs from the belt down
 // into a hollow and up again to the hands. Nothing is remembered from one pose to the next: the same pose
 // hangs the same. Pure three.js, so it can be tested without a renderer, and nothing is made as it
-// runs.
+// runs: not even a list to take numbers apart from, `const [x, y] = [a, b]`, which in these loops came
+// to hundreds of MB a second for eight people and Elli.
 
 import { Matrix4, Vector3, type Bone } from "three";
 
@@ -195,7 +196,8 @@ export function netFor(cut: NetCut): Net {
       for (let c = 0; c < columns; c++) swing[c] = lay(r, c, -1, seated, seat, lying);
       // The cloth beside what is pushed out goes some of the way with it.
       for (let c = 0; c < columns; c++) {
-        const [a, b] = [swing[(c + 1) % columns]!, swing[(c + columns - 1) % columns]!];
+        const a = swing[(c + 1) % columns]!;
+        const b = swing[(c + columns - 1) % columns]!;
         const goes = 1 - DRAWN.less * drawn;
         evened[c] = Math.max(swing[c]!, (a + b) * 0.46 * goes, Math.max(a, b) * 0.75 * goes);
       }
@@ -215,8 +217,11 @@ export function netFor(cut: NetCut): Net {
   function lay(r: number, c: number, angle: number, seated: number, seat: number, lying: number): number {
     const i = r * columns + c;
     const above = (i - columns) * 3;
-    const [ax, ay, az] = [now[above]!, now[above + 1]!, now[above + 2]!];
-    const [s, f] = ways[c]!;
+    const ax = now[above]!;
+    const ay = now[above + 1]!;
+    const az = now[above + 2]!;
+    const s = ways[c]![0];
+    const f = ways[c]![1];
     const wx = left.x * s + ahead.x * f;
     const wy = left.y * s + ahead.y * f;
     const wz = left.z * s + ahead.z * f;
@@ -234,7 +239,10 @@ export function netFor(cut: NetCut): Net {
       // For each ball the cloth can reach, the way it has to go to pass on the outside of it.
       for (let k = 0; k < ballCount; k++) {
         const n = k * 4;
-        const [bx, by_, bz, thick] = [balls[n]! - ax, balls[n + 1]! - ay, balls[n + 2]! - az, balls[n + 3]!];
+        const bx = balls[n]! - ax;
+        const by_ = balls[n + 1]! - ay;
+        const bz = balls[n + 2]! - az;
+        const thick = balls[n + 3]!;
         const o = bx * wx + by_ * wy + bz * wz;
         const d = bx * down.x + by_ * down.y + bz * down.z;
         const beside = bx * bx + by_ * by_ + bz * bz - o * o - d * d;
@@ -248,8 +256,11 @@ export function netFor(cut: NetCut): Net {
         if (way < most) by = Math.max(by, Math.min(most, way + Math.asin(Math.min(1, half / far))));
       }
     }
-    let [o, d] = [Math.sin(by) * length, Math.cos(by) * length];
-    let [x, y, z] = [ax + wx * o + down.x * d, ay + wy * o + down.y * d, az + wz * o + down.z * d];
+    const o = Math.sin(by) * length;
+    const d = Math.cos(by) * length;
+    let x = ax + wx * o + down.x * d;
+    let y = ay + wy * o + down.y * d;
+    let z = az + wz * o + down.z * d;
     // On the ground, or on the seat behind the person's place: what is left of it spreads a little, and lies.
     const floor = LIES + (cut.heavy ?? 0) * lying + (seated > 0 ? seat * seated * smooth(0.06, -0.02, z) : 0);
     if (cut.heavy && lying > 0) y = Math.max(floor, y - lying * Math.max(0, 1 - Math.abs(wy) * 1.3) * Math.max(0, y - floor) * Math.min(1, r / 4));
@@ -280,7 +291,9 @@ export function netFor(cut: NetCut): Net {
       const long = Math.max(0.05, fall.length());
       fall.divideScalar(long);
       for (let i = columns; i < count; i++) {
-        const [x, y, z] = [now[i * 3]!, now[i * 3 + 1]!, now[i * 3 + 2]!];
+        const x = now[i * 3]!;
+        const y = now[i * 3 + 1]!;
+        const z = now[i * 3 + 2]!;
         const u = Math.min(1, Math.max(0, ((x - round.x) * fall.x + (z - round.z) * fall.z) / long));
         const beside = s * ((x - round.x) * fall.z - (z - round.z) * fall.x) - (thick[0] + (thick[1] - thick[0]) * u + CLEAR);
         if (beside <= 0) continue;
@@ -304,7 +317,10 @@ export function netFor(cut: NetCut): Net {
   function clear(p: Vector3): void {
     for (let k = 0; k < ballCount; k++) {
       const n = k * 4;
-      const [x, y, z, thick] = [p.x - balls[n]!, p.y - balls[n + 1]!, p.z - balls[n + 2]!, balls[n + 3]! + CLEAR];
+      const x = p.x - balls[n]!;
+      const y = p.y - balls[n + 1]!;
+      const z = p.z - balls[n + 2]!;
+      const thick = balls[n + 3]! + CLEAR;
       const far = Math.hypot(x, y, z);
       if (far < thick) p.set(balls[n]! + (x / far) * thick, balls[n + 1]! + (y / far) * thick, balls[n + 2]! + (z / far) * thick);
     }
@@ -379,7 +395,9 @@ export function netFor(cut: NetCut): Net {
     let lifted = 0;
     for (let k = FEET; k < ballCount; k++) {
       const n = k * 4;
-      const [bx, bz, thick] = [balls[n]! - x, balls[n + 2]! - z, balls[n + 3]! + HEEL];
+      const bx = balls[n]! - x;
+      const bz = balls[n + 2]! - z;
+      const thick = balls[n + 3]! + HEEL;
       const wideHere = thick * thick - bx * bx - bz * bz;
       if (wideHere > 0 && balls[n + 1]! < floor + thick) lifted = Math.max(lifted, balls[n + 1]! + Math.sqrt(wideHere) - floor);
     }
@@ -399,8 +417,10 @@ function frames(at: Float32Array, to: Matrix4[], columns: number, rows: number):
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
       const i = r * columns + c;
-      const [next, last] = [r * columns + ((c + 1) % columns), r * columns + ((c + columns - 1) % columns)];
-      const [over, under] = [Math.max(0, r - 1) * columns + c, Math.min(rows - 1, r + 1) * columns + c];
+      const next = r * columns + ((c + 1) % columns);
+      const last = r * columns + ((c + columns - 1) % columns);
+      const over = Math.max(0, r - 1) * columns + c;
+      const under = Math.min(rows - 1, r + 1) * columns + c;
       round.set(at[next * 3]! - at[last * 3]!, at[next * 3 + 1]! - at[last * 3 + 1]!, at[next * 3 + 2]! - at[last * 3 + 2]!).normalize();
       fall.set(at[under * 3]! - at[over * 3]!, at[under * 3 + 1]! - at[over * 3 + 1]!, at[under * 3 + 2]! - at[over * 3 + 2]!);
       fall.addScaledVector(round, -fall.dot(round));

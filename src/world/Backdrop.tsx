@@ -8,7 +8,6 @@ import {
   Mesh,
   MirroredRepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
   type Texture,
 } from "three";
 import { NodeMaterial } from "three/webgpu";
@@ -20,6 +19,7 @@ import { easeStep } from "../lib/move";
 import { backdropImages } from "../lib/readiness";
 import type { TimeOfDay } from "../lib/timeOfDay";
 import { ease, tsl, type N } from "./gpu/tsl";
+import { emptyPicture, loadPicture } from "./picture";
 
 const { Fn, float, max, mix, texture, uniform, uv, vec2, vec4 } = tsl;
 
@@ -113,22 +113,7 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
   const { geometry, material, u, map, repeat } = useMemo(() => {
     const g = new CylinderGeometry(RADIUS, RADIUS, height, 64, 1, true, Math.PI - ARC / 2, ARC);
     g.translate(0, bottom + height / 2, 0);
-    loaded.current = false;
-    // The move between scenes waits for the band of the next scene's plate (../lib/readiness).
-    backdropImages.loading(url);
-    const map = new TextureLoader().load(
-      url,
-      () => {
-        loaded.current = true;
-        backdropImages.settle(url, "loaded");
-        onLoaded?.(url);
-      },
-      undefined,
-      () => {
-        backdropImages.settle(url, "failed");
-        onFailed(url);
-      },
-    );
+    const map = emptyPicture();
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
     map.wrapS = MirroredRepeatWrapping;
@@ -136,17 +121,38 @@ export function Band({ url, painted, height, bottom, topFade, show, keep, settli
     const repeat = Math.max(1, Math.round((RADIUS * ARC) / (height * ASPECT)));
     const { m, u } = bandMaterial(map, repeat, topFade, low);
     return { geometry: g, material: m, u, map, repeat };
+    // Another picture is another band, which fades in by itself.
+  }, [url, height, bottom, topFade, low]);
+  useEffect(() => {
+    loaded.current = false;
+    // The move between scenes waits for the band of the next scene's plate (../lib/readiness).
+    backdropImages.loading(url);
+    const letGo = loadPicture(
+      map,
+      url,
+      () => {
+        loaded.current = true;
+        backdropImages.settle(url, "loaded");
+        onLoaded?.(url);
+      },
+      () => {
+        backdropImages.settle(url, "failed");
+        onFailed(url);
+      },
+    );
+    return () => {
+      letGo();
+      backdropImages.forget(url);
+    };
     // onFailed and onLoaded are stable; a new one shouldn't reload the image.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, height, bottom, topFade, low]);
+  }, [map, url]);
   useEffect(
     () => () => {
       geometry.dispose();
       material.dispose();
-      map.dispose();
-      backdropImages.forget(url);
     },
-    [geometry, material, map, url],
+    [geometry, material],
   );
 
   useFrame((_, dt) => {

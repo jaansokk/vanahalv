@@ -5,9 +5,9 @@
 import type { Camera, Scene } from "three";
 import { HalfFloatType, NodeMaterial, NodeUpdateType, QuadMesh, RenderPipeline, RenderTarget, RendererUtils, Node, Vector2, type WebGPURenderer } from "three/webgpu";
 import { HIGHLIGHT } from "../highlights";
-import { ease, soundLight, tsl, type N } from "./tsl";
+import { ease, fn, soundLight, tsl, type N } from "./tsl";
 
-const { Fn, agxToneMapping, dot, float, fract, length, luminance, max, min, mix, mod, pass, passTexture, sRGBTransferEOTF, sRGBTransferOETF, select, sin, step, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
+const { Fn, agxToneMapping, dot, float, floor, fract, ivec2, length, luminance, max, min, mix, mod, pass, passTexture, sRGBTransferEOTF, sRGBTransferOETF, select, sin, step, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
 
 /** What the grade is now, eased with the light (../../lib/atmosphere.ts). */
 export const grade = {
@@ -35,6 +35,31 @@ const DOWN = [
 ];
 const UP = [[-1, 1, 1], [0, 1, 2], [1, 1, 1], [-1, 0, 2], [0, 0, 4], [1, 0, 2], [-1, -1, 1], [0, -1, 2], [1, -1, 1]].map(([x, y, w]) => [x!, y!, w! / 16] as const);
 
+/** What of a pixel's light is bright enough to glow. */
+const glowing = fn("glowing", "vec3", { light: "vec3" }, (light) => {
+  const c: N = soundLight(light, HIGHLIGHT.frame).toVar();
+  const l: N = (luminance(c) as N).toVar();
+  return c.mul(ease(THRESHOLD, THRESHOLD + SMOOTHING, l).mul(l).clamp(0, 1));
+});
+
+/**
+ * What glows in `picture`, at half its size: the mean of it in the four pixels that each of the half's covers.
+ * It is picked out before the mean, as a spark of a pixel or two would be too dark to glow after it. `pixel` is
+ * the size of one of the picture's pixels, and `own` of one of the half's.
+ */
+export const firstHalf = (picture: N, pixel: N, own: N): N =>
+  (Fn(() => {
+    const sum: N = vec3(0).toVar();
+    const corner: N = floor((uv() as N).div(own)).mul(2).toVar();
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const at: N = corner.add(vec2(x, y)).toVar();
+      // A picture of an odd size ends within the last four, and it is dark past its end.
+      const inside = step(at.x.add(0.5).mul(pixel.x), 1).mul(step(at.y.add(0.5).mul(pixel.y), 1));
+      sum.addAssign(glowing(picture.load(ivec2(at)).rgb).mul(inside));
+    }
+    return vec4(sum.div(4), 1);
+  }) as N)();
+
 const target = (name: string) => {
   const t = new RenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType });
   t.texture.name = name;
@@ -43,12 +68,13 @@ const target = (name: string) => {
 
 /**
  * The bright parts of a picture, spread: halved in size eight times over, and brought back up through each size.
- * The bright parts are picked out as the first half is made, so no pass has to run over the whole picture.
+ * The bright parts are picked out as the first half is made, so no pass has to run over the whole picture, and
+ * that one reads each of its pixels once.
  */
 class Spread extends Node {
   private readonly downs = Array.from({ length: LEVELS }, (_, i) => target(`bloom down ${i}`));
   private readonly ups = Array.from({ length: LEVELS - 1 }, (_, i) => target(`bloom up ${i}`));
-  private readonly steps: { material: NodeMaterial; into: RenderTarget; pixel: { value: Vector2 }; from: RenderTarget | null }[] = [];
+  private readonly steps: { material: NodeMaterial; into: RenderTarget; pixel: { value: Vector2 }; own: { value: Vector2 }; from: RenderTarget | null }[] = [];
   private readonly result: N;
 
   constructor(private readonly picture: N) {
@@ -57,31 +83,26 @@ class Spread extends Node {
     this.result = passTexture(this, this.ups[0]!.texture);
   }
 
-  private step(into: RenderTarget, from: RenderTarget | null, read: (pixel: N) => N): void {
-    const pixel: N = uniform(new Vector2());
+  private step(into: RenderTarget, from: RenderTarget | null, read: (pixel: N, own: N) => N): void {
+    const [pixel, own]: N[] = [uniform(new Vector2()), uniform(new Vector2())];
     const material = new NodeMaterial();
-    material.fragmentNode = read(pixel);
-    this.steps.push({ material, into, pixel, from });
+    material.fragmentNode = read(pixel, own);
+    this.steps.push({ material, into, pixel, own, from });
   }
 
   override setup(): N {
     if (this.steps.length === 0) {
-      this.downs.forEach((into, i) => {
-        const from = i === 0 ? null : this.downs[i - 1]!;
-        const source: N = from ? texture(from.texture) : this.picture;
+      this.step(this.downs[0]!, null, (pixel, own) => firstHalf(this.picture, pixel, own));
+      this.downs.slice(1).forEach((into, i) => {
+        const from = this.downs[i]!;
+        const source: N = texture(from.texture);
         this.step(into, from, (pixel) =>
           (Fn(() => {
             const sum: N = vec3(0).toVar();
             for (const [x, y, w] of DOWN) {
               const at: N = (uv() as N).add(pixel.mul(vec2(x, y))).toVar();
               const inside = step(0, at.x).mul(step(at.x, 1)).mul(step(0, at.y)).mul(step(at.y, 1));
-              let c: N = source.sample(at).rgb;
-              if (!from) {
-                c = soundLight(c, HIGHLIGHT.frame).toVar();
-                const l: N = (luminance(c) as N).toVar();
-                c = c.mul(ease(THRESHOLD, THRESHOLD + SMOOTHING, l).mul(l).clamp(0, 1));
-              }
-              sum.addAssign(c.mul(inside).mul(w));
+              sum.addAssign(source.sample(at).rgb.mul(inside).mul(w));
             }
             return vec4(sum, 1);
           }) as N)(),
@@ -90,11 +111,16 @@ class Spread extends Node {
       for (let i = LEVELS - 2; i >= 0; i--) {
         const from = i === LEVELS - 2 ? this.downs[LEVELS - 1]! : this.ups[i + 1]!;
         const source: N = texture(from.texture);
-        this.step(this.ups[i]!, from, (pixel) =>
+        const same: N = texture(this.downs[i]!.texture);
+        this.step(this.ups[i]!, from, (pixel, own) =>
           (Fn(() => {
             const sum: N = vec3(0).toVar();
             for (const [x, y, w] of UP) sum.addAssign(source.sample((uv() as N).add(pixel.mul(vec2(x, y)))).rgb.mul(w));
-            return vec4(mix((texture(this.downs[i]!.texture) as N).rgb, sum, float(RADIUS)) as N, 1);
+            const at: N = vec3(0).toVar();
+            // The first half was made with no softness, which it gets here, or the glow would be hard and restless close to what is small.
+            if (i === 0) for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) at.addAssign(same.sample((uv() as N).add(own.mul(vec2(x, y)))).rgb.div(4));
+            else at.assign(same.rgb);
+            return vec4(mix(at, sum, float(RADIUS)) as N, 1);
           }) as N)(),
         );
       }
@@ -112,8 +138,9 @@ class Spread extends Node {
       t.setSize(w, h);
       this.ups[i]?.setSize(w, h);
     });
-    for (const { material, into, pixel, from } of this.steps) {
+    for (const { material, into, pixel, own, from } of this.steps) {
       pixel.value.set(1 / (from?.width ?? first[0]), 1 / (from?.height ?? first[1]));
+      own.value.set(1 / into.width, 1 / into.height);
       renderer.setRenderTarget(into);
       quad.material = material;
       quad.render(renderer);

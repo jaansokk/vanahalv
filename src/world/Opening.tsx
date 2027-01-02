@@ -3,9 +3,11 @@ import { useFrame, useThree } from "@react-three/fiber";
 import type { Mesh, Object3D } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { PLATE_WAIT_MS } from "../lib/readiness";
+import { getAhead } from "./ahead";
 import { allHere } from "./Awaited";
 import { goesFirst, keepShaders } from "./gpu/keep";
 import { discard, drawnInTurn, standIns } from "./gpu/standIns";
+import { picturesHere } from "./surface";
 
 /** How many frames the world is drawn unseen first: by then Elli stands in her place, the picture has come to her, and everyone else is in. */
 const FRAMES = 10;
@@ -13,6 +15,8 @@ const FRAMES = 10;
 const MAKES = 6;
 /** For how many kinds of things in each frame. */
 const EACH = 8;
+/** For how many ms in each frame what play will ask for is worked out beforehand (./ahead.ts). */
+const AHEAD_MS = 12;
 
 interface OpeningProps {
   onOpen: () => void;
@@ -26,10 +30,12 @@ interface OpeningProps {
 /**
  * Tells once the world, all its models loaded, has been drawn for a few frames and can be shown. All its shaders
  * are made among them (./gpu/standIns.ts), and not as a thing first comes into sight, when play would stand
- * still for it. `coming` makes one of each kind that isn't in the world yet and may come into it.
+ * still for it. What else would hold play up is done among them too (./ahead.ts). `coming` makes one of each
+ * kind that isn't in the world yet and may come into it.
  *
- * A model that loads on its own (./Awaited.tsx) is waited for too, as long as the veil between two scenes waits
- * for a picture.
+ * A model that loads on its own (./Awaited.tsx) is waited for too, and so are the surfaces' pictures, as long as
+ * the veil between two scenes waits for a picture. One that comes later is taken to the chip as it is first seen,
+ * which holds play up.
  */
 export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps) {
   const scene = useThree((s) => s.scene);
@@ -67,7 +73,7 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
     }
     const w = world.current;
     w.waited += dt;
-    if (w.drawn === MAKES - 1 && !allHere() && w.waited < PLATE_WAIT_MS / 1000) return;
+    if (w.drawn === MAKES - 1 && !(allHere() && picturesHere()) && w.waited < PLATE_WAIT_MS / 1000) return;
     w.drawn += 1;
     if (w.drawn < MAKES) return;
     if (!w.all) {
@@ -76,7 +82,8 @@ export function Opening({ onOpen, coming, of = 0, keeps = false }: OpeningProps)
       w.all = drawnInTurn(scene, stands.current.now, EACH);
     }
     // Until they are all made, its frames don't count.
-    if (!w.all()) w.drawn = Math.min(w.drawn, FRAMES - 1);
+    const ready = getAhead(AHEAD_MS);
+    if (!w.all() || !ready) w.drawn = Math.min(w.drawn, FRAMES - 1);
     else if (w.drawn === FRAMES) {
       discard(stands.current.before);
       stands.current.before = [];

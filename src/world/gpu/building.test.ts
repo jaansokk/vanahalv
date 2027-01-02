@@ -106,7 +106,7 @@ describe("the materials of a level, built for WebGPU", () => {
     sound(skyMaterial().m);
     for (const low of [undefined, "behind-land", "open"] as const) sound(bandMaterial(new DataTexture(new Uint8Array(4), 1, 1), 2, true, low).m);
     sound(mistMaterial().m, { aOffset: 3, aScale: 1, aSeed: 1 });
-    sound(grainMaterial().m, { aFrom: 3, aDrifts: 3, aGoes: 4, aIs: 4, aTone: 4 });
+    sound(grainMaterial(), { aFrom: 3, aDrifts: 3, aGoes: 4, aIs: 4, aTone: 4 });
   });
 
   it("fire and smoke, the stars, and the camp's grass", () => {

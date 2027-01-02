@@ -108,11 +108,13 @@ import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } fr
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
 import { serif } from "./ui/serif";
+import { puffPictures } from "./ui/smoke";
 import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
 import { saysUpright, screenNow, useScreen, watchScreen, watchTurn } from "./ui/screen";
 import { gpu } from "./world/gpu/renderer";
+import { ahead } from "./world/ahead";
 import { AtmosphereDriver, Lights, Sky } from "./world/Atmosphere";
 import { sampleBurst } from "./world/Burst";
 import { CameraRig } from "./world/CameraRig";
@@ -186,6 +188,8 @@ const QUOTE_LOWERS = -0.75;
 const isFullscreen = () => document.fullscreenElement != null;
 /** How long after a restore checkpoints and hazards wait, while Elli is put back. */
 const RESTORE_HOLD_MS = 600;
+/** The same each time, as the physics tells every body in the level of a new one. */
+const GRAVITY: [x: number, y: number, z: number] = [0, -9.81, 0];
 /** No room closed. */
 const NONE: ReadonlySet<Id> = new Set();
 
@@ -548,6 +552,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
   const follow = module.landscape ? feetNow : undefined;
   const indoorsNow = useCallback(() => module.locations.find((l) => l.id === locationRef.current)?.kind === "interior", [module]);
   const urls = useMemo(() => levelModelUrls(module), [module]);
+  // The smoke of the books' words, before the first is opened.
+  useEffect(() => ahead(puffPictures), []);
   // Rooms closed because a model they need couldn't be loaded, and the playthrough as play shows it
   // then: their doors held shut, whatever the save says. The save itself is unchanged.
   const [closed, setClosed] = useState<ReadonlySet<Id>>(NONE);
@@ -1678,7 +1684,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           {module.sweeps?.length ? <SweepClock module={module} sweeps={sweeps} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} state={() => (actedRef.current ? drawnNow() : shownNow())} grip={() => (traversal.pending ? gripped.current : null)} elli={() => ({ hold: traversal.hold, taken: traversal.taken?.now })} /> : null}
           <CompanyClock module={module} company={company} rounds={rounds} state={() => stagedState(module, shownNow(), moment.current?.staging ?? null)} running={() => running(life.watch)} staging={() => moment.current !== null && staging(life.watch)} ground={() => standsNow(traversal)} onStaged={onStaged} />
           <ReadingClock reading={() => reading.current !== null && readingNow(life.watch)} onTick={onReading} />
-          <Physics gravity={[0, -9.81, 0]}>
+          <Physics gravity={GRAVITY}>
             <LevelShapes module={module} location={location} world={objectsWorld} />
             <LevelObjects module={module} world={objectsWorld} stands={acted && !shown ? heldShut(module, state.world, closed) : undefined} />
             {!open && <LevelToCome module={module} world={objectsWorld} />}
