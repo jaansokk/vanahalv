@@ -297,6 +297,8 @@ export class Icy {
       mesh.layers.mask = layers;
       turned.delete(mesh);
       ice.removeFromParent();
+      // Its material serves everybody and is kept, so three would keep what it has of this mesh too.
+      ice.dispose();
     }
   }
 }

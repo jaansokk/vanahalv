@@ -28,11 +28,15 @@ describe("a figure that turns to water", () => {
     icy.show(water(0.5));
     expect([body.material, hung.material]).toEqual([ownAbove(cloth), ownAbove(was as MeshStandardMaterial)]);
     const [skinned, plain] = ices(root);
+    let gone = 0;
+    for (const ice of [skinned!, plain!]) ice.addEventListener("dispose", () => gone++);
     expect(skinned).toMatchObject({ skeleton: body.skeleton, castShadow: false, visible: true });
     expect(plain!.geometry).toBe(hung.geometry);
     icy.dispose();
     expect([body.material, hung.material]).toEqual([cloth, was]);
     expect(root.children).toHaveLength(3);
+    // Three lets go of what it has of a mesh only then, as the ice's material stays.
+    expect(gone).toBe(2);
   });
 
   it("is drawn in one material for its ice, and one for each surface, whoever turns", () => {
