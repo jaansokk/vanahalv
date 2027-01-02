@@ -89,7 +89,7 @@ function personOf(figure: MadeFigure, body: Object3D, clips: readonly AnimationC
 /** Works out each of a person's movements, one at a time: also as they go with it, and with their stick put down. */
 const movementsOf = (person: Made): (() => void)[] =>
   [() => person.tables, ...(person.design.stick ? [person.handsFree] : [])].flatMap((tables) =>
-    ["leap", ...Object.keys(person.design.moves)].map((name) => () => {
+    ["stand", "leap", ...Object.keys(person.design.moves)].map((name) => () => {
       tables().get(name);
       tables().going(name);
     }),
