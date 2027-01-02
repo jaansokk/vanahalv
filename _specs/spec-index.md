@@ -1,8 +1,8 @@
 # Spec index
 
-- [Game client](game-client.md) for the camp and its dreams, installing the game on a phone, the search walk and its service, stages, controls, languages and hosting.
+- [Game client](game-client.md) for the camp and its dreams, how a tale ends and is read whole, installing the game on a phone, the search walk and its service, stages, controls, languages and hosting.
 - [Analytics](analytics.md) for what is recorded of play from those who agree, how they are asked, how it is sent, kept and deleted, and what the report works out.
-- [Notes from players](notes.md) for the service that takes them: its endpoint, what is stored and for how long, settings, and how to read and delete them.
+- [Notes from players](notes.md) for how a player leaves one and what the form tells them, and the service that takes them: its endpoint, what is stored and for how long, settings, and how to read and delete them.
 - [Making a level](../src/lib/level/AUTHORS.md) for writing one: a starter to copy, the order of work, and what to open in the guide for what.
 - [Level modules](../src/lib/level/README.md) for the level contract, its state, local saves and the playthrough, failures, movers, companions, arrivals and staged moments, books Elli reads, what guidance follows, locations, camera turns, lanes and light, landscapes and how to lay one out, text and languages, passages, traversal terrain and controls, buildings in levels and how to author one, validation, levels made from tellings, private levels and tests.
 - [Backend and shared contracts](../backend/README.md) for the search service, scene and signal schemas, text client and annotation pipeline.

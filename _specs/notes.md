@@ -9,7 +9,21 @@ By the owner's decisions of 2 January 2027:
 - They need no consent to the analytics, because the player chooses to send each one.
 - They must never be matchable to anybody's play data. [What is stored](#what-is-stored) says how far that holds.
 
-**Not decided yet:** whether notes are [backed up](#backups).
+**Not decided yet:** whether notes are [backed up](#backups). The [form's](game-client.md#a-tales-ending) Estonian is a model's draft.
+
+## In the game
+
+The player can leave a note from a tale's ending, from the full tale and from the menu. A build with `VITE_NOTES=on` asks the service as each page loads whether it takes notes, without telling it anything, and shows the way to the form only after a yes. After a no or no answer it asks again when the menu or an ending opens, at most every 30 seconds.
+
+- **The form tells the player** that the Estonian Literary Museum and the game's makers can read the note, that it is kept for one year, and that where they were in the game, the language, the game's version and the day go along. Change that text when what is sent or stored changes.
+- **Nothing is sent before Send is pressed.** Until the service has taken a note, its words stay in the tab's session storage under `vanahalv:note`. Any other answer than `ok` or `copy` counts as not sent, and the form says so.
+- **The ID** is made for the note. Sending the same words again keeps it, so a note whose answer got lost is kept once. Changed words get a new one.
+
+See [notes.ts](../src/lib/notes/notes.ts) and [NoteForm.tsx](../src/ui/NoteForm.tsx). To try it, start the [service](#settings), and then the game from the repository's root:
+
+```bash
+VITE_NOTES=on npm run dev
+```
 
 ## The endpoint
 

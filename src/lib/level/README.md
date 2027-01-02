@@ -79,7 +79,7 @@ A target that ends a level, or anything `consequential`, is offered on a lane on
 - `moments`: short staged moments, in which companions and objects act while Elli stands still. See [Staged moments](#staged-moments).
 - `guidance`: cues that lead the player to the current step without solving it. See [Guidance](#guidance).
 - `checkpoints`: safe places. Walking into `reach` saves there. `yaw` is the way she faces as she is put there, in degrees, 270 towards -x: in the first picture have her face the way she is to go. `start` names the first.
-- `endings`: at least one. Reaching one completes the level.
+- `endings`: at least one. Reaching one completes the level. Its text is the sentence that closes the tale, in the game's own voice, which [the ending](../../../_specs/game-client.md#a-tales-ending) shows large. For a level made from a telling it comes from its [`closings.ts`](#levels-made-from-tellings).
 - `variations`: options chosen once per playthrough and kept in its saves. The runtime itself reads `time` (a time of day) and `weather`. A level reads its own, such as the practice yard's `wind`. With `localTime`, a new playthrough's `time` follows the player's own time of day where it is one of the options. `changes` lists the movers and objects a variation may change, and the validator holds it to them: see [Bounded variation](#bounded-variation).
 - A box's `glow` is a CSS colour it gives off, as a lamp or a pair of eyes, bright enough to read in any light. It casts no shadow. With `glowsWith`, the id of a light source, it glows on every face as that source shines now: fully, dimly while the source is dimmed, as a banked fire, and not at all while it is out, when it shows its `colour`. A thing that gives light looks lit on every side it shines from, so give a lamp's pane, a fire, an oven's mouth or a lantern a glow with its source (see [A room's light](#a-rooms-light)).
 - *Proposal:* an object with a made asset that lays light over things, as `window-light` on snow or `rich-windows` in their sashes, takes `glowsWith` itself, and that light shines by the same shares. Give it `solidIn: []`, put light on the ground 2 to 3 cm over it, and set a source beside it for whoever walks through.
@@ -988,6 +988,8 @@ A level made from a telling is committed here as `tellings/ID.level.ts` and goes
 
 - **Which tellings.** Any recorded before 1975 may be used. Check the year first.
 - **What each passage carries.** Its `ref`, which is its place in the archive, and its `credit` to the archive, `permission: "text"`, its original, and for each reading who made it and its review. None is marked `invented`. The [tellings' test](tellings.test.ts) checks this for every level in the folder, and that the level validates. The annotations are still being reviewed, and a level needn't wait for that. Its translations are checked by a person before it counts as playable, and until then each says that nobody has.
+- **The whole telling.** `tellings/ID/full.ts` exports it as `FULL` (`FullTelling`): the archive's title, the teller, the year, the source, and its scenes line by line in the original, in English and in Estonian. The player reads it once the level has ended, and from the camp, so it loads apart from the level. [fullTelling.test.ts](fullTelling.test.ts) checks that every level has one and that its words are those the level's passages and the camp's promise show. So change a reading in both places, and its review with it.
+- **Its closing sentences.** `tellings/ID/closings.ts` has one for each ending, in both languages. The level takes the ending's text from it, and the [list of tellings](../journey/paths.ts) does too, so that the camp can show an ending without loading the level.
 - **What stays out.** The rest of the corpus, annotation runs, reviewers' notes and private research notes, in comments too.
 - **Unfinished levels.** One may be merged and built before it is finished. `?level` alone lists every level in the build, so players can find it.
 - **Licence.** The code's licence doesn't cover the passages or their translations. Theirs isn't decided yet: see [Licence](../../../README.md#licence).
@@ -1001,6 +1003,7 @@ The folder holds only such levels, and `fixtures/` none, so the test that fixtur
 | `way.ts` | What the scenes share: the seams, where one hands Elli over to the next at a fixed height on flat, clear ground, and the light, by story event |
 | `six.ts` | The companions |
 | `passages.ts` | The passages, with their readings, review and credit, which names who told it and who wrote it down |
+| `full.ts`, `closings.ts` | The whole telling, and the sentence each ending closes it with |
 | `bridge.ts`, `camp.ts`, `pond.ts`, `clearing.ts`, `forest.ts`, `shore.ts`, `smithy.ts` | A scene each, with a test beside it that plays it by its rules, in order and out of it |
 | `through.ts` | The whole telling by its rules alone, one step after another. Its test checks that every scene hands her on to the next, that every passage is shown, and that each step can be resumed |
 
@@ -1114,6 +1117,7 @@ Add an invented level as `fixtures/ID.level.ts`. The registry finds it, and its 
 | [together.test.ts](together.test.ts) | Rules that wait until everybody is there, with a companion who walks in behind Elli, one left outside and one away |
 | [privateLevels.test.ts](privateLevels.test.ts) | The private folder on the dev server, its absence from a build and its refusal inside the repository |
 | [text.test.ts](text.test.ts) | A level's strings in each language, the marked fallback, the runtime's prompts, the controls' hints, the deep's among them, the line for a thing she let go of, and the page's options |
+| [fullTelling.test.ts](fullTelling.test.ts) | Each level's whole telling: its words the same as those the level and the camp quote, its source, its scenes in each choice of language; each closing sentence the same at the camp as in the level |
 | [passages.test.tsx](passages.test.tsx) | Passages experienced and kept through a restore and a save, gone with a new playthrough, the ones on screen after each step, what each shows in each mode with who made the reading and its review, the metadata view, the fallback mark, and the original byte for byte through validation, the view and the rendered card |
 | [passageShow.test.ts](passageShow.test.ts) | When a passage just acted out comes up and how long it stays, on an injected clock: with another waiting, closed, put by for a moment, behind the menu, and in a new playthrough |
 | [touch.test.ts](../touch.test.ts), [TurnPhone.test.tsx](../../ui/TurnPhone.test.tsx) | On which devices the touch controls show, when a phone is held upright and that a tablet never counts as one, and what a phone held upright says in each language |

@@ -72,7 +72,7 @@ Then read one real scene with its test, [clearing.ts](tellings/mjp01006/clearing
 
 ## Tests that every level has
 
-- [registry.test.ts](registry.test.ts) validates it, and [tellings.test.ts](tellings.test.ts) checks its passages and plays its `through.ts`, looking for names that the level doesn't have. Both find it by themselves.
+- [registry.test.ts](registry.test.ts) validates it, and [tellings.test.ts](tellings.test.ts) checks its passages and plays its `through.ts`, looking for names that the level doesn't have. Both find it by themselves. So does [fullTelling.test.ts](fullTelling.test.ts), which wants the [whole telling and its closing sentences](README.md#levels-made-from-tellings) and compares them with what the level quotes.
 - [tellings.moments.test.ts](tellings.moments.test.ts) finds it too. It plays every staged moment from several places, and names whoever is in something, in a door's way or beside their seat, and whoever doesn't arrive. Elli also stands on each spot where somebody is sent, in a moment or between two, and it names what then waits for as long as she stays. What you leave as it is goes into its `KNOWN`, with the reason.
 - [tellings.waiting.test.ts](tellings.waiting.test.ts) finds it too. Where somebody waits for a scene to begin, it puts Elli all over the location where they wait, a metre apart, and names the scene and the places from where it never begins. Widen its area, or write into its `KNOWN` what tells the player to come nearer, and how large a share of the places that may be.
 - [tellings.offers.test.ts](tellings.offers.test.ts) prints where one step changes what the button does. Read what it prints: `npx vitest run src/lib/level/tellings.offers.test.ts`. A choice that costs something has a place of its own.

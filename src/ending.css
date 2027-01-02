@@ -356,6 +356,11 @@
 }
 
 /* The form for a note, over what it was opened from, and in the menu. */
+/* At the camp it lies in the hud, which lets the mouse through. */
+.note {
+  pointer-events: auto;
+}
+
 .menu .note-card {
   width: min(520px, 100%);
 }
