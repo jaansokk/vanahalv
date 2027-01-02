@@ -61,10 +61,17 @@ const STRAW_TILE = [2, 2.8] as const;
 const loader = new TextureLoader();
 const cache = new Map<string, Texture>();
 
+/** How many of the surfaces' pictures are on their way. */
+let coming = 0;
+/** Whether all the surfaces' pictures asked for so far are here, or can't be had. */
+export const picturesHere = (): boolean => coming === 0;
+
 function load(url: string, color: boolean): Texture {
   const hit = cache.get(url);
   if (hit) return hit;
-  const t = loader.load(url);
+  coming++;
+  const here = () => void coming--;
+  const t = loader.load(url, here, undefined, here);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.anisotropy = 8;
   t.colorSpace = color ? SRGBColorSpace : NoColorSpace;
@@ -124,6 +131,8 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
 
   const accentOf = (patchN: N): N => ease(float(1).sub(accent), float(1.12).sub(accent), patchN).mul(step(0.001, accent));
   const maps = o.photo && photoMaps(o.photo.id);
+  // Asked for now, and not as the shader is made, which is too late for a level to wait for it.
+  const stalks = o.straw && load(strawUrl(), true);
   if (maps && o.space !== "world") throw new Error("Photo textures are sampled in world space");
   // A photo lies on each of the three planes of the world, and shows by how far the surface faces it.
   const facing = (normalWorldGeometry as N).toVar();
@@ -135,13 +144,13 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
     const surf: N = vec3(0).toVar();
     const alpha: N = float(1).toVar();
     fine.assign(0.5);
-    if (o.straw) {
+    if (stalks) {
       // From the play camera a stalk is thinner than a pixel, and the straw would run together into one flat
       // colour. So the further off it is, the larger the picture lies, up to eight times, one size melting
       // into the next. Two sizes mixed are flatter than either, which the square root makes up for.
       const lay = attribute("lay", "vec2") as N;
       const [dx, dy] = [(dFdx(lay) as N).toVar(), (dFdy(lay) as N).toVar()];
-      const picture = texture(load(strawUrl(), true)) as N;
+      const picture = texture(stalks) as N;
       const larger: N = log2(length(vec2(dx.x, dy.x)).div(0.0047)).clamp(0, 3).toVar();
       const next: N = ease(0.2, 0.8, fract(larger)).toVar();
       // The straw about its mean. A picture not loaded yet is clear, and adds nothing. The gradients are given,
