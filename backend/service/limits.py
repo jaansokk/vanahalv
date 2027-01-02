@@ -4,8 +4,9 @@
   that a restart doesn't reset the count, and ``CappedModel`` makes no call past the cap. The game
   goes on without a model: composed scenes in the cache still play, others use the templates'
   default English, and the dream offers only its cards. The day is UTC's.
-- **Limits for each visitor's address**, in ``AddressLimits``: new sessions and dream answers an
-  hour, and other calls a minute. Addresses stay in memory, and are never logged.
+- **Limits for each visitor's address**, in ``AddressLimits``: new sessions, dream answers and the
+  notes that ``analytics.notes`` takes an hour, and other calls a minute. Addresses stay in memory,
+  and are never logged.
 - **A limit on sessions in memory**, which ``service.game`` keeps: it drops the idle ones, and
   refuses new ones when it is full.
 
@@ -48,6 +49,7 @@ class Limits:
     calls_per_minute: int = 120
     sessions_in_memory: int = 500
     idle_hours: int = 6
+    notes_per_hour: int = 60
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None, dotenv: Path | None = DOTENV) -> Limits:
@@ -194,7 +196,7 @@ def visitor(host: str | None) -> str:
     return str(ipaddress.IPv6Network((int(address), 64), strict=False))
 
 
-Kind = Literal["session", "dream", "call"]
+Kind = Literal["session", "dream", "note", "call"]
 
 
 class AddressLimits:
@@ -204,6 +206,7 @@ class AddressLimits:
         self._limits: dict[Kind, tuple[int, float]] = {
             "session": (limits.sessions_per_hour, HOUR),
             "dream": (limits.dream_answers_per_hour, HOUR),
+            "note": (limits.notes_per_hour, HOUR),
             "call": (limits.calls_per_minute, MINUTE),
         }
         self._clock = clock
