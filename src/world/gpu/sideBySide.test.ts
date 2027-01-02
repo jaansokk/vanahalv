@@ -102,4 +102,28 @@ describe("a world that opens", () => {
     pipelines.updateForRender(lake);
     expect([calls, pipelines.isReady(lake)]).toEqual([["aside", "at once"], true]);
   });
+
+  it("leaves in place what has been put before it since, as the measuring mode is", () => {
+    vi.stubGlobal("navigator", { vendor: "Google Inc." });
+    const calls: unknown[] = [];
+    const backend = { isWebGPUBackend: true, device: { features: new Set() }, createRenderPipeline: (drawn: unknown, promises: unknown) => void calls.push([drawn, promises]) };
+    const making = sideBySide({ backend } as unknown as WebGPURenderer);
+    const make = backend.createRenderPipeline;
+    const names: unknown[] = [];
+    backend.createRenderPipeline = (drawn, promises) => {
+      names.push(drawn);
+      make(drawn, promises);
+    };
+    making.end();
+    backend.createRenderPipeline("lake", null);
+    expect([names, calls]).toEqual([["lake"], [["lake", null]]]);
+  });
+
+  it("has nothing to do with WebGL", () => {
+    const backend = { createRenderPipeline: () => {} };
+    const was = backend.createRenderPipeline;
+    const making = sideBySide({ backend } as unknown as WebGPURenderer);
+    expect([making.all(), backend.createRenderPipeline === was]).toEqual([true, true]);
+    making.end();
+  });
 });

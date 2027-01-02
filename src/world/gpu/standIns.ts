@@ -1,6 +1,7 @@
 // Has the shaders of a whole level made while it opens. A shader is otherwise made when the first thing that
 // needs it comes into the picture, and every picture waits for it: an iPhone 16 stood still for up to 1.8 s.
-// Asking for them to be made aside doesn't help, as Safari holds the pictures back for those too.
+// Asking for them to be made aside in play doesn't help, as Safari holds the pictures back for those too. While
+// a world opens they are made side by side (./sideBySide.ts).
 
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Points, SkinnedMesh, type Material, type Object3D } from "three";
 

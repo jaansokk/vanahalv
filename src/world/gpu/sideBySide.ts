@@ -166,7 +166,9 @@ export function sideBySide(renderer: WebGPURenderer): SideBySide {
   // Every browser on an iPhone is Safari's engine, and says so here. Others make them side by side themselves.
   const helpers = navigator.vendor.startsWith("Apple") ? new Helpers(device.features) : null;
   let waiting = 0;
-  backend.createRenderPipeline = (drawn, promises) => {
+  let over = false;
+  const aside: Backend["createRenderPipeline"] = (drawn, promises) => {
+    if (over) return createRenderPipeline.call(backend, drawn, promises);
     const made: Promise<unknown>[] = promises ?? [];
     device.createRenderPipelineAsync = (of) => {
       if (!helpers) return createRenderPipelineAsync.call(device, of);
@@ -185,10 +187,13 @@ export function sideBySide(renderer: WebGPURenderer): SideBySide {
     waiting += made.length;
     for (const p of made) void p.finally(() => waiting--);
   };
+  backend.createRenderPipeline = aside;
   return {
     all: () => waiting === 0,
     end() {
-      backend.createRenderPipeline = createRenderPipeline;
+      over = true;
+      // The measuring mode may have put itself before this one since, and goes on.
+      if (backend.createRenderPipeline === aside) backend.createRenderPipeline = createRenderPipeline;
       helpers?.dismiss();
     },
   };
