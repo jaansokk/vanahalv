@@ -1,4 +1,4 @@
-import type { Material, Mesh, MeshStandardMaterial, Object3D, Points } from "three";
+import type { Material, Mesh, MeshStandardMaterial, Object3D } from "three";
 import { opacityAt } from "../lib/level/fading";
 import { willWear } from "./gpu/standIns";
 
@@ -10,6 +10,9 @@ import { willWear } from "./gpu/standIns";
 export const AWAY = 1;
 /** What the sun and the moon look at for their shadows: all that the picture's camera does, and what has faded away. */
 export const SHADED_BY = (1 << 0) | (1 << AWAY);
+
+/** For the `userData` of what is never solid, as smoke, which goes by its own material's `opacity`. */
+export const CLEAR = { clear: true } as const;
 
 /** A mesh that fades. It has a second material for when it is part gone, as one that changes from solid to see-through has its shader put together anew, for which play stands still. */
 interface FadingMesh {
@@ -27,8 +30,8 @@ interface FadingMesh {
  */
 export interface Fader {
   meshes: FadingMesh[];
-  /** What is never solid, as smoke, which stays clear all the while. */
-  clear: (Points & { material: Material })[];
+  /** What is never solid (`CLEAR`), which stays clear all the while. */
+  clear: (Mesh & { material: Material })[];
   /** What it fades with, by `wallsKey` or `doorKey`. */
   key: string;
   /** The meshes whose shadows go with it. */
@@ -45,12 +48,13 @@ export function faderOf(object: Object3D, key: string, withShadows: boolean): Fa
   const throughs = new Map<Material, MeshStandardMaterial>();
   object.traverse((o) => {
     const mesh = o as Mesh;
-    const points = o as Points;
-    if (points.isPoints && !Array.isArray(points.material)) {
-      points.material.opacity = 1;
-      fader.clear.push(points as Fader["clear"][number]);
-    }
     if (!mesh.isMesh) return;
+    if (mesh.userData.clear) {
+      const clear = mesh as Fader["clear"][number];
+      clear.material.opacity = 1;
+      fader.clear.push(clear);
+      return;
+    }
     if (withShadows && mesh.castShadow) fader.shadows.push(mesh);
     if (Array.isArray(mesh.material)) return;
     const solid = mesh.material as MeshStandardMaterial;
@@ -76,9 +80,9 @@ export function fadeTo(f: Fader, gone: number): void {
   const opacity = opacityAt(gone);
   const layer = gone < 1 ? 0 : AWAY;
   for (const mesh of f.shadows) mesh.castShadow = gone < 0.5;
-  for (const points of f.clear) {
-    points.material.opacity = 1 - gone;
-    points.layers.set(layer);
+  for (const mesh of f.clear) {
+    mesh.material.opacity = 1 - gone;
+    mesh.layers.set(layer);
   }
   for (const { mesh, solid, through } of f.meshes) {
     through.opacity = opacity;

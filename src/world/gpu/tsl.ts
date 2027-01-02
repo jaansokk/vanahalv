@@ -126,6 +126,18 @@ export const softLight = fn("softLight", "vec3", { light: "vec3", knee: "float",
   return sound.mul(select(l.lessThanEqual(knee), float(1), less));
 });
 
+/** `fbm2` read from the block of numbers, and not worked out: its lumps are as large and as strong, and lie otherwise. For what lies in many sheets over one another, each of which pays for it. */
+export const sFbm2 = fn("sFbm2", "float", { x: "vec2" }, (x) => {
+  const p: N = x.toVar();
+  const v: N = float(0).toVar();
+  for (let i = 0, a = 0.5; i < 4; i++, a /= 2) {
+    // A plane of whole cells through the block.
+    v.addAssign(sNoise(vec3(p, 7)).mul(a));
+    p.assign(p.mul(2.03).add(17.1));
+  }
+  return v;
+});
+
 /**
  * A value that each thing in a material has its own of, as how far gone it is: `of` says what a thing's is now,
  * and one it has nothing for has `none`. So one material serves them all, and its shader is put together once.

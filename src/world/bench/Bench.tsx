@@ -17,8 +17,8 @@ import { without } from "./without";
 const canvas: { state: (() => RootState) | null } = { state: null };
 /** What the physics has taken for the picture under way. */
 const tally = { physics: 0, steps: 0 };
-/** The shaders made since the page began, and when. */
-const shaders: { name: string; at: number }[] = [];
+/** The shaders made since the page began, when, and whether the veil of the regular game hid the world just then. */
+const shaders: { name: string; at: number; veiled: boolean }[] = [];
 /** What the graphics have said was wrong. */
 const trouble: string[] = [];
 
@@ -56,7 +56,7 @@ export function Probe() {
     const make = backend.createRenderPipeline;
     backend.createRenderPipeline = function (drawn, ...rest) {
       const { name, type } = drawn.material;
-      shaders.push({ name: name || type, at: performance.now() });
+      shaders.push({ name: name || type, at: performance.now(), veiled: isVeiled() });
       make.call(this, drawn, ...rest);
     };
     const wrong = (e: Event) => void (trouble.length < 4 && trouble.push((e as Event & { error: Error }).error.message.slice(0, 200)));
@@ -90,6 +90,15 @@ export function Steps() {
 
 /** Whether the world is there to be seen. */
 const isOpen = (): boolean => document.querySelector<HTMLElement>(".level-world")?.dataset.open === "true";
+
+/**
+ * Whether the veil between two scenes of the regular game (../../ui/MoveVeil.tsx) hides the world, as it doesn't
+ * while it comes and goes. The next scene is put together as its fade should be over, when it may have a hair left.
+ */
+function isVeiled(): boolean {
+  const veil = document.querySelector(".move");
+  return veil !== null && Number(getComputedStyle(veil).opacity) > 0.9;
+}
 
 const drawnBy = (): string => ((canvas.state!().gl as unknown as { backend: { isWebGPUBackend?: boolean } }).backend.isWebGPUBackend ? "WebGPU" : "WebGL 2");
 

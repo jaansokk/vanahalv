@@ -1,6 +1,6 @@
-import { BoxGeometry, Group, Layers, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, Group, Layers, Mesh, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import { afterEach, describe, expect, it } from "vitest";
-import { faderOf, faders, fadeTo, SHADED_BY, unfade } from "./faders";
+import { CLEAR, faderOf, faders, fadeTo, SHADED_BY, unfade } from "./faders";
 import { standIns } from "./gpu/standIns";
 
 afterEach(() => faders.clear());
@@ -66,5 +66,19 @@ describe("what fades", () => {
     expect(meshes.map(shades)).toEqual([false, false]);
     unfade(fader);
     expect(meshes.map(shades)).toEqual([true, true]);
+  });
+
+  it("takes the smoke over a roof with it, which has no second material", () => {
+    const smoke = Object.assign(new Mesh(new BoxGeometry(), new MeshBasicMaterial({ transparent: true })), { userData: CLEAR });
+    const own = smoke.material;
+    const fader = faderOf(new Group().add(smoke), "roof", false);
+    expect(fader.meshes).toEqual([]);
+    fadeTo(fader, 0.25);
+    expect(smoke.material).toBe(own);
+    expect(own).toMatchObject({ transparent: true, opacity: 0.75 });
+    fadeTo(fader, 1);
+    expect(seen(smoke)).toBe(false);
+    unfade(fader);
+    expect([own.opacity, seen(smoke)]).toEqual([1, true]);
   });
 });

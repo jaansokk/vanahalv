@@ -1,6 +1,6 @@
 import { useGLTF } from "@react-three/drei";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, MeshStandardMaterial } from "three";
 import { libraryUrl } from "../lib/assets";
@@ -8,13 +8,14 @@ import { live } from "../lib/atmosphere";
 import type { Rect } from "../lib/buildings";
 import { ASSETS } from "../lib/casting";
 import { TEXTILE_RAIL, buildingPlacement, sceneryOf, waterOf, type Piece, type StageDef, type Variant } from "../lib/stages";
+import { Awaited } from "./Awaited";
 import { HeritageBuilding } from "./HeritageBuildings";
 import { TextileRail } from "./HeritagePatterns";
 import { HeritageProps } from "./HeritageProps";
-import { prepareModel } from "./libraryModel";
+import { discardCopy, prepareModel } from "./libraryModel";
 import { ModelBoundary } from "./ModelBoundary";
 import { Ledges } from "./Props";
-import { glitters } from "./water";
+import { stageWater } from "./water";
 
 // A stage's scenery, as src/lib/stages.ts places it: models of the asset library's setting kits, the
 // heritage buildings and household props in the farmyard, the clearing's ledges and open water. The
@@ -51,6 +52,7 @@ function KitModel({ id, size }: { id: string; size: number }) {
     });
     return model;
   }, [gltf, id, size]);
+  useEffect(() => () => discardCopy(model), [model]);
   return <primitive object={model} />;
 }
 
@@ -60,7 +62,7 @@ function ModelPiece({ piece }: { piece: Extract<Piece, { kind: "model" }> }) {
     <group position={[x, 0, z]} rotation={[0, rotation, 0]}>
       {/* A model that can't be loaded leaves its spot empty, and the console says why. */}
       <ModelBoundary key={id} id={id} fallback={null}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Awaited />}>
           <KitModel id={id} size={size} />
         </Suspense>
       </ModelBoundary>
@@ -82,7 +84,7 @@ const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v))
 
 // Still water mirrors the sky low down: its colour follows the horizon's, darkened, and glows with a
 // little of it, so it reads in the dusk and the fog. *Claude's choice, to revisit.*
-const waterMaterial = glitters(new MeshStandardMaterial({ color: "#2a3640", roughness: 0.25, metalness: 0, transparent: true, opacity: 0.95 }));
+const waterMaterial = stageWater();
 const WATER_SHADE = new Color("#16202a");
 
 /** Open water: a still surface a little below the ground, which Elli can't walk into. */

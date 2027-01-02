@@ -3,7 +3,7 @@ import { strawUrl, textureUrl } from "../lib/assets";
 import { Lit } from "./gpu/lit";
 import { bumped, ease, sFbm, sNoise, tsl, type N } from "./gpu/tsl";
 
-const { Fn, abs, attribute, cameraViewMatrix, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, length, log2, materialColor, max, min, mix, normalView, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, pow, property, referenceAttribute, sqrt, step, texture, uniform, vec2, vec3, vec4 } = tsl;
+const { Fn, abs, attribute, cameraViewMatrix, dFdx, dFdy, dot, exp2, float, floor, fract, fwidth, length, log2, materialColor, max, min, mix, modelWorldMatrix, normalGeometry, normalView, normalize, positionGeometry, positionLocal, positionWorld, pow, property, referenceAttribute, sqrt, step, texture, uniform, vec2, vec3, vec4 } = tsl;
 
 // Surfaces for the slice, added to the game's lit material (./gpu/lit.ts) so lighting, shadows and fog still work.
 // - Procedural: colour, grain, patches and bump from 3D noise in the shader.
@@ -100,6 +100,16 @@ const patternAt = Fn((_: N, builder: N) =>
   builder.object.isInstancedMesh ? (positionGeometry as N).add((referenceAttribute("instanceMatrix", "mat4") as N).element(3).xyz.mul(0.37)) : positionLocal,
 ) as N;
 
+/**
+ * Which way a surface faces in the world, for where a photo and moss lie on it. Turned and stretched as its points
+ * are: on a stone that is wider than it is high the true one turns further up, and the stones were lit by this.
+ */
+const facingAt = Fn((_: N, builder: N) => {
+  const own: N = vec4(normalGeometry, 0);
+  const placed: N = builder.object.isInstancedMesh ? (referenceAttribute("instanceMatrix", "mat4") as N).mul(own) : own;
+  return normalize((modelWorldMatrix as N).mul(vec4(placed.xyz, 0)).xyz);
+}) as N;
+
 /** What a surface's shader works out with its colour, for its roughness, its bumps and its glow to go by. */
 export interface Worked {
   /** The middling grain and the accent patches, from 0 to 1. */
@@ -135,7 +145,7 @@ export function surfaceMaterial(o: SurfaceOptions): MeshStandardMaterial {
   const stalks = o.straw && load(strawUrl(), true);
   if (maps && o.space !== "world") throw new Error("Photo textures are sampled in world space");
   // A photo lies on each of the three planes of the world, and shows by how far the surface faces it.
-  const facing = (normalWorldGeometry as N).toVar();
+  const facing: N = facingAt().toVarying().normalize().toVar();
   const weights = property("vec3", "surfWeights") as N;
   const photoAt: N = maps && at.mul(1 / o.photo!.tile);
   const onThree = (map: Texture): N => (texture(map, photoAt.zy) as N).rgb.mul(weights.x).add((texture(map, photoAt.xz) as N).rgb.mul(weights.y)).add((texture(map, photoAt.xy) as N).rgb.mul(weights.z));

@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { Box3, Color, Group, Mesh, MeshStandardMaterial, Vector3, type Material } from "three";
+import { Box3, Color, Group, Mesh, Vector3, type Material, type MeshStandardMaterial } from "three";
 import { APPEARS, appearing, puff } from "../lib/level/bursts";
 import type { ObjectDef } from "../lib/level/contract";
 import { Burst } from "./Burst";
@@ -22,6 +22,9 @@ export function useAppeared(hidden: boolean): MutableRefObject<boolean> {
   was.current = hidden;
   return due;
 }
+
+/** Whether light falls on it: on three's own lit material and on the game's (./gpu/lit.ts), which isn't one of that class. */
+export const isLit = (m: Material): m is MeshStandardMaterial => (m as MeshStandardMaterial).isMeshStandardMaterial === true;
 
 /** A material that shows as much as it is told, in place of one that other things share. */
 export function ghostOf(m: Material): Material {
@@ -75,7 +78,7 @@ export function Appearing({ due, how, children }: { due: MutableRefObject<boolea
     const { shows, glows } = appearing(gone.current, seconds);
     for (const { own, ghost } of ghosts.current) {
       ghost.opacity = own.opacity * shows;
-      if (ghost instanceof MeshStandardMaterial && own instanceof MeshStandardMaterial) {
+      if (isLit(ghost) && isLit(own)) {
         ghost.emissive.copy(own.emissive).lerp(LIGHT, glows);
         ghost.emissiveIntensity = own.emissiveIntensity * (1 - glows) + 1.1 * glows;
       }

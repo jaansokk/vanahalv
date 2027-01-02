@@ -4,14 +4,10 @@ import type { WebGLRenderer } from "three";
 import { WebGPURenderer } from "three/webgpu";
 import { teachLit } from "./lit";
 
-/**
- * For a canvas's `gl`. The canvas itself is opaque and has no smooth edges of its own: the scene's picture is
- * smoothed instead (./finish.ts). `?webgl` draws by WebGL 2 in a browser that has both, to compare them.
- */
-export async function gpu({ canvas }: { canvas: unknown }): Promise<WebGLRenderer> {
+const drawnBy = (antialias: boolean) => async ({ canvas }: { canvas: unknown }): Promise<WebGLRenderer> => {
   const renderer = new WebGPURenderer({
     canvas: canvas as HTMLCanvasElement,
-    antialias: false,
+    antialias,
     alpha: false,
     powerPreference: "high-performance",
     forceWebGL: new URLSearchParams(window.location.search).has("webgl"),
@@ -20,4 +16,13 @@ export async function gpu({ canvas }: { canvas: unknown }): Promise<WebGLRendere
   await renderer.init();
   // React Three Fiber's types know three's older renderer only.
   return renderer as unknown as WebGLRenderer;
-}
+};
+
+/**
+ * For a canvas's `gl`. The canvas itself is opaque and has no smooth edges of its own: the scene's picture is
+ * smoothed instead (./finish.ts). `?webgl` draws by WebGL 2 in a browser that has both, to compare them.
+ */
+export const gpu = drawnBy(false);
+
+/** For a canvas without `Effects`, which shows the scene as it is drawn and smooths its edges itself. */
+export const plainGpu = drawnBy(true);

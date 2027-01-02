@@ -4,6 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Vector3, type Camera, type Object3D } from "three";
 import { madePerson, modelFor } from "../lib/casting";
 import { hidingFor, hidingSize } from "../lib/hidingPlaces";
+import { Awaited } from "./Awaited";
 import { CastFigure } from "./CastFigure";
 import { CastProp } from "./CastProp";
 import { ModelBoundary } from "./ModelBoundary";
@@ -58,6 +59,14 @@ function StageLabel({ y, children }: { y: number; children: ReactNode }) {
   );
 }
 
+/** A label that stands alone only until its model comes. */
+const withAwaited = (label: ReactNode) => (
+  <>
+    {label}
+    <Awaited />
+  </>
+);
+
 /**
  * A cast member or an item, as the asset library's model for it or a person built in code (`modelFor`). Its label is its name,
  * and E while Elli can open the dialogue bar there. The label shows alone while the model loads, so
@@ -76,10 +85,11 @@ function Figure({ placed, act }: { placed: Placed; act: boolean }) {
     </>
   );
   const alone = <StageLabel y={labelHeight(model.as === "figure" ? model.height : 0.6)}>{text}</StageLabel>;
+  const awaited = withAwaited(alone);
   return (
     <group position={[x, 0, z]}>
       <ModelBoundary key={model.id} id={model.id} fallback={alone}>
-        <Suspense fallback={alone}>
+        <Suspense fallback={awaited}>
           {model.as === "figure" ? (
             <>
               {person === null ? <CastFigure id={model.id} kind={model.kind} height={model.height} /> : <CastPerson id={person} kind={model.kind} height={model.height} />}
@@ -105,10 +115,11 @@ const HIDING_LABEL_TOP = 2.2;
  */
 function HidingPlace({ id, x, z }: { id: string; x: number; z: number }) {
   const alone = <StageLabel y={1.1}>hiding place</StageLabel>;
+  const awaited = withAwaited(alone);
   return (
     <group position={[x, 0, z]}>
       <ModelBoundary key={id} id={id} fallback={alone}>
-        <Suspense fallback={alone}>
+        <Suspense fallback={awaited}>
           <CastProp id={id} size={hidingSize(id)} tone="prop">
             {(top) => <StageLabel y={labelHeight(Math.min(top, HIDING_LABEL_TOP))}>hiding place</StageLabel>}
           </CastProp>
@@ -120,8 +131,11 @@ function HidingPlace({ id, x, z }: { id: string; x: number; z: number }) {
 
 const anchor = new Vector3();
 
-/** An exit: a lit path on the ground that Elli walks onto. Its label wraps, hangs `lift` metres over it, and stays whole on screen near an edge. */
-function ExitPath({ x, z, lift, label }: { x: number; z: number; lift: number; label: string }) {
+/**
+ * An exit: a lit path on the ground that Elli walks onto. Its label wraps, hangs `lift` metres over it, and stays whole on screen near an edge.
+ * Until it is `open` nothing of it shows, but its light is there, dark: with one light more, every lit shader would be put together anew in the middle of play.
+ */
+function ExitPath({ x, z, lift, label, open }: { x: number; z: number; lift: number; label: string; open: boolean }) {
   // Half the label's size, as it was last laid out, before it has been, or while it is hidden.
   const half = useRef<Point>({ x: EXIT_LABEL_WIDTH / 2, y: 16 });
   const observer = useRef<ResizeObserver | null>(null);
@@ -144,14 +158,16 @@ function ExitPath({ x, z, lift, label }: { x: number; z: number; lift: number; l
   }, []);
   return (
     <group position={[x, 0.02, z]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} visible={open}>
         <ringGeometry args={[0.7, 1.2, 32]} />
         <meshBasicMaterial color="#ffb070" transparent opacity={0.55} />
       </mesh>
-      <pointLight position={[0, 0.8, 0]} color="#ffb070" intensity={1.4} distance={4} decay={2} />
-      <Html ref={box} position={[0, lift, 0]} center className="stage-label stage-exit" zIndexRange={[10, 0]} calculatePosition={place}>
-        → {label}
-      </Html>
+      <pointLight position={[0, 0.8, 0]} color="#ffb070" intensity={open ? 1.4 : 0} distance={4} decay={2} />
+      {open && (
+        <Html ref={box} position={[0, lift, 0]} center className="stage-label stage-exit" zIndexRange={[10, 0]} calculatePosition={place}>
+          → {label}
+        </Html>
+      )}
     </group>
   );
 }
@@ -257,7 +273,7 @@ export function SceneStage({ spec, index, view, layout, picks, open, nonce, onPi
     else onExit(r.event.id);
   });
 
-  const exits = openExits(spec, picks).filter((e) => open.includes(e.id));
+  const exits = new Set(openExits(spec, picks).filter((e) => open.includes(e.id)).map((e) => e.id));
 
   return (
     <group>
@@ -266,9 +282,9 @@ export function SceneStage({ spec, index, view, layout, picks, open, nonce, onPi
       ))}
       {/* A hide scene's hiding place stands throughout, also when the player is the seeker. */}
       {stage.hiding && <HidingPlace id={hiding} x={stage.hiding.x} z={stage.hiding.z} />}
-      {exits.map((e) => {
+      {spec.exits.map((e) => {
         const spot = stage.exits.find((s) => s.id === e.id);
-        return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} lift={spot.lift} label={e.label_en} /> : null;
+        return spot ? <ExitPath key={e.id} x={spot.x} z={spot.z} lift={spot.lift} label={e.label_en} open={exits.has(e.id)} /> : null;
       })}
     </group>
   );

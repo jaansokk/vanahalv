@@ -1,12 +1,15 @@
 // Every material the game draws with in a level can be built into a shader, and does each thing once.
 
-import { DataTexture, MeshStandardMaterial, Texture, type CanvasTexture, type Material } from "three";
+import { Color, CubeDepthTexture, DataTexture, MeshStandardMaterial, PointLight, Texture, type CanvasTexture, type Material } from "three";
+import { NodeMaterial } from "three/webgpu";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { SURFACES, type SurfaceId } from "../../lib/made/surfaces";
 import { skyMaterial } from "../Atmosphere";
 import { bandMaterial } from "../Backdrop";
 import { grainMaterial } from "../Burst";
 import { clothingMaterial } from "../Elli";
+import { driftMaterial } from "../Fire";
+import { grassMaterial as swayMaterial } from "../Forest";
 import { glowMaterial } from "../glow";
 import { iceBelow, ownAbove } from "../ice";
 import { groundMaterial } from "../landscape/groundMaterial";
@@ -19,8 +22,12 @@ import { materialOf, lightMaterial } from "../made/materials";
 import { ringMaterial, runMaterial } from "../Meltwater";
 import { mistMaterial } from "../Mist";
 import { rainMaterial } from "../Rain";
+import { starMaterial } from "../Stars";
 import { surfaces } from "../surface";
+import { boxWater, stageWater } from "../water";
 import { built, complaints, type Extra } from "./building";
+import { roundShadow } from "./roundShadow";
+import { tsl, type N } from "./tsl";
 
 // It listens to the page's keys, and there is no page here.
 vi.mock("../input", () => ({ playerState: {} }));
@@ -71,6 +78,22 @@ describe("the materials of a level, built for WebGPU", () => {
     }
   });
 
+  it("the water of the walk's stages, and a level's plain boxes of it", () => {
+    // The ripples for its path of glitter, at two lengths.
+    for (const m of [stageWater(), boxWater()]) expect(calls(sound(m).fragment, "gRipple")).toBe(2);
+  });
+
+  it.each((Object.keys(SURFACES) as SurfaceId[]).filter((id) => SURFACES[id].water))("%s gives back the sky over the bumps of its grain too", (id) => {
+    const { fragment } = sound(materialOf(id), { grain: 4 });
+    const main = fragment.slice(fragment.indexOf("fn main("));
+    expect(calls(fragment, "bentBy")).toBe(1);
+    // The normal it gives back the sky with is there before the sky is, and is made from the bent one.
+    const [bent, calm, sky] = [main.indexOf("bentBy("), main.indexOf("waterCalm ="), main.lastIndexOf("waterCalm")];
+    expect(bent).toBeGreaterThan(0);
+    expect(calm).toBeGreaterThan(bent);
+    expect(sky).toBeGreaterThan(calm + "waterCalm =".length);
+  });
+
   it("plants", () => {
     const card = new DataTexture(new Uint8Array(4), 1, 1) as Texture as CanvasTexture;
     sound(grassMaterial("#888888", 0.1), { color: 3 }, true);
@@ -84,6 +107,24 @@ describe("the materials of a level, built for WebGPU", () => {
     for (const low of [undefined, "behind-land", "open"] as const) sound(bandMaterial(new DataTexture(new Uint8Array(4), 1, 1), 2, true, low).m);
     sound(mistMaterial().m, { aOffset: 3, aScale: 1, aSeed: 1 });
     sound(grainMaterial(), { aFrom: 3, aDrifts: 3, aGoes: 4, aIs: 4, aTone: 4 });
+  });
+
+  it("fire and smoke, the stars, and the camp's grass", () => {
+    const tone = new Color();
+    const { vertex, fragment } = sound(driftMaterial({ life: 7, rise: 5, spread: 1, size: [0.5, 3], color0: tone, color1: tone }).m, { aFrom: 3, aSeed: 1, aOut: 2 });
+    // Many sheets lie over one another, so their noise is read, and their colour and fog are worked out at the corners.
+    expect(fragment).toContain("texture_3d<f32>");
+    expect(calls(fragment, "exp")).toBe(0);
+    expect(vertex).toContain("exp(");
+    sound(starMaterial().m, { aAt: 3, aSize: 1 });
+    sound(swayMaterial(), { color: 3 }, true);
+  });
+
+  it("the shadows of a light that shines all round", () => {
+    const { shadow } = new PointLight();
+    const m = new NodeMaterial();
+    m.fragmentNode = tsl.vec4(tsl.vec3(roundShadow({ depthTexture: new CubeDepthTexture(8), bd3D: tsl.positionLocal, distance: (tsl.positionLocal as N).length(), shadow })), 1);
+    expect(calls(sound(m).fragment, "textureSampleCompare")).toBe(5);
   });
 
   it("what sweeps, wet and dry", () => {

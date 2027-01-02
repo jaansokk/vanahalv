@@ -23,7 +23,7 @@ import { ahead } from "../ahead";
 import type { Look } from "../GalleryPane";
 import { willWear } from "../gpu/standIns";
 import { Icing, mayMelt } from "../ice";
-import { MUTED } from "../libraryModel";
+import { discardCopy, MUTED } from "../libraryModel";
 import { seeThrough, showsBy } from "../seeThrough";
 import { materialOf } from "./materials";
 
@@ -183,7 +183,7 @@ function Standing({ figure, look, tone = figure.kind, height, motion, melts = fa
     c.step(0, ask.current(), size);
     return c;
   }, [person]);
-  useEffect(() => () => copy.skeleton.dispose(), [copy]);
+  useEffect(() => () => discardCopy(copy.mesh), [copy]);
   useEffect(() => ahead(...movementsOf(person)), [person]);
 
   // Its own surfaces, or the game's one tone.

@@ -20,7 +20,7 @@ import { haftTool } from "./lib/level/work";
 import { dugOf, findPerson, findThing } from "./lib/made/catalogue";
 import { placeMade } from "./lib/made/place";
 import { readReview, type Review, type ReviewView } from "./lib/made/review";
-import { gpu } from "./world/gpu/renderer";
+import { gpu, plainGpu } from "./world/gpu/renderer";
 import { layInHand } from "./world/besideHand";
 import { Effects } from "./world/Effects";
 import { Elli, type ElliHandle } from "./world/Elli";
@@ -210,7 +210,7 @@ function Pane({ review, view, show, panes }: { review: Review; view: ReviewView;
   const preset = useMemo(() => presetFor({ time: review.time, weather: "fog" }), [review.time]);
   return (
     <div>
-      <Canvas gl={gpu} shadows="percentage" flat dpr={[1, 2]} camera={{ fov: fovOf(view), near: 0.05, far: 200, position: [2, 2, 4] }}>
+      <Canvas gl={game ? gpu : plainGpu} shadows="percentage" flat dpr={[1, 2]} camera={{ fov: fovOf(view), near: 0.05, far: 200, position: [2, 2, 4] }}>
         <Light look={review.look} time={review.time} box={box} />
         <Suspense fallback={null}>
           <Row review={review} show={show} onBox={setBox} onDug={setDug} />
