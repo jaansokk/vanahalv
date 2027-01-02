@@ -109,7 +109,7 @@ import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
 import { overlays } from "./ui/overlay";
-import { serif } from "./ui/serif";
+import { serif, watchSerif } from "./ui/serif";
 import { puffPictures } from "./ui/smoke";
 import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
@@ -623,7 +623,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     pageRef.current = next;
     setPage(next);
   }, [planOf, words]);
-  // A screen turned round, another language or another choice of quotes sets the book anew while she reads it.
+  // A screen turned round, another language, another choice of quotes or the typeface as it comes sets the book anew while she reads it.
   useEffect(() => {
     const again = () => {
       if (!reading.current) return;
@@ -633,7 +633,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       showPage();
     };
     again();
-    return watchScreen(again);
+    const unwatch = [watchScreen(again), watchSerif(again)];
+    return () => unwatch.forEach((stop) => stop());
   }, [language, quotes, setBook, showPage]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a

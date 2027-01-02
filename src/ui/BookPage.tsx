@@ -173,7 +173,7 @@ const PUFFS = [
 /** A puff's own width in the word's letters, before it is stretched over a word (../styles.css, .book-puff). */
 const PUFF_WIDE = 4;
 /** About how wide a letter is, and how far the smoke reaches past a word at both ends together, in the size of its letters. */
-const LETTER_WIDE = 0.47;
+const LETTER_WIDE = 0.45;
 const PAST = 1.8;
 /** How long a group of words is in its smoke, in seconds, with some to spare: after it, its puffs are gone from the page. */
 const SMOKES = 1.6;

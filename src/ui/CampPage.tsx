@@ -4,7 +4,7 @@ import type { ModeId } from "../lib/language/modes";
 import { pageHeard, type PassageView } from "../lib/level/passages";
 import { comeUp, planPage } from "../lib/level/reading";
 import { Lines, createWordsUp } from "./BookPage";
-import { serif } from "./serif";
+import { useSerif } from "./serif";
 import { Ui } from "./Words";
 
 /** How long after the camp's line the passage's first words come, in seconds. */
@@ -25,13 +25,14 @@ interface CampPageProps {
  */
 export function CampPage({ view, screen, mode, paused }: CampPageProps) {
   const { width, height, sides, foot } = screen;
-  const layout = useMemo(() => layoutPromise(view, campRoom({ width, height, sides, foot }), serif()), [view, width, height, sides, foot]);
+  const measure = useSerif();
+  const layout = useMemo(() => layoutPromise(view, campRoom({ width, height, sides, foot }), measure), [view, width, height, sides, foot, measure]);
   const leaf = layout.leaves[0]!;
   const plan = useMemo(() => planPage(leaf.units.flat().flatMap((u) => u.original)), [leaf]);
   const views = useMemo(() => [view], [view]);
   const words = useMemo(createWordsUp, []);
   const [full, setFull] = useState(false);
-  // How long the words have been coming. Set anew, as when a phone is turned round, they go on from there.
+  // How long the words have been coming. Set anew, as when a phone is turned round or the typeface comes, they go on from there.
   const t = useRef(-AFTER);
   useEffect(() => {
     if (paused) return;

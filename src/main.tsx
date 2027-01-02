@@ -8,6 +8,7 @@ import { readLevelOptions } from "./lib/level/options";
 import { onLost, tryAgain } from "./lost";
 import { DreamTitle } from "./ui/DreamTitle";
 import { LostPicture } from "./ui/LostPicture";
+import { askForTypefaces } from "./ui/serif";
 import "./styles.css";
 
 // Each screen loads only when the page's address opens it (./lib/journey/address.ts).
@@ -22,6 +23,9 @@ const levelOptions = readLevelOptions(window.location.search);
 const FiguresApp = lazy(() => import("./FiguresApp"));
 // ?made=ID shows a made asset from several sides at once, to judge it by (./MadeApp.tsx).
 const MadeApp = lazy(() => import("./MadeApp"));
+
+// While the world loads, so that no word changes its typeface before the player's eyes.
+askForTypefaces();
 
 const SCREENS: Record<Screen, () => ReactElement> = {
   camp: () => <CampEntry />,

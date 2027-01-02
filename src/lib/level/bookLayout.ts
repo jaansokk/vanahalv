@@ -11,8 +11,8 @@ import type { Phrase } from "./reading";
 /** How wide `text` is on one line, in the size of its letters. */
 export type Measure = (text: string) => number;
 
-/** About how wide a letter of the serif is, where nothing can measure it. */
-const LETTER = 0.46;
+/** About how wide a letter of the serif is, where nothing can measure it: a little over the 0.42 that the tellings' passages come to in Sorts Mill Goudy. */
+const LETTER = 0.44;
 export const roughly: Measure = (text) => text.length * LETTER;
 
 /**
@@ -62,6 +62,9 @@ export interface BookRoom {
   height: number;
   most: number;
 }
+
+/** How much of a line's width a unit keeps clear at its two ends together, in the letters' size (../../styles.css, .book-unit). */
+const ENDS = 0.8;
 
 /** The share of the screen's height, from its top, that is the page's. Elli stands reading in the rest. */
 export const PAGE_SHARE = 0.67;
@@ -222,7 +225,7 @@ export function layoutBook(passages: readonly PassageText[], room: BookRoom, mea
   for (let pages = 1; pages <= passages.length; pages++) {
     for (const way of ways) {
       // The browser sets a line a hair wider than its words measure.
-      const units = passages.map((p) => unitsOf(p.phrases, Math.min(TYPE.line, (room.width / way.size) * 0.98), measure));
+      const units = passages.map((p) => unitsOf(p.phrases, Math.min(TYPE.line, (room.width / way.size - ENDS) * 0.98), measure));
       const lines = units.map(linesIn);
       const starts = shared(lines, pages);
       const fits = starts.every((from, k) => highOf(lines.slice(from, starts[k + 1]), way) * way.size <= room.height);
