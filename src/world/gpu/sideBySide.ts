@@ -79,9 +79,9 @@ function hiddenPage(): { gpu: Gpu | undefined; close(): void } {
 export class Helpers {
   private readonly due: { recipe: Recipe; done: () => void }[] = [];
   private readonly pages: { close(): void }[] = [];
-  private readonly chips: Chip[] = [];
+  private readonly chips = new Set<Chip>();
   /** Each as many times as it could take one more in hand. */
-  private readonly free: Chip[] = [];
+  private free: Chip[] = [];
   private coming: number;
   private gone = false;
 
@@ -94,7 +94,7 @@ export class Helpers {
       void within(PATIENCE.hired, hired).then((chip) => {
         this.coming--;
         if (chip && !this.gone) {
-          this.chips.push(chip);
+          this.chips.add(chip);
           for (let n = 0; n < IN_HAND; n++) this.free.push(chip);
         } else hired.then((late) => late?.destroy(), () => {});
         this.handOut();
@@ -111,7 +111,7 @@ export class Helpers {
   }
 
   private handOut(): void {
-    const none = this.gone || (this.coming === 0 && this.chips.length === 0);
+    const none = this.gone || (this.coming === 0 && this.chips.size === 0);
     while (this.due.length > 0 && (none || this.free.length > 0)) {
       const { recipe, done } = this.due.shift()!;
       if (none) {
@@ -119,15 +119,22 @@ export class Helpers {
         continue;
       }
       const chip = this.free.shift()!;
-      void within(PATIENCE.made, this.makeOn(chip, recipe)).then(() => {
+      void within(PATIENCE.made, this.makeOn(chip, recipe)).then((made) => {
         done();
-        this.free.push(chip);
+        if (made && this.chips.has(chip)) this.free.push(chip);
+        else this.letGo(chip);
         this.handOut();
       });
     }
   }
 
-  private async makeOn(chip: Chip, { asked, vertex, fragment, reads }: Recipe): Promise<void> {
+  /** One that couldn't, or took too long, isn't asked again: the others would wait for it each time. */
+  private letGo(chip: Chip): void {
+    if (this.chips.delete(chip)) chip.destroy();
+    this.free = this.free.filter((c) => c !== chip);
+  }
+
+  private async makeOn(chip: Chip, { asked, vertex, fragment, reads }: Recipe): Promise<true> {
     // What goes wrong here goes wrong in this page too, which reports it.
     chip.pushErrorScope("validation");
     try {
@@ -140,12 +147,13 @@ export class Helpers {
     } finally {
       await chip.popErrorScope();
     }
+    return true;
   }
 
   dismiss(): void {
     this.gone = true;
     this.handOut();
-    for (const chip of this.chips) chip.destroy();
+    for (const chip of [...this.chips]) this.letGo(chip);
     for (const page of this.pages) page.close();
   }
 }

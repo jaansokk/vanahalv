@@ -58,7 +58,23 @@ describe("the hidden pages that make shaders for Safari", () => {
     await soon();
     one.finish();
     await made;
-    expect(log).toEqual([]);
+    // Nor is one asked again that couldn't.
+    await helpers.make(recipe("b"));
+    expect(log).toEqual(["one gone"]);
+  });
+
+  it("aren't waited for for ever, and only once", async () => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    const helpers = new Helpers(new Set(), 1, () => page("one", log));
+    const made: string[] = [];
+    for (const text of ["a", "b", "c", "d"]) void helpers.make(recipe(text)).then(() => made.push(text));
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(made).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(made.sort()).toEqual(["a", "b", "c", "d"]);
+    expect(log.at(-1)).toBe("one gone");
+    vi.useRealTimers();
   });
 
   it("hold nothing up once they are dismissed", async () => {
