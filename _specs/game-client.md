@@ -64,7 +64,7 @@ See [dialogue](../src/lib/dialogue.ts), [ending](../src/lib/ending.ts) and the [
 
 ### Moving between scenes
 
-Picking a goal or taking an exit fades to a loading veil and suspends input. The first or next tale appears only after the screen is dark. Elli, camera, light and backdrop cut to the new scene under the veil. The side view waits up to the [backdrop readiness limit](../src/lib/readiness.ts) for the plate or its fallback. Every view waits up to the same limit for the scene's models and [shaders](../src/world/gpu/README.md), so that none is first made during play. A request that returns without a scene can end the move immediately.
+Picking a goal or taking an exit fades to a loading veil and suspends input. The first or next tale appears only after the screen is dark. Elli, camera, light and backdrop cut to the new scene under the veil. The side view first waits up to the [backdrop readiness limit](../src/lib/readiness.ts) for the plate or its fallback. After that every view waits, for up to as long again, for the scene's models and [shaders](../src/world/gpu/README.md), so that none is first made during play. A request that returns without a scene can end the move immediately.
 
 The goal stays below the title. From the second scene on, the meter can show the estimated jumps remaining, the best chance available on the next jump and the trend from the previous scene. It describes the walk without recommending a particular exit. Missing or unfamiliar fields read as unknown and play continues.
 
