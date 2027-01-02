@@ -151,7 +151,7 @@ export function openStep(state: LevelState, now: Date): Opened {
   return { state, record: recordOf(state, 1, now.toISOString(), now), how: "new", writable: false, setAside: null, written: null };
 }
 
-/** A new playthrough after `previous`, as Play again starts: its first record, saved at once if `writable`. */
+/** A new playthrough after `previous`, as Replay the tale starts: its first record, saved at once if `writable`. */
 export function newPlaythrough(
   store: SaveStore | null,
   module: LevelModule,

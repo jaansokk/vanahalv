@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ModeId } from "../lib/language/modes";
 import { uiPlain } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
+import { Original } from "./Original";
 import { useOverlay } from "./overlay";
 import { screenNow, watchScreen } from "./screen";
 import { Ui, Words } from "./Words";
@@ -61,7 +62,7 @@ function Shown({ view, mode, leaving, followed, onClose }: { view: PassageView; 
             {/* The original as written: shown whole, with its spaces and line breaks. */}
             {view.original && (
               <p className="level-quote-original" lang={view.original.lang}>
-                {view.original.text}
+                <Original text={view.original.text} />
               </p>
             )}
             {/* A reading alone stands where the original would, and as large. */}

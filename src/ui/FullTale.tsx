@@ -6,6 +6,7 @@ import type { FullTelling, Id } from "../lib/level/contract";
 import { loadFull, sceneText } from "../lib/level/fullTelling";
 import { keepTab } from "./dialog";
 import { Mark } from "./Marks";
+import { Original } from "./Original";
 import { useOverlay } from "./overlay";
 import { useScreen } from "./screen";
 import { Ui } from "./Words";
@@ -197,7 +198,7 @@ function Pages({ tale, language, choice, onNote, thanked, onClose }: PagesProps)
             <section key={i}>
               {paragraphs.map((p) => (
                 <p key={p.lang} lang={p.lang} data-reading={p.reading || undefined}>
-                  {p.text}
+                  {p.reading ? p.text : <Original text={p.text} />}
                 </p>
               ))}
             </section>

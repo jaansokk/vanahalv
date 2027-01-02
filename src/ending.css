@@ -184,7 +184,17 @@
   font: 300 19px/1.35 var(--sans);
 }
 
-/* The whole tale. */
+.whole-word {
+  white-space: nowrap;
+}
+
+/* The whole tale. What it covers would shine through. */
+.ending-screens:has(> div > .tale) > .end,
+.ending-screens:has(> div > .tale) ~ .hud .menu-button,
+.hud:has(.tale) > .hud-top {
+  visibility: hidden;
+}
+
 .tale {
   position: fixed;
   inset: 0;
