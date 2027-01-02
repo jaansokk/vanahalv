@@ -9,6 +9,8 @@
 
 Switched off, which it is by default, it takes no events: the first two get 404, and the game records
 nothing. What was collected before can still be deleted, and is once its days are over.
+
+The same app takes players' notes (``analytics.notes``), which have a switch of their own.
 """
 
 from __future__ import annotations
@@ -28,6 +30,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from analytics.events import RANDOM_ID, VERSION, Levels, problem
+from analytics.notes.app import NoteSettings, note_routes
+from analytics.notes.store import NoteStore
+from analytics.settings import switched_on, whole
 from analytics.store import Store, StoreFull
 from service.limits import AddressLimits, Limits, Resting
 
@@ -52,19 +57,7 @@ class Settings:
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if env is None else env
-
-        def whole(name: str, default: int) -> int:
-            value = env.get(name, "").strip()
-            if not value:
-                return default
-            if not (value.isascii() and value.isdigit()) or int(value) < 1:
-                raise ValueError(f"{name} must be a whole number, 1 or more, not {value!r}")
-            return int(value)
-
-        on = env.get("ANALYTICS_ENABLED", "").strip().lower()
-        if on not in ("", "0", "false", "no", "1", "true", "yes"):
-            raise ValueError(f"ANALYTICS_ENABLED must be 1 or 0, not {on!r}")
-        enabled = on in ("1", "true", "yes")
+        enabled = switched_on(env, "ANALYTICS_ENABLED")
         path = env.get("ANALYTICS_PATH", "").strip()
         if enabled and not path:
             raise ValueError(
@@ -74,8 +67,8 @@ class Settings:
         return cls(
             enabled=enabled,
             path=Path(path) if path else None,
-            days=whole("ANALYTICS_DAYS", cls.days),
-            most=whole("ANALYTICS_MOST", cls.most),
+            days=whole(env, "ANALYTICS_DAYS", cls.days),
+            most=whole(env, "ANALYTICS_MOST", cls.most),
             proxies=env.get("ANALYTICS_PROXIES", "").strip() or cls.proxies,
         )
 
@@ -96,21 +89,27 @@ def create_app(
     settings: Settings,
     levels: Levels,
     *,
+    notes: NoteStore | None = None,
+    note_settings: NoteSettings | None = None,
     now: Callable[[], datetime] = _now,
     limits: Limits | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
     app = FastAPI(title="Vanahalv analytics", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
-    if store is None:
-        return app
-    addresses = AddressLimits(limits or Limits(), clock)
-
-    async def count(request: Request) -> None:
-        addresses.take("call", request.client.host if request.client else None)
+    limits = limits or Limits()
 
     @app.exception_handler(Resting)
     async def resting(_: Request, error: Resting) -> JSONResponse:
         return JSONResponse({"detail": "too many calls"}, 429, {"Retry-After": str(error.seconds)})
+
+    if notes and note_settings and note_settings.enabled:
+        app.include_router(note_routes(notes, note_settings, now=now, limits=limits, clock=clock))
+    if store is None:
+        return app
+    addresses = AddressLimits(limits, clock)
+
+    async def count(request: Request) -> None:
+        addresses.take("call", request.client.host if request.client else None)
 
     api = APIRouter(prefix="/api/analytics", dependencies=[Depends(count)], max_body_size=MAX_BODY_BYTES)
 

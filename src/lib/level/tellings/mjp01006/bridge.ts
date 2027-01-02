@@ -73,9 +73,9 @@ export const bridgeScene: Scene = {
     "stream-bridge": ["the bridge", "sild"],
     "stream-stone": ["a stone", "kivi"],
     "stream-trunk": ["a trunk left by the flood", "suurveest jäänud puutüvi"],
-    "devil-three": ["a dead devil with three heads", "surnud kolme peaga vanahalb"],
-    "devil-six": ["a dead devil with six heads", "surnud kuue peaga vanahalb"],
-    "devil-twelve": ["a dead devil with twelve heads", "surnud kaheteistkümne peaga vanahalb"],
+    "devil-three": ["a dead devil with three heads", "surnud kolme peaga vanapagan"],
+    "devil-six": ["a dead devil with six heads", "surnud kuue peaga vanapagan"],
+    "devil-twelve": ["a dead devil with twelve heads", "surnud kaheteistkümne peaga vanapagan"],
   },
   locations: [
     { id: "stream", name: "stream", kind: "exterior", view: "side", area: { x: [0, 24], z: [-9, 4] } },

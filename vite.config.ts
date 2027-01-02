@@ -112,13 +112,23 @@ export function webApp(): Plugin {
   };
 }
 
+/** Puts the typefaces' licences beside the page of a build, as they ask of whoever passes them on (assets/fonts/CREDITS.md). */
+export function fontLicences(): Plugin {
+  return {
+    name: "vanahalv-font-licences",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "font-licences.txt", source: readFileSync(join(ROOT, "assets/fonts/font-licences.txt")) });
+    },
+  };
+}
+
 // The app imports what it uses from assets/, so a build carries only those files. Nothing
 // is served from a public folder: assets/ also holds generation scripts, prompts and credits.
 export default defineConfig(({ command }) => {
   // Only the dev server reads the private levels' folder, so a stale one can't stop a build.
   const privateDir = command === "serve" ? privateLevelsDir() : null;
   return {
-    plugins: [react(), webApp(), privateLevels(privateDir, Boolean(process.env.VANAHALV_PRIVATE_LEVELS))],
+    plugins: [react(), webApp(), fontLicences(), privateLevels(privateDir, Boolean(process.env.VANAHALV_PRIVATE_LEVELS))],
     // A level module imports the level contract as @vanahalv/level, inside this repository or outside it.
     resolve: { alias: { "@vanahalv/level": fileURLToPath(new URL("./src/lib/level/index.ts", import.meta.url)) } },
     // The game is at /p/ on every site and on the dev server, which sends / there with its options. A
@@ -136,7 +146,7 @@ export default defineConfig(({ command }) => {
     server: {
       host: "127.0.0.1",
       // What players do goes to a service of its own (backend/analytics), on port 8010.
-      proxy: { "/api/analytics": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
+      proxy: { "/api/analytics": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api/notes": process.env.VANAHALV_ANALYTICS ?? "http://127.0.0.1:8010", "/api": process.env.VANAHALV_SERVICE ?? "http://127.0.0.1:8000" },
       // Vite's own allow list, and the private levels' folder when one is named.
       fs: { deny: DENIED, ...(privateDir ? { allow: [searchForWorkspaceRoot(ROOT), privateDir] } : {}) },
     },

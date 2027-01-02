@@ -45,6 +45,9 @@ describe("a production build", () => {
     expect(files.length).toBeGreaterThan(1);
     // What a private level holds is nowhere in the build: its original, its reading, its name, its folder.
     for (const marker of ["PRIVATE-PASSAGE-MARKER", READING, "secret-room", dir]) expect(text.includes(marker), `the build contains ${marker}`).toBe(false);
+    // The typefaces go with their licences.
+    expect(files.filter((f) => f.fileName.endsWith(".woff2")).length).toBeGreaterThanOrEqual(4);
+    expect(text.match(/SIL OPEN FONT LICENSE Version 1\.1/g)).toHaveLength(2);
     // The check finds what is there: a fixture's invented placeholder ships.
     expect(text.includes("INVENTED 1, no archive"), "the build lacks the fixture's placeholder").toBe(true);
   }, 180_000);

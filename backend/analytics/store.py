@@ -52,7 +52,7 @@ FORGOTTEN_FOR = timedelta(minutes=5)
 
 
 class StoreFull(Exception):
-    """The new events of a batch don't fit under the cap. None was stored."""
+    """What is new, a batch's events or a note, doesn't fit under the cap. None of it was stored."""
 
 
 def stamp(moment: datetime) -> str:

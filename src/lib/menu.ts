@@ -8,9 +8,9 @@ import type { Mode } from "./controls";
 
 /**
  * What the open menu shows: its list, the card of controls, the question before dreaming again, the
- * choice of language, or a level's passages so far.
+ * choice of language, a level's passages so far, or the form for a note to the game's makers.
  */
-export type MenuView = "list" | "controls" | "leave" | "language" | "readings";
+export type MenuView = "list" | "controls" | "leave" | "language" | "readings" | "note";
 
 /** Where the game stands when Esc or P is pressed, or something else might open the menu. */
 export interface Layers {
@@ -94,7 +94,7 @@ export function leaveFor(mode: Mode, phase: "dream" | "scene" | "over" | null): 
 }
 
 /** The items of the menu's list. */
-export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "records" | "app" | "fullscreen" | "leave" | "camp";
+export type MenuItem = "resume" | "readings" | "checkpoint" | "controls" | "language" | "records" | "note" | "app" | "fullscreen" | "leave" | "camp";
 
 /** What else a menu has: the walk's card of controls, a level's passages, a level's way back to its last checkpoint, and from a level played in a dream the way back to the camp. */
 export interface MenuParts {
@@ -104,6 +104,8 @@ export interface MenuParts {
   camp?: boolean;
   /** Whether what happens in play is recorded for those who agree, so that the answer can be changed. */
   records?: boolean;
+  /** Whether the player can leave a note, as while the service takes them. */
+  note?: boolean;
   /** Whether it leads to how the game is installed, as at the camp in a phone's browser. */
   app?: boolean;
 }
@@ -111,8 +113,7 @@ export interface MenuParts {
 /**
  * The menu's list, in order. A level's passages when it has any, and its way back to the last
  * checkpoint while it is under way, the card of controls in the walk, the language always, what is
- * recorded where anything is, the way to install the game,
- * fullscreen only where the browser offers it, and the way out: back to the dream from a scene, or
+ * recorded where anything is, a note to leave, the way to install the game, fullscreen only where the browser offers it, and the way out: back to the dream from a scene, or
  * a level started again, and last the camp for a level played in a dream.
  */
 export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: MenuParts = { controls: true, readings: false }): MenuItem[] {
@@ -122,6 +123,7 @@ export function menuItems(leave: Leave | null, canFullscreen: boolean, parts: Me
   if (parts.controls) items.push("controls");
   items.push("language");
   if (parts.records) items.push("records");
+  if (parts.note) items.push("note");
   if (parts.app) items.push("app");
   if (canFullscreen) items.push("fullscreen");
   if (leave) items.push("leave");
@@ -143,4 +145,26 @@ export function moveFocus(key: string, current: number, count: number, shift = f
   if (key === "Home") return 0;
   if (key === "End") return count - 1;
   return null;
+}
+
+/** Where a button is drawn. */
+export type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+/**
+ * Which of the buttons drawn at `boxes` the left and right arrows move the focus to from `current`: the
+ * one most nearly level with it on that side, as in the other column of a long list on a low screen, or
+ * beside it. Null where there is none, and for any other key.
+ */
+export function focusAcross(key: string, current: number, boxes: readonly Box[]): number | null {
+  const from = boxes[current];
+  if (!from || (key !== "ArrowLeft" && key !== "ArrowRight")) return null;
+  const middle = (b: Box) => (b.top + b.bottom) / 2;
+  const gap = (b: Box) => (key === "ArrowRight" ? b.left - from.right : from.left - b.right);
+  let best: number | null = null;
+  const off = (i: number) => Math.round(Math.abs(middle(boxes[i]!) - middle(from)));
+  boxes.forEach((b, i) => {
+    if (gap(b) < 0) return;
+    if (best === null || off(i) < off(best) || (off(i) === off(best) && gap(b) < gap(boxes[best]!))) best = i;
+  });
+  return best;
 }

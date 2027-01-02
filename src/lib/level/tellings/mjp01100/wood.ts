@@ -5,6 +5,7 @@
 
 import { bound, flat, placeBook, placeBuilding, placeMade, type ArrivalDef, type InteractionDef, type Scene, type ShapeDef } from "@vanahalv/level";
 import { PERCH } from "../../../made/things/dryPine";
+import { CLOSINGS } from "./closings";
 import { ACROSS, AIR, RIGHT_ACROSS, SEAM, tuft } from "./way";
 
 const PLACE = "wood";
@@ -134,7 +135,7 @@ export const woodScene: Scene = {
     stone: ["a stone", "kivi"],
     tree: ["a dead tree", "kuivanud puu"],
     pick: ["Pick berries", "Korja marju"],
-    "ending-home": ["Home again.", "Jälle kodus."],
+    "ending-home": CLOSINGS.home,
   },
   facts: { picked: 0 },
   buildings: home.buildings,

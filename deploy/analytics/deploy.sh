@@ -6,14 +6,15 @@
 # needs only its own python3. Writing to a file there restarts the service, which install.sh sets up.
 # Up to three releases stay on the host. To go back to one, name it:
 #   bash deploy/analytics/deploy.sh --back-to <release>
-# The events are in a folder of their own, and no release touches them.
+# The events and the notes are in folders of their own, and no release touches them.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 host=${VANAHALV_HOST:-www.vanahalv.ee}
 site=/srv/vanahalv-analytics
 
 # Points the link at a release in one step, has the service restarted, and waits for it to answer.
-# It answers 200 while it collects and 404 while it doesn't, either way as uvicorn.
+# It answers 200 while it collects and 404 while it doesn't, either way as uvicorn. Whether it takes
+# notes is another switch, and not asked here.
 use() {
 	ssh "$host" "RELEASE='$1' SITE='$site' bash -s" <<'HOST'
 set -euo pipefail
@@ -71,13 +72,14 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/release"
 git archive HEAD backend | tar -xf - -C "$work/release" --strip-components 1 --exclude 'backend/tests' --exclude 'backend/client'
 git show HEAD:deploy/analytics/report.sh >"$work/release/report"
-chmod 755 "$work/release/report"
+git show HEAD:deploy/analytics/notes.sh >"$work/release/notes"
+chmod 755 "$work/release/report" "$work/release/notes"
 # The search service's own packages stay behind.
 uv export -q --project backend --frozen --no-dev --no-emit-project --prune numpy --prune openpyxl -o "$work/requirements.txt" >/dev/null
 uv pip install -q --target "$work/release/packages" --python-version "$python" --python-platform "$machine-manylinux_2_28" --only-binary :all: --require-hashes -r "$work/requirements.txt"
 
 # Tried on the host before anything points at it.
-COPYFILE_DISABLE=1 tar --no-xattrs -C "$work/release" -czf - . | ssh "$host" "set -e; cd $site; new='releases/$release.new'; rm -rf \"\$new\"; mkdir \"\$new\"; tar -xzf - -C \"\$new\"; chmod -R a+rX \"\$new\"; (cd \"\$new\" && PYTHONPATH=packages PYTHONDONTWRITEBYTECODE=1 python3 -c 'import analytics.__main__, analytics.report') || { rm -rf \"\$new\"; echo 'This release does not start. The one before it goes on.' >&2; exit 1; }; if [ -e 'releases/$release' ]; then rm -rf \"\$new\"; else mv \"\$new\" 'releases/$release'; fi; touch 'releases/$release'"
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$work/release" -czf - . | ssh "$host" "set -e; cd $site; new='releases/$release.new'; rm -rf \"\$new\"; mkdir \"\$new\"; tar -xzf - -C \"\$new\"; chmod -R a+rX \"\$new\"; (cd \"\$new\" && PYTHONPATH=packages PYTHONDONTWRITEBYTECODE=1 python3 -c 'import analytics.__main__, analytics.report, analytics.notes.__main__') || { rm -rf \"\$new\"; echo 'This release does not start. The one before it goes on.' >&2; exit 1; }; if [ -e 'releases/$release' ]; then rm -rf \"\$new\"; else mv \"\$new\" 'releases/$release'; fi; touch 'releases/$release'"
 use "$release"
 
 # Only now the older ones go: all but the one in use and the two uploaded last before it.

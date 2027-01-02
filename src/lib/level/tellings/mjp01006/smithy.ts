@@ -7,6 +7,7 @@
 // the camera, and the forge at -z. Seen from the hole, everything within 3.5 m is bare floor.
 
 import { bound, flat, placeBook, placeBuilding, placeMade, type LevelContext, type Outcome, type Scene, type SeatDef, type ShapeDef } from "@vanahalv/level";
+import { CLOSINGS } from "./closings";
 import { BROTHERS, FIVE, LAST, WIVES } from "./six";
 import { ROAD, SEAM } from "./way";
 
@@ -148,7 +149,7 @@ export const smithyScene: Scene = {
     "strike-tongue": ["Strike the tongue", "Löö keelt"],
     pull: ["Pull the tongue", "Tõmba keelt"],
     sit: ["Sit down", "Istu"],
-    "ending-room": ["Six of them, and room for four. It is a real bench.", "Neid on kuus ja ruumi on neljale. See on päris pink."],
+    "ending-room": CLOSINGS["room-for-six"],
   },
   // `nailed` is where the nail went through the tongue: how far round it lay, and how far along it.
   facts: { tongue: false, nailed: null, pulls: 0, gathered: false },

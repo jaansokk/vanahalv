@@ -270,6 +270,13 @@ describe("the original's spelling", () => {
     expect(textOf(html)).toContain("A translator's reading. Reviewed by Invented Reviewer, 2026-12-21.");
   });
 
+  it("holds a word together where a browser could break the line before its acute, and changes nothing in it", () => {
+    const text = "ol´l´ üts, ma´ panõ ´";
+    const html = renderToStaticMarkup(<Passage view={passageView({ ...module.passages![0]!, original: text }, "en")} mode="en" />);
+    expect([...html.matchAll(/<span class="whole-word">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(["ol´l´", "ma´"]);
+    expect(textOf(html)).toContain(text);
+  });
+
   it("is the same in every mode that shows it", () => {
     for (const mode of ["en", "et", "seto"] as const) {
       const html = renderToStaticMarkup(<Passage view={passageView(module.passages![0]!, mode)} mode={mode} />);

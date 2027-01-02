@@ -5,8 +5,8 @@
 #
 # It makes a user without a login for the service, /srv/vanahalv-analytics for the releases, which the
 # deploying account may write to, and the settings, where there are none yet. The events go to
-# /var/lib/vanahalv-analytics, which systemd makes for the service. deploy.sh then brings a release
-# and starts it. The web server's route is not set here.
+# /var/lib/vanahalv-analytics and players' notes to /var/lib/vanahalv-notes, which systemd makes for the
+# service. deploy.sh then brings a release and starts it. The web server's routes are not set here.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 name=vanahalv-analytics

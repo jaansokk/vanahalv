@@ -7,7 +7,7 @@ By the owner's decisions of 31 December 2026:
 - The Estonian Literary Museum is responsible for the data, and Jaan Sokk is the contact.
 - The museum and the game's makers may read it, as the notice tells the player.
 - It is kept for 90 days.
-- The wording of the question and of the notice is approved, in both languages. It is in the [catalogue](../src/lib/language/catalogue.ts), under `ask.*`.
+- The wording of the question and of the notice is approved, in both languages. It is in the [catalogue](../src/lib/language/catalogue.ts), under `ask.*`. On 2 January 2027 the owner asked for the notice to mention [notes](notes.md), since a player can now write one. Claude worded that, in both languages, and the owner hasn't seen it yet.
 
 - Collecting on the public site may start once the service is there.
 
@@ -61,7 +61,7 @@ npx vitest run src/lib/analytics/names.test.ts -u
 ANALYTICS_ENABLED=1 ANALYTICS_PATH=analytics/local/events.sqlite uv run python -m analytics
 ```
 
-It listens on `127.0.0.1:8010`. Then the game, from the repository's root:
+It listens on `127.0.0.1:8010`. The same process can take [players' notes](notes.md), which have a switch and a file of their own and don't depend on these settings. Then the game, from the repository's root:
 
 ```bash
 VITE_ANALYTICS=on npm run dev
@@ -90,10 +90,10 @@ A build without `VITE_ANALYTICS=on` has none of this and makes no request.
 
 [`deploy/analytics/`](../deploy/analytics/) puts the service on the host of [www.vanahalv.ee](https://www.vanahalv.ee/).
 
-- **Once, as root:** copy the folder to the host and run `install.sh` there, with the address of the proxy in front of the host. It makes a user of its own for the service, the folder for its releases, the settings in `/etc/vanahalv-analytics.env` and the systemd units. Run it again when a file in the folder changes. It leaves the settings alone.
+- **Once, as root:** copy the folder to the host and run `install.sh` there, with the address of the proxy in front of the host. It makes a user of its own for the service, which also takes the [notes](notes.md#on-vanahalvee), the folder for its releases, the settings in `/etc/vanahalv-analytics.env` and the systemd units. Run it again when a file in the folder changes. It leaves the settings alone.
 - **For each release, without `sudo`:** `bash deploy/analytics/deploy.sh`. It takes a merged commit with the Python packages that `uv.lock` names, tries it on the host, switches to it and waits for the service to answer. `--back-to` goes back to an earlier one.
 - **The route** is in the web server's settings, in the landing page's repository.
-- **The events** are in `/var/lib/vanahalv-analytics/`, which only the service's user can read. No release touches them. A backup of the host would keep them past their 90 days, so leave that folder out of it.
+- **The events** are in `/var/lib/vanahalv-analytics/`, which only the service's user can read. No release touches them. A backup of the host would keep them past their 90 days, so leave that folder out of it. The [notes](notes.md#backups) are copied in their own folder.
 
 To switch collection off or on, change `ANALYTICS_ENABLED` in the settings and restart the service:
 

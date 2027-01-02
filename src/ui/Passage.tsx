@@ -1,6 +1,7 @@
 import type { ModeId } from "../lib/language/modes";
 import { uiText } from "../lib/language/text";
 import type { PassageView } from "../lib/level/passages";
+import { Original } from "./Original";
 import { Ui, Words } from "./Words";
 
 // A passage of the tale, as a level shows it: the original exactly as the source spells it, its
@@ -30,7 +31,7 @@ export function Passage({ view, mode }: { view: PassageView; mode: ModeId }) {
         <>
           {/* The original as written: shown whole, with its spaces and line breaks. */}
           <p className="passage-original" lang={view.original.lang}>
-            {view.original.text}
+            <Original text={view.original.text} />
           </p>
           {view.reading && (
             <p className="passage-reading">

@@ -3,8 +3,8 @@
 
 import type { Id } from "../level/contract";
 import type { Line } from "../level/scenes";
-import { nextOf, offeredPaths, promisedOf, walkOf, type Dream, type Kept } from "./dream";
-import { COLLECTION, type Collection, type Path, type Telling } from "./paths";
+import { endingOf, nextOf, offeredPaths, promisedOf, walkOf, type Dream, type Kept } from "./dream";
+import { COLLECTION, tellingOf, type Collection, type Path, type Telling } from "./paths";
 
 /** A telling as a star: played, the next one, further ahead, the promised one, or the promised one once it is reached. */
 export interface Star {
@@ -23,6 +23,21 @@ export function starsOf(dream: Dream, collection: Collection = COLLECTION): Star
     if (t === last) return { id: t.id, kind: done ? "reached" : "promised", name: done ? t.title : path };
     return { id: t.id, kind: done ? "done" : t === next ? "next" : "ahead", name: done ? t.title : null };
   });
+}
+
+/** An ending the camp can open again: the telling and which of its endings the dream last came to. */
+export interface Reached {
+  telling: Telling;
+  ending: Id;
+}
+
+/** What `telling` came to in the dream, or null where it hasn't been finished. An older game didn't keep which, and the telling's first stands in. */
+export function reachedOf(dream: Dream, id: Id, collection: Collection = COLLECTION): Reached | null {
+  const telling = tellingOf(id, collection);
+  if (!telling || !dream.done.includes(id)) return null;
+  const kept = endingOf(dream, id);
+  const ending = kept !== null && kept in telling.closings ? kept : Object.keys(telling.closings)[0];
+  return ending === undefined ? null : { telling, ending };
 }
 
 /** What the camp shows. */

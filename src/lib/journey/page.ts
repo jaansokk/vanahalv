@@ -22,7 +22,7 @@ export const LOW = 480;
  * begins, as a share of the height or in pixels, how high all but the passage is, how much of the width
  * is not the passage's, and how far from the screen's foot the credit stands, which a bar there lifts.
  */
-const REST = { low: { top: 10, others: 136, sides: 140, credit: 6 }, high: { share: 0.2, others: 258, sides: 44, credit: 10 } } as const;
+const REST = { low: { top: 10, others: 138, sides: 140, credit: 6 }, high: { share: 0.2, others: 262, sides: 44, credit: 10 } } as const;
 
 export function campRoom({ width, height, sides: taken = 0, foot = 0 }: Screen): BookRoom {
   const low = height <= LOW;

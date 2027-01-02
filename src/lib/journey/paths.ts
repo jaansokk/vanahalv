@@ -4,6 +4,9 @@
 
 import type { Id, PassageDef } from "../level/contract";
 import type { Line } from "../level/scenes";
+import { CLOSINGS as ROOM_FOR_SIX } from "../level/tellings/mjp01006/closings";
+import { CLOSINGS as A_SHIRTFUL_OF_FIRE } from "../level/tellings/mjp01007/closings";
+import { CLOSINGS as THE_KEYHOLE } from "../level/tellings/mjp01100/closings";
 import { THE_FEAST, THE_HOLE, THE_OVEN } from "./promises";
 
 /** A telling that has a level. */
@@ -15,6 +18,8 @@ export interface Telling {
   title: Line;
   /** The passage the camp shows when a path promises this telling. It stops before the telling's decisive moment. */
   promise: PassageDef;
+  /** The sentence each of its level's endings closes it with, by the ending's id. The first also stands in for an ending that isn't known. */
+  closings: Readonly<Record<Id, Line>>;
 }
 
 /** One of the choices at the camp. */
@@ -27,9 +32,9 @@ export interface Path {
 }
 
 export const TELLINGS: readonly Telling[] = [
-  { id: "mjp01006", level: "mjp01006", title: ["Room for six", "Ruumi kuuele"], promise: THE_HOLE },
-  { id: "mjp01100", level: "mjp01100", title: ["The keyhole", "Lukuauk"], promise: THE_OVEN },
-  { id: "mjp01007", level: "mjp01007", title: ["A shirtful of fire", "Särgitäis tuld"], promise: THE_FEAST },
+  { id: "mjp01006", level: "mjp01006", title: ["Room for six", "Ruumi kuuele"], promise: THE_HOLE, closings: ROOM_FOR_SIX },
+  { id: "mjp01100", level: "mjp01100", title: ["The keyhole", "Lukuauk"], promise: THE_OVEN, closings: THE_KEYHOLE },
+  { id: "mjp01007", level: "mjp01007", title: ["A shirtful of fire", "Särgitäis tuld"], promise: THE_FEAST, closings: A_SHIRTFUL_OF_FIRE },
 ];
 
 export const PATHS: readonly Path[] = [

@@ -1,0 +1,630 @@
+/* How a tale ends (./ui/TaleEnding.tsx), the whole tale to read (./ui/FullTale.tsx) and the form for a
+   note to the game's makers (./ui/NoteForm.tsx). The game's typefaces and colours are in ./styles.css. */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 9px 24px;
+  border: 1px solid rgb(236 236 236 / 0.62);
+  border-radius: 999px;
+  background: rgb(11 13 20 / 0.44);
+  color: var(--ink);
+  font: 300 18.5px/1.2 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pill:hover {
+  border-color: var(--highlight);
+  background: rgb(11 13 20 / 0.66);
+  color: var(--highlight);
+}
+
+/* The strongest of them: white, with dark words. */
+.pill-first,
+.pill-first:hover {
+  border-color: transparent;
+  background: var(--highlight);
+  color: var(--night);
+}
+
+.pill-first:hover {
+  background: #dcdcdc;
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.link {
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--highlight);
+  text-decoration-color: currentColor;
+}
+
+:is(.pill, .link, .dream-star, .tale button, .tale-text, .note-card textarea):focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 3px;
+}
+
+/* Over the camp's stars that have been played lie buttons, each as wide as its star's share of the sky. */
+.dream-sky {
+  position: relative;
+  pointer-events: auto;
+}
+
+.dream-star {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sky-star[data-lit] .sky-core {
+  fill: var(--highlight);
+  stroke: var(--highlight);
+  stroke-width: 3;
+}
+
+.sky-star[data-lit] text {
+  fill: var(--highlight);
+}
+
+/* The ending: the last view of the level, or the camp's sky, darkened, under the tale's closing sentence. */
+.end {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  display: grid;
+  grid-template-rows: 55fr 25fr 20fr;
+  justify-items: center;
+  padding: 0 calc(24px + var(--side)) var(--home);
+  overflow-y: auto;
+  outline: none;
+  text-align: center;
+  background: linear-gradient(180deg, rgb(8 10 17 / 0.62), rgb(8 10 17 / 0.56) 34%, rgb(8 10 17 / 0.34) 54%, rgb(8 10 17 / 0.66) 78%, rgb(8 10 17 / 0.9));
+  pointer-events: auto;
+  animation: end-in 0.9s ease-out both;
+}
+
+@keyframes end-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Under the menu, the form for a note or the whole tale, only the darkness stays: a white button would shine through. */
+:is([inert] .end, .end[inert]) > * {
+  visibility: hidden;
+}
+
+/* The camp's menu button stays over it, as the level's does. */
+.hud:has(.ending-screens) > .hud-top {
+  position: relative;
+  z-index: 30;
+}
+
+.camp[hidden] {
+  display: none;
+}
+
+.end-close {
+  align-self: center;
+  padding-top: 3vh;
+}
+
+/* At the camp it begins under the moon, which stands at the same height on every screen. */
+[data-at-camp="true"] .end-close {
+  align-self: start;
+  padding-top: 30vh;
+}
+
+.end-star {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 2px;
+}
+
+.end-title {
+  margin: 0 0 10px;
+  font: 300 21px/1.3 var(--sans);
+  text-shadow: 0 0 0.4em rgb(5 9 18 / 0.9);
+}
+
+.end h1 {
+  max-width: 20em;
+  margin: 0;
+  font: 400 clamp(34px, 4.35vw, 62px) / 1.14 var(--serif);
+  text-wrap: balance;
+  text-shadow:
+    0 0 0.5em rgb(8 10 17 / 0.8),
+    0 0.03em 0.12em rgb(8 10 17 / 0.6);
+}
+
+.end-ways {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 14px;
+}
+
+.end-ask {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--ink-dim);
+  font: 300 19px/1.35 var(--sans);
+}
+
+.whole-word {
+  white-space: nowrap;
+}
+
+/* The whole tale. What it covers would shine through. */
+.ending-screens:has(> div > .tale) ~ .hud .menu-button,
+.hud:has(.tale) > .hud-top {
+  visibility: hidden;
+}
+
+.tale {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  padding: 0 max(calc((100vw - 1180px) / 2), 5vw, calc(22px + var(--side))) var(--home);
+  background: rgb(10 12 20 / 0.93);
+  pointer-events: auto;
+}
+
+.tale-head,
+.tale-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tale-head {
+  padding: clamp(14px, 3vh, 34px) 0 clamp(10px, 2vh, 18px);
+  border-bottom: 1px solid var(--line);
+}
+
+.tale-head h1 {
+  margin: 0;
+  font: 400 clamp(30px, 2.8vw, 42px) / 1.12 var(--serif);
+}
+
+.tale-head p {
+  margin: 5px 0 0;
+  color: var(--ink-dim);
+  font: 300 16.5px/1.3 var(--sans);
+}
+
+.tale-languages {
+  display: flex;
+  gap: 4px;
+}
+
+.tale-languages button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  background: none;
+  color: var(--ink-dim);
+  font: 300 18px/1.2 var(--sans);
+  cursor: pointer;
+}
+
+.tale-languages button:hover {
+  color: var(--highlight);
+}
+
+.tale-languages button[aria-pressed="true"] {
+  border-color: var(--highlight);
+  color: var(--highlight);
+}
+
+.tale-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(236 236 236 / 0.3) transparent;
+}
+
+/* It has the focus from the beginning, so that the keys scroll it, and shows that only to who comes back to it with Tab. */
+.tale-text:focus {
+  outline: none;
+}
+
+.tale-text[data-more="true"] {
+  mask-image: linear-gradient(#000 calc(100% - 72px), transparent);
+}
+
+.tale article {
+  padding: clamp(14px, 2.8vh, 30px) 0 clamp(10px, 2vh, 22px);
+  font: 300 clamp(18.5px, 1.38vw, 21.5px) / 1.46 var(--sans);
+  overflow-wrap: break-word;
+}
+
+.tale article p {
+  margin: 0;
+  orphans: 3;
+  widows: 3;
+}
+
+.tale article section[hidden] {
+  display: none;
+}
+
+.tale article section + section {
+  margin-top: 0.8em;
+}
+
+.tale article section[data-first] {
+  margin-top: 0;
+}
+
+.tale article:not([data-choice="both"]) {
+  columns: 2;
+  column-gap: 4.5vw;
+  column-rule: 1px solid var(--line);
+}
+
+/* One that scrolls would lead down the one column and back up to the next. */
+.tale article[data-scrolls]:not([data-choice="both"]) {
+  columns: 1;
+  max-width: 36em;
+  margin: 0 auto;
+}
+
+.tale article[data-scrolls]:not([data-choice="both"]) + .tale-source {
+  max-width: 43em;
+  margin: 0 auto;
+}
+
+.tale article[data-choice="both"] section:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4.5vw;
+}
+
+.tale article[data-choice="both"] [data-reading] {
+  color: var(--ink-dim);
+}
+
+.tale-source {
+  padding-bottom: 14px;
+  color: var(--ink-dim);
+  font: 300 15px/1.4 var(--sans);
+}
+
+.tale-failed {
+  margin: 0 0 18px;
+  padding-top: 28px;
+  font: 300 18.5px/1.45 var(--sans);
+}
+
+.tale-foot {
+  min-height: 64px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font: 300 18px/1.2 var(--sans);
+}
+
+.tale-note {
+  color: var(--ink-dim);
+}
+
+.tale-turn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tale-turn button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tale-turn button:hover:not(:disabled) {
+  color: var(--highlight);
+}
+
+.tale-turn button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The form for a note, over what it was opened from, and in the menu. At the camp it lies in the hud,
+   which lets the mouse through. */
+.note {
+  pointer-events: auto;
+}
+
+.menu .note-card {
+  width: min(520px, 100%);
+}
+
+.menu .note-card h2 {
+  margin: 0 0 8px;
+  text-align: left;
+  text-wrap: balance;
+}
+
+.note-card h2:focus {
+  outline: none;
+}
+
+.note-card p {
+  margin: 0;
+  font: 300 18px/1.45 var(--sans);
+}
+
+.note-card textarea {
+  display: block;
+  width: 100%;
+  margin: 16px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid rgb(236 236 236 / 0.42);
+  border-radius: 6px;
+  background: rgb(11 13 20 / 0.72);
+  color: var(--ink);
+  font: 300 19px/1.45 var(--sans);
+  resize: vertical;
+}
+
+.note-card .note-kept {
+  color: var(--ink-dim);
+  font-size: 16px;
+}
+
+.note-card .note-failed {
+  color: var(--highlight);
+}
+
+.note-card .note-failed:not(:empty) {
+  margin-top: 12px;
+}
+
+.note-ways {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* How a note fared whose form was closed meanwhile, over everything. */
+.note-news {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 60;
+  width: max-content;
+  max-width: min(560px, calc(100% - 140px));
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.note-news > span {
+  display: inline-block;
+  text-wrap: balance;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgb(11 13 20 / 0.92);
+  color: var(--highlight);
+  font: 300 17px/1.35 var(--sans);
+}
+
+/* On a smaller screen one language stands under the other: a phone held sideways can be wider than 900 px. */
+@media (max-width: 899px), (max-height: 539px) {
+  .tale article,
+  .tale article:not([data-choice="both"]) {
+    columns: 1;
+    max-width: 36em;
+    margin: 0 auto;
+  }
+
+  .tale article[data-choice="both"] section:not([hidden]) {
+    display: block;
+  }
+
+  .tale article[data-choice="both"] p + p {
+    margin-top: 0.45em;
+  }
+
+  .tale article[data-choice="both"] section + section {
+    margin-top: 0.9em;
+    padding-top: 0.9em;
+    border-top: 1px solid var(--line);
+  }
+
+  .tale-source {
+    max-width: 43em;
+    margin: 0 auto;
+  }
+}
+
+/* On a phone held upright. */
+@media (max-width: 560px) {
+  .end-ways {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tale-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-bottom: 0;
+  }
+
+  .tale-languages {
+    margin-left: -12px;
+  }
+}
+
+/* On a phone held sideways. */
+@media (max-height: 480px) {
+  .end {
+    grid-template-rows: 54fr 24fr 22fr;
+  }
+
+  .end-close {
+    padding-top: 4px;
+  }
+
+  [data-at-camp="true"] .end {
+    grid-template-rows: 64fr 18fr 18fr;
+  }
+
+  [data-at-camp="true"] .end-close {
+    padding-top: 29vh;
+  }
+
+  .end-star {
+    width: 40px;
+    height: 40px;
+    margin-bottom: -2px;
+  }
+
+  .end-title {
+    margin-bottom: 4px;
+    font-size: 17px;
+  }
+
+  .end h1 {
+    font-size: 29px;
+  }
+
+  .pill {
+    min-height: 42px;
+    padding: 7px 18px;
+    font-size: 17px;
+  }
+
+  .end-ask {
+    font-size: 17px;
+  }
+
+  .tale-head {
+    padding: 6px 0 4px;
+  }
+
+  .tale-head > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .tale-head h1 {
+    font-size: 23px;
+    white-space: nowrap;
+  }
+
+  .tale-head p {
+    margin: 0;
+    font-size: 14.5px;
+  }
+
+  .tale-languages button {
+    min-height: 40px;
+    font-size: 16.5px;
+  }
+
+  .tale-foot {
+    min-height: 48px;
+    padding: 2px 0;
+    font-size: 16.5px;
+  }
+
+  .tale-foot .pill {
+    min-height: 38px;
+  }
+
+  .note {
+    padding: 10px 24px;
+  }
+
+  .menu .note-card {
+    width: min(620px, 100%);
+  }
+
+  .note-card p {
+    font-size: 16px;
+  }
+
+  .note-card .note-kept {
+    font-size: 14.5px;
+  }
+
+  .note-card textarea {
+    height: 72px;
+    margin: 8px 0;
+    font-size: 17px;
+  }
+
+  .note-ways {
+    margin-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end {
+    animation: none;
+  }
+}

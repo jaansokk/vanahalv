@@ -1,5 +1,7 @@
 // The telling, in the pages the level shows. The original is exactly as the archive's text spells it,
-// without its page marks. The readings were drafted by a model and no person has reviewed them yet.
+// without its page marks. The readings were drafted by a model, and a person has reviewed them in both
+// languages. One that is changed or cut into other phrases is unreviewed again. The Seto has two names
+// for the devil, and the Estonian has vanapagan for both, by the reviewer's choice.
 // A page a book holds has its readings cut into the original's own phrases; the rest are shown
 // once Elli has acted them out.
 
@@ -9,8 +11,10 @@ const REF = "ERA II 174, 160/4 (18), 1937";
 // Who told it and who wrote it down are named with the archive (Jaan, 28 December 2026).
 const CREDIT = "Told by Anna Vaherpõld, written down by Mihkel Reinola. Estonian Folklore Archives, Estonian Literary Museum";
 
+const REVIEW = { status: "reviewed", by: "Jaan Sokk", on: "2027-01-02" } as const;
+
 const page = (id: string, original: string, en: readonly string[], et: readonly string[], after?: Enactment): PassageDef => {
-  const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: { status: "unreviewed" as const } });
+  const reading = (phrases: readonly string[]) => ({ text: phrases.join(""), ...(after ? {} : { phrases }), by: "model" as const, review: REVIEW });
   return { id, original, readings: { en: reading(en), et: reading(et) }, ref: REF, credit: CREDIT, permission: "text", ...(after ? { after } : {}) };
 };
 
@@ -25,13 +29,13 @@ export const PASSAGES: readonly PassageDef[] = [
     "under-the-bridge",
     "Üte pääva läts noorĕp veli vahtma, noid oll' kolm veljä. Timä läts silla ala vahtma, ku vanahalv tulĕ, sis võitlema naada.",
     ["One day the youngest brother went to keep watch; ", "there were three brothers. ", "He went to keep watch beneath the bridge, ", "so that when the devil came ", "they would begin to fight."],
-    ["Ühel päeval läks noorem vend valvama, ", "neid oli kolm venda. ", "Ta läks silla alla valvama, ", "et kui vanahalb tuleb, ", "siis võitlema hakata."],
+    ["Ühel päeval läks noorem vend valvama, ", "neid oli kolm venda. ", "Ta läks silla alla valvama, ", "et kui vanapagan tuleb, ", "siis võitlema hakata."],
   ),
   page(
     "three-heads",
     "Kaes, ĕt kolmĕ pääga vanahalv tulĕ. Nakiva sis katĕkese võitlema.",
     ["He saw ", "that a three-headed devil was coming. ", "The two of them began to fight."],
-    ["Vaatab, ", "et tuleb kolme peaga vanahalb. ", "Hakkasid siis kahekesi võitlema."],
+    ["Vaatab, ", "et tuleb kolme peaga vanapagan. ", "Hakkasid siis kahekesi võitlema."],
   ),
   page(
     "into-the-ground",
@@ -49,7 +53,7 @@ export const PASSAGES: readonly PassageDef[] = [
     "night-came",
     "Tul´l´ üü ja nimä heitsivä magama. Noorĕp veli kuuld' ku vanahalvah kĕnĕlivah:",
     ["Night came and they lay down to sleep. ", "The youngest brother heard the devils talking:"],
-    ["Tuli öö ja nad heitsid magama. ", "Noorem vend kuulis, kuidas vanahalvad kõnelesid:"],
+    ["Tuli öö ja nad heitsid magama. ", "Noorem vend kuulis, kuidas vanapaganad kõnelesid:"],
   ),
   page(
     "into-a-pond",
@@ -74,7 +78,7 @@ export const PASSAGES: readonly PassageDef[] = [
     "pond-to-pieces",
     "Läts nii pess' kĕik tiigi purust (ai mulda sisse). Tuu vanahalv tappu arki.",
     ["He went and smashed the whole pond to pieces (drove it into the ground). He killed that devil too."],
-    ["Läks ja peksis kogu tiigi puruks (ajas mulla sisse). Selle vanahalva tappis ta ka ära."],
+    ["Läks ja peksis kogu tiigi puruks (ajas mulla sisse). Selle vanapagana tappis ta ka ära."],
     { solved: "pond-drained" },
   ),
   page(

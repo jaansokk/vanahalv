@@ -11,6 +11,8 @@ declare module "virtual:vanahalv-private-levels" {
 interface ImportMetaEnv {
   /** `on` builds in the recorder of what happens in play (./analytics.ts). */
   readonly VITE_ANALYTICS?: string;
+  /** `on` builds in the notes that a player can leave (./notes.ts). */
+  readonly VITE_NOTES?: string;
   /** The commit the build was made from, which vite.config.ts sets. */
   readonly VITE_RELEASE?: string;
 }

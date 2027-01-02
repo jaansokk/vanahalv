@@ -18,7 +18,7 @@ import { isTyping, type Vec3 } from "./lib/controls";
 import { playerTimeOfDay } from "./lib/daylight";
 import { campAddress, spokenAddress } from "./lib/journey/address";
 import { readKept } from "./lib/journey/dream";
-import { levelEnds, levelOpens } from "./lib/journey/follow";
+import { levelAgain, levelEnds, levelOpens } from "./lib/journey/follow";
 import { MODES, type ModeId } from "./lib/language/modes";
 import { keepLanguage, keepQuotes, localStore, startLanguage, startQuotes } from "./lib/language/preference";
 import type { QuotesId } from "./lib/language/quotes";
@@ -108,9 +108,11 @@ import { BookPage, createWordsUp } from "./ui/BookPage";
 import { ControlsCard, FirstControls } from "./ui/FirstControls";
 import { LevelHud, LevelIndex, LevelProblems, LevelReadings, type LevelLine } from "./ui/LevelHud";
 import { Menu } from "./ui/Menu";
+import { NoteNews } from "./ui/NoteNews";
 import { overlays } from "./ui/overlay";
-import { serif } from "./ui/serif";
+import { serif, watchSerif } from "./ui/serif";
 import { puffPictures } from "./ui/smoke";
+import { TaleEnding } from "./ui/TaleEnding";
 import { TouchControls } from "./ui/TouchControls";
 import { TurnPhone } from "./ui/TurnPhone";
 import { Words } from "./ui/Words";
@@ -252,7 +254,7 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
       if (!opened.ok) return setPhase({ phase: "problems", id, message: opened.message, problems: [] });
       const o = opened.opened;
       // An ending the dream didn't hear of, as when the page closed at that very moment.
-      if (options.dream && o.state.world.ending !== null) levelEnds(store, id);
+      if (options.dream && o.state.world.ending !== null) levelEnds(store, id, o.state.world.ending);
       if (o.setAside) console.warn(`The save for ${id} couldn't be resumed and was ${o.setAside.kept ? "set aside" : "left as it was"}: ${o.setAside.message}`);
       if (o.how === "resumed" && Object.keys(options.vary).length > 0) console.info(`${id} resumes with the variations it was saved with; ?fresh starts a new playthrough with ?vary.`);
       // A reload resumes rather than starting afresh again.
@@ -270,7 +272,10 @@ export default function LevelApp({ options }: { options: LevelOptions }) {
   // Its end counts in the dream it is played in.
   useEffect(() => {
     if (!options.dream) return;
-    const onEnd = (e: Event) => levelEnds(store, (e as CustomEvent<LevelEnd>).detail.level);
+    const onEnd = (e: Event) => {
+      const { level, ending } = (e as CustomEvent<LevelEnd>).detail;
+      levelEnds(store, level, ending);
+    };
     window.addEventListener(LEVEL_END_EVENT, onEnd);
     return () => window.removeEventListener(LEVEL_END_EVENT, onEnd);
   }, [options]);
@@ -623,7 +628,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     pageRef.current = next;
     setPage(next);
   }, [planOf, words]);
-  // A screen turned round, another language or another choice of quotes sets the book anew while she reads it.
+  // A screen turned round, another language, another choice of quotes or the typeface as it comes sets the book anew while she reads it.
   useEffect(() => {
     const again = () => {
       if (!reading.current) return;
@@ -633,7 +638,8 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
       showPage();
     };
     again();
-    return watchScreen(again);
+    const unwatch = [watchScreen(again), watchSerif(again)];
+    return () => unwatch.forEach((stop) => stop());
   }, [language, quotes, setBook, showPage]);
 
   // Traversal: the level's terrain, the pace it sets where Elli stands, and whether the top of a
@@ -1380,7 +1386,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
     [module, restartOthers, toLocation],
   );
 
-  /** An explicit new playthrough, from the ending's Play again or the menu: saved at once, and begun afresh. */
+  /** An explicit new playthrough, from the ending or the menu: saved at once, and begun afresh. */
   const again = () => {
     const local = playerTimeOfDay();
     let next = newPlaythrough(store, module, choices, record.current, new Date(), writable.current, local);
@@ -1788,6 +1794,21 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
             onUse={() => setInput("touch")}
           />
         )}
+        {state.world.ending !== null && (
+          <TaleEnding
+            level={module.id}
+            ending={state.world.ending}
+            title={t(module.title)}
+            closing={t(module.endings.find((e) => e.id === state.world.ending)!.text)}
+            language={language}
+            quotes={quotes}
+            onReplay={() => {
+              if (onCamp) levelAgain(store, module.id);
+              again();
+            }}
+            onCamp={onCamp}
+          />
+        )}
         <LevelHud
           language={language}
           prompt={page ? turns && t(turns) : !open || shown || staged ? null : offer ? t(offer.prompt, offer.name) : waiting && t(waiting.prompt)}
@@ -1800,12 +1821,10 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           })()}
           line={line && !page ? { words: t(line.text, line.name ?? null), failed: line.failed, key: line.key } : null}
           note={unsaved ? t("@save-failed") : null}
-          ending={state.world.ending ? t(module.endings.find((e) => e.id === state.world.ending)!.text) : null}
+          ended={ended}
           sky={where.view === "side"}
           passage={freshPassage && quoteView(freshPassage, language, quotes)}
           onClosePassage={passages.close}
-          onAgain={again}
-          onCamp={onCamp}
           onMenu={() => setMenu("list")}
           fog={fogSwitch ? { on: fog, onChange: onFog } : null}
         />
@@ -1843,6 +1862,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
           onClose={() => (records ? setRecords(false) : putOff())}
         />
       )}
+      <NoteNews language={language} />
       {menu && (
         <Menu
           title={t(module.title)}
@@ -1866,6 +1886,7 @@ function LevelPlay({ module, opened, firstLanguage, firstQuotes, choices, valida
                 }
               : undefined
           }
+          noteAbout={{ level: module.id, ending: state.world.ending, checkpoint: ended ? null : state.checkpoint }}
           onResume={() => setMenu(null)}
           onFullscreen={toggleFullscreen}
           onLeave={again}
