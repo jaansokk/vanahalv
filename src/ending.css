@@ -126,6 +126,11 @@
   }
 }
 
+/* Under the menu, the form for a note or the whole tale, only the darkness stays: a white button would shine through. */
+:is([inert] .end, .end[inert]) > * {
+  visibility: hidden;
+}
+
 /* The camp's menu button stays over it, as the level's does. */
 .hud:has(.ending-screens) > .hud-top {
   position: relative;
@@ -139,6 +144,12 @@
 .end-close {
   align-self: center;
   padding-top: 3vh;
+}
+
+/* At the camp it begins under the moon, which stands at the same height on every screen. */
+[data-at-camp="true"] .end-close {
+  align-self: start;
+  padding-top: 30vh;
 }
 
 .end-star {
@@ -189,7 +200,6 @@
 }
 
 /* The whole tale. What it covers would shine through. */
-.ending-screens:has(> div > .tale) > .end,
 .ending-screens:has(> div > .tale) ~ .hud .menu-button,
 .hud:has(.tale) > .hud-top {
   visibility: hidden;
@@ -282,7 +292,6 @@
   margin: 0;
   orphans: 3;
   widows: 3;
-  text-wrap: pretty;
 }
 
 .tale article section[hidden] {
@@ -479,6 +488,14 @@
 
   .end-close {
     padding-top: 4px;
+  }
+
+  [data-at-camp="true"] .end {
+    grid-template-rows: 64fr 18fr 18fr;
+  }
+
+  [data-at-camp="true"] .end-close {
+    padding-top: 29vh;
   }
 
   .end-star {
