@@ -38,16 +38,18 @@ export interface PlayRun {
   triangles: number;
   /** What the graphics said was wrong, if anything. */
   trouble: readonly string[];
-  /** Each shader first made while it was played, by the material's name, and when, in the pictures' own time. Every picture waits for one. */
-  shaders: readonly { name: string; at: number }[];
+  /** Each shader made meanwhile, by the material's name, when, in the pictures' own time, and whether behind the veil between two scenes. Every picture waits for one, which only shows where there is no veil. */
+  shaders: readonly { name: string; at: number; veiled: boolean }[];
 }
 
 /** How many shaders are named. */
 const NAMED = 12;
 function shadersMade(shaders: PlayRun["shaders"], from: number): string {
-  if (shaders.length === 0) return "  No shader was first made during play.";
-  const named = shaders.slice(0, NAMED).map(({ name, at }) => `${name} at ${Math.round((at - from) / 1000)} s`);
-  return `  Shaders first made during play: ${shaders.length}, which the chip was held up for (${named.join(", ")}${shaders.length > NAMED ? " …" : ""}).`;
+  const seen = shaders.filter((s) => !s.veiled);
+  const behind = shaders.length > seen.length ? ` Behind the veil between two scenes: ${shaders.length - seen.length}.` : "";
+  if (seen.length === 0) return `  No shader was first made during play.${behind}`;
+  const named = seen.slice(0, NAMED).map(({ name, at }) => `${name} at ${Math.round((at - from) / 1000)} s`);
+  return `  Shaders first made during play: ${seen.length}, which the chip was held up for (${named.join(", ")}${seen.length > NAMED ? " …" : ""}).${behind}`;
 }
 
 /** The three longest waits for a picture, when they came, and what took the time. */

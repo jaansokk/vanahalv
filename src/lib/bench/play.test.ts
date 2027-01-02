@@ -15,7 +15,7 @@ describe("the report of play", () => {
   });
 
   it("says when it flickered, what was wrong, and what the chip waited for", () => {
-    const text = playReport({ place: "the bench", from: 500, pictures: run(25, 900), flickers: [12_400], size: [1704, 658], by: "WebGPU", calls: 300, triangles: 1_740_000, trouble: ["lost"], shaders: [{ name: "leaves", at: 9500 }] }).join("\n");
+    const text = playReport({ place: "the bench", from: 500, pictures: run(25, 900), flickers: [12_400], size: [1704, 658], by: "WebGPU", calls: 300, triangles: 1_740_000, trouble: ["lost"], shaders: [{ name: "leaves", at: 9500, veiled: false }] }).join("\n");
     expect(text).toContain("40  40");
     expect(text).toContain("had each for, in ms:\n   17  17");
     expect(text).toContain("FLICKER at 12 s");
@@ -23,5 +23,12 @@ describe("the report of play", () => {
     expect(text).toContain("TROUBLE: lost");
     expect(text).toContain("Shaders first made during play: 1, which the chip was held up for (leaves at 9 s)");
     expect(text).toContain("The chip waits while the picture is handed over and shown: 2.0 ms");
+  });
+
+  it("tells a shader made in plain sight from those made behind the veil between two scenes", () => {
+    const made = (...veiled: boolean[]) => playReport({ place: "the camp", from: 0, pictures: run(25, 900), flickers: [], size: [1704, 658], by: "WebGPU", calls: 1, triangles: 1, trouble: [], shaders: veiled.map((v, i) => ({ name: `s${i}`, at: 1000 * i, veiled: v })) }).join("\n");
+    expect(made()).toContain("  No shader was first made during play.\n");
+    expect(made(true, true)).toContain("  No shader was first made during play. Behind the veil between two scenes: 2.");
+    expect(made(true, false)).toContain("Shaders first made during play: 1, which the chip was held up for (s1 at 1 s). Behind the veil between two scenes: 1.");
   });
 });

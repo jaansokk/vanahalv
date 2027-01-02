@@ -279,6 +279,9 @@ function depthIn(rects: readonly Rect[], x: number, z: number): number {
   return best;
 }
 
+/** The forest floor. By this name the measuring mode knows it, as it does a level's land (./bench/without.ts). */
+export const floorMaterial = (): MeshStandardMaterial => Object.assign(surfaces.ground(), { name: "land" });
+
 export function Ground({ hearth = true, wear = CAMP_WEAR, water = NONE }: GroundProps) {
   const geometry = useMemo(() => {
     const g = new PlaneGeometry(260, 260, 160, 160).rotateX(-Math.PI / 2);
@@ -311,7 +314,7 @@ export function Ground({ hearth = true, wear = CAMP_WEAR, water = NONE }: Ground
     return g;
   }, [hearth, wear, water]);
   useDispose(useMemo(() => [geometry], [geometry]));
-  const material = useMemo(() => surfaces.ground(), []);
+  const material = useMemo(floorMaterial, []);
   return (
     <RigidBody type="fixed" colliders={false}>
       <CuboidCollider args={[130, 0.5, 130]} position={[0, -0.5, 0]} />

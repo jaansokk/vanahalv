@@ -10,7 +10,7 @@ import { BENCH } from "./mode";
 const UNSEEN = 30;
 
 /** What a thing in the picture counts as, by the names the game gives its materials. */
-function kindOf(o: Mesh): Tried | null {
+export function kindOf(o: Mesh): Tried | null {
   const m = [o.material].flat()[0] as Material & { isNodeMaterial?: boolean; isMeshStandardMaterial?: boolean };
   if (m.name === "land") return "ground";
   if (m.name.startsWith("land-water")) return "air";
